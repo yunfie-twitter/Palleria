@@ -194,6 +194,7 @@ fun rememberIosAppPlatformScreens(deps: IosViewModelDeps): AppPlatformScreens =
                         androidx.compose.ui.graphics.painter
                             .ColorPainter(androidx.compose.ui.graphics.Color.Transparent),
                     onBack = onBack,
+                    supportsSelfUpdate = deps.appInfo.supportsSelfUpdate(),
                 )
             }
 

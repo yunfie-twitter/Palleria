@@ -102,6 +102,7 @@ fun AboutScreen(
     actions: AboutActions,
     appIcon: Painter,
     onBack: () -> Unit,
+    supportsSelfUpdate: Boolean = true,
 ) {
     BackNavigationHandler(onBack = onBack)
     val openUrl = rememberUrlOpener()
@@ -231,6 +232,7 @@ fun AboutScreen(
 
                 // アプリ内アップデーター
                 item {
+                    if (!supportsSelfUpdate) return@item
                     Section(stringResource(Res.string.update_in_app_updater)) {
                         ElevatedPanel {
                             SettingRow(

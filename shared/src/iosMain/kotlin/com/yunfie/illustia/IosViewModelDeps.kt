@@ -62,6 +62,12 @@ class IosViewModelDeps(
 
     private val appFileSystem: FileSystem = IosFileSystem()
     private val settingsStore = IosSettingsStore(appFileSystem, IosAppPaths().cacheDir())
+    private val repositoryImpl: IosIllustiaRepository =
+        IosIllustiaRepository(
+            persistence = settingsStore,
+            fileSystem = appFileSystem,
+            ugoiraArchive = IosUgoiraArchive(appFileSystem),
+        )
 
     override val logger: AppLogger = IosAppLogger
     override val clock: MonotonicClock = IosMonotonicClock
@@ -78,7 +84,7 @@ class IosViewModelDeps(
     override val downloadService: DownloadService = IosDownloadService()
     override val documentIo: DocumentIo = IosDocumentIo(downloadService)
     override val fileSystem: FileSystem get() = appFileSystem
-    override val appServices: AppServices = IosAppServices
+    override val appServices: AppServices = IosAppServices(repositoryImpl, settingsStore, applicationScope)
     override val appIconSwitcher: AppIconSwitcher = IosAppIconSwitcher
     override val mediaEncoder: MediaEncoder = IosMediaEncoder
     override val imageStore: GallerySaver = IosGallerySaver()
@@ -86,10 +92,5 @@ class IosViewModelDeps(
 
     override val settings: SettingsFacade = settingsStore
 
-    override val repository: IllustiaRepositoryApi =
-        IosIllustiaRepository(
-            persistence = settingsStore,
-            fileSystem = appFileSystem,
-            ugoiraArchive = IosUgoiraArchive(appFileSystem),
-        )
+    override val repository: IllustiaRepositoryApi = repositoryImpl
 }

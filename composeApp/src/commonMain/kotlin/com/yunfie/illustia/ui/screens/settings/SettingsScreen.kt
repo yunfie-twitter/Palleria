@@ -146,15 +146,17 @@ fun SettingsScreen(
                         actions.openDataSettings()
                     },
                 )
-                add(
-                    SettingsCategory(
-                        AppStrings.get(StringKey.UpdateSettingsTitle),
-                        AppStrings.get(StringKey.UpdateSettingsSummary),
-                        MiuixIcons.TopDownloads,
-                    ) {
-                        actions.openUpdateSettings()
-                    },
-                )
+                if (appInfo.supportsSelfUpdate()) {
+                    add(
+                        SettingsCategory(
+                            AppStrings.get(StringKey.UpdateSettingsTitle),
+                            AppStrings.get(StringKey.UpdateSettingsSummary),
+                            MiuixIcons.TopDownloads,
+                        ) {
+                            actions.openUpdateSettings()
+                        },
+                    )
+                }
                 if (hasActiveFeatureFlags) {
                     add(
                         SettingsCategory(
