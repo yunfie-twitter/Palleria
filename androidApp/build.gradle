@@ -97,15 +97,22 @@ android {
 
     sourceSets {
         // Compose Multiplatform の stringResource は Android では AssetManager から
-        // "composeResources/<resources namespace>/" 配下の cvr を読む。ユニットテスト
-        // (Robolectric) は debug の unit test APK から assets を読むが、composeApp の
-        // 準備済みリソースはマージされない。生成コードが期待するパス階層に合わせて
-        // ステージングしたディレクトリを debug assets に追加する。
+        // "composeResources/<resources namespace>/" 配下の cvr を読む。composeApp の
+        // 準備済みリソースは app の assets へ自動マージされないため、生成コードが
+        // 期待するパス階層にステージングしたディレクトリを全ビルド種別へ追加する。
+        // （release に入れ忘れると Res.string が MissingResource で起動クラッシュする）
         debug {
             assets.srcDirs += layout.buildDirectory.dir("generated/composeTestAssets")
         }
+        release {
+            assets.srcDirs += layout.buildDirectory.dir("generated/composeTestAssets")
+        }
     }
-    tasks.matching { it.name.startsWith("mergeDebugAssets") || it.name.startsWith("packageDebugUnitTestForUnitTest") }.configureEach {
+    tasks.matching {
+        it.name.startsWith("mergeDebugAssets") ||
+            it.name.startsWith("mergeReleaseAssets") ||
+            it.name.startsWith("packageDebugUnitTestForUnitTest")
+    }.configureEach {
         mustRunAfter(":composeApp:prepareComposeResourcesTaskForCommonMain", "stageComposeTestAssets")
     }
 
@@ -119,7 +126,7 @@ android {
     }
 }
 
-// Robolectric のユニットテストで Compose Resources を解決するためのステージング。
+// Robolectric のユニットテストと全ビルド種別で Compose Resources を解決するためのステージング。
 // 生成アクセサは "composeResources/<namespace>/" を前提とするため、その階層で複製する。
 def composePreparedResources =
     rootProject.layout.projectDirectory.dir(
@@ -133,7 +140,12 @@ tasks.register("stageComposeTestAssets", Sync) {
     dependsOn(":composeApp:prepareComposeResourcesTaskForCommonMain")
 }
 
-tasks.matching { it.name == "mergeDebugAssets" || it.name == "packageDebugUnitTestForUnitTest" }.configureEach {
+tasks.matching {
+    it.name == "mergeDebugAssets" ||
+        it.name == "mergeReleaseAssets" ||
+        it.name == "packageDebugUnitTestForUnitTest" ||
+        it.name.toLowerCase().contains("lint")
+}.configureEach {
     dependsOn("stageComposeTestAssets")
 }
 
