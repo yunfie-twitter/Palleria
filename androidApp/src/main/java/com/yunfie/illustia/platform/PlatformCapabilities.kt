@@ -8,8 +8,12 @@ import androidx.annotation.ChecksSdkIntAtLeast
 
 /**
  * Coarse device performance tier used for dynamic hardware adaptation.
+ *
+ * [MINIMAL] is a stricter tier below [LOW] for the smallest devices; every [MINIMAL]
+ * device is also classified as low-spec.
  */
 internal enum class DevicePerformanceTier {
+    MINIMAL,
     LOW,
     MEDIUM_LOW,
     MEDIUM,
@@ -46,6 +50,7 @@ internal object PlatformCapabilities {
     internal const val GL_ES_VERSION_3_2 = 0x00030002
 
     // Performance tier thresholds calibrated for Palleria's lightweight memory footprint (~100-500MB max)
+    private const val RAM_THRESHOLD_MINIMAL_BYTES = 2_147_483_648L // 2.0 GiB (strictly below LOW)
     private const val RAM_THRESHOLD_LOW_BYTES = 3_221_225_472L // 3.0 GB (devices with <=3GB RAM)
     private const val RAM_THRESHOLD_MEDIUM_HIGH_BYTES = 5_368_709_120L // 5.0 GiB
     private const val RAM_THRESHOLD_HIGH_BYTES = 12_884_901_888L // 12.0 GB
@@ -55,49 +60,58 @@ internal object PlatformCapabilities {
     private const val HIGH_LARGE_HEAP_THRESHOLD_MB = 512
 
     private const val LOW_TIER_MAX_CORES = 4
+    private const val MINIMAL_TIER_MAX_CORES = 2
     private const val HIGH_TIER_MIN_CORES = 8
     private const val MEDIUM_LOW_MAX_CORES = 6
 
+    private const val MAX_DECODE_DIMENSION_MINIMAL = 720
     private const val MAX_DECODE_DIMENSION_LOW = 1080
     private const val MAX_DECODE_DIMENSION_MEDIUM_LOW = 1280
     private const val MAX_DECODE_DIMENSION_MEDIUM = 1536
     private const val MAX_DECODE_DIMENSION_MEDIUM_HIGH = 2048
     private const val MAX_DECODE_DIMENSION_HIGH = 2560
 
+    private const val PREFETCH_COUNT_MINIMAL = 1
     private const val PREFETCH_COUNT_LOW = 2
     private const val PREFETCH_COUNT_MEDIUM_LOW = 3
     private const val PREFETCH_COUNT_MEDIUM = 4
     private const val PREFETCH_COUNT_MEDIUM_HIGH = 5
     private const val PREFETCH_COUNT_HIGH = 6
 
+    private const val DATASTORE_DEBOUNCE_MINIMAL_MS = 1500L
     private const val DATASTORE_DEBOUNCE_LOW_MS = 1200L
     private const val DATASTORE_DEBOUNCE_MEDIUM_LOW_MS = 800L
     private const val DATASTORE_DEBOUNCE_MEDIUM_MS = 500L
     private const val DATASTORE_DEBOUNCE_MEDIUM_HIGH_MS = 400L
     private const val DATASTORE_DEBOUNCE_HIGH_MS = 300L
 
+    private const val MAX_DECODE_DIMENSION_THUMBNAIL_MINIMAL = 320
     private const val MAX_DECODE_DIMENSION_THUMBNAIL_LOW = 384
     private const val MAX_DECODE_DIMENSION_THUMBNAIL_MEDIUM_LOW = 448
     private const val MAX_DECODE_DIMENSION_THUMBNAIL_DEFAULT = 512
 
+    private const val COIL_MEMORY_CACHE_PERCENT_MINIMAL = 0.08
     private const val COIL_MEMORY_CACHE_PERCENT_LOW = 0.10
     private const val COIL_MEMORY_CACHE_PERCENT_MEDIUM_LOW = 0.14
     private const val COIL_MEMORY_CACHE_PERCENT_MEDIUM = 0.20
     private const val COIL_MEMORY_CACHE_PERCENT_MEDIUM_HIGH = 0.22
     private const val COIL_MEMORY_CACHE_PERCENT_HIGH = 0.25
 
+    private const val UGOIRA_PREFETCH_AHEAD_MINIMAL = 4
     private const val UGOIRA_PREFETCH_AHEAD_LOW = 6
     private const val UGOIRA_PREFETCH_AHEAD_MEDIUM_LOW = 10
     private const val UGOIRA_PREFETCH_AHEAD_MEDIUM = 18
     private const val UGOIRA_PREFETCH_AHEAD_MEDIUM_HIGH = 24
     private const val UGOIRA_PREFETCH_AHEAD_HIGH = 32
 
+    private const val UGOIRA_KEEP_BEHIND_MINIMAL = 1
     private const val UGOIRA_KEEP_BEHIND_LOW = 2
     private const val UGOIRA_KEEP_BEHIND_MEDIUM_LOW = 3
     private const val UGOIRA_KEEP_BEHIND_MEDIUM = 4
     private const val UGOIRA_KEEP_BEHIND_MEDIUM_HIGH = 5
     private const val UGOIRA_KEEP_BEHIND_HIGH = 6
 
+    private const val UGOIRA_FRAME_CACHE_MINIMAL = 6
     private const val UGOIRA_FRAME_CACHE_LOW = 8
     private const val UGOIRA_FRAME_CACHE_MEDIUM_LOW = 12
     private const val UGOIRA_FRAME_CACHE_MEDIUM = 24
@@ -253,6 +267,14 @@ internal object PlatformCapabilities {
 
         val isLowTier = isArchitectureConstrained || isKnownLowSoc || isHardwareConstrained
 
+        // A stricter criterion below LOW: the smallest RAM or core budgets. Always a subset of LOW.
+        val isMinimalTier =
+            isLowTier &&
+                (
+                    profile.totalMemBytes in 1..RAM_THRESHOLD_MINIMAL_BYTES ||
+                        profile.cores in 1..MINIMAL_TIER_MAX_CORES
+                )
+
         val isMediumLowTier =
             profile.totalMemBytes < 4_831_838_208L || // below 4.5 GB
                 profile.largeMemoryClassMb <= 256 ||
@@ -270,6 +292,7 @@ internal object PlatformCapabilities {
                 profile.cores >= HIGH_TIER_MIN_CORES
 
         return when {
+            isMinimalTier -> DevicePerformanceTier.MINIMAL
             isLowTier -> DevicePerformanceTier.LOW
             isHighTier -> DevicePerformanceTier.HIGH
             isMediumHighTier -> DevicePerformanceTier.MEDIUM_HIGH
@@ -300,15 +323,28 @@ internal object PlatformCapabilities {
         return KNOWN_LOW_TIER_SOCS.any { normalized.contains(it) }
     }
 
-    fun isLowRamDevice(context: Context): Boolean = devicePerformanceTier(context) == DevicePerformanceTier.LOW
+    fun isLowRamDevice(context: Context): Boolean {
+        val tier = devicePerformanceTier(context)
+        return tier == DevicePerformanceTier.MINIMAL || tier == DevicePerformanceTier.LOW
+    }
 
     fun isLowSpecDevice(context: Context): Boolean =
-        devicePerformanceTier(context) in setOf(DevicePerformanceTier.LOW, DevicePerformanceTier.MEDIUM_LOW)
+        devicePerformanceTier(context) in
+            setOf(
+                DevicePerformanceTier.MINIMAL,
+                DevicePerformanceTier.LOW,
+                DevicePerformanceTier.MEDIUM_LOW,
+            )
 
     @ChecksSdkIntAtLeast(api = Build.VERSION_CODES.S)
     fun supportsHardwareBlur(context: Context): Boolean =
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
-            devicePerformanceTier(context) !in setOf(DevicePerformanceTier.LOW, DevicePerformanceTier.MEDIUM_LOW)
+            devicePerformanceTier(context) !in
+            setOf(
+                DevicePerformanceTier.MINIMAL,
+                DevicePerformanceTier.LOW,
+                DevicePerformanceTier.MEDIUM_LOW,
+            )
 
     @ChecksSdkIntAtLeast(api = Build.VERSION_CODES.O)
     fun supportsWideColorGamut(context: Context): Boolean =
@@ -316,7 +352,7 @@ internal object PlatformCapabilities {
             context.resources.configuration.isScreenWideColorGamut
 
     fun recommendedBitmapConfig(context: Context): Bitmap.Config =
-        if (devicePerformanceTier(context) == DevicePerformanceTier.LOW) {
+        if (devicePerformanceTier(context) in setOf(DevicePerformanceTier.MINIMAL, DevicePerformanceTier.LOW)) {
             Bitmap.Config.RGB_565
         } else {
             Bitmap.Config.ARGB_8888
@@ -324,6 +360,7 @@ internal object PlatformCapabilities {
 
     fun maxImageDecodeDimension(context: Context): Int =
         when (devicePerformanceTier(context)) {
+            DevicePerformanceTier.MINIMAL -> MAX_DECODE_DIMENSION_MINIMAL
             DevicePerformanceTier.LOW -> MAX_DECODE_DIMENSION_LOW
             DevicePerformanceTier.MEDIUM_LOW -> MAX_DECODE_DIMENSION_MEDIUM_LOW
             DevicePerformanceTier.MEDIUM -> MAX_DECODE_DIMENSION_MEDIUM
@@ -333,6 +370,7 @@ internal object PlatformCapabilities {
 
     fun recommendedThumbnailDecodeDimension(context: Context): Int =
         when (devicePerformanceTier(context)) {
+            DevicePerformanceTier.MINIMAL -> MAX_DECODE_DIMENSION_THUMBNAIL_MINIMAL
             DevicePerformanceTier.LOW -> MAX_DECODE_DIMENSION_THUMBNAIL_LOW
             DevicePerformanceTier.MEDIUM_LOW -> MAX_DECODE_DIMENSION_THUMBNAIL_MEDIUM_LOW
             else -> MAX_DECODE_DIMENSION_THUMBNAIL_DEFAULT
@@ -340,6 +378,7 @@ internal object PlatformCapabilities {
 
     fun recommendedPrefetchItemCount(context: Context): Int =
         when (devicePerformanceTier(context)) {
+            DevicePerformanceTier.MINIMAL -> PREFETCH_COUNT_MINIMAL
             DevicePerformanceTier.LOW -> PREFETCH_COUNT_LOW
             DevicePerformanceTier.MEDIUM_LOW -> PREFETCH_COUNT_MEDIUM_LOW
             DevicePerformanceTier.MEDIUM -> PREFETCH_COUNT_MEDIUM
@@ -348,13 +387,24 @@ internal object PlatformCapabilities {
         }
 
     fun supportsRichAnimations(context: Context): Boolean =
-        devicePerformanceTier(context) !in setOf(DevicePerformanceTier.LOW, DevicePerformanceTier.MEDIUM_LOW)
+        devicePerformanceTier(context) !in
+            setOf(
+                DevicePerformanceTier.MINIMAL,
+                DevicePerformanceTier.LOW,
+                DevicePerformanceTier.MEDIUM_LOW,
+            )
 
     fun supportsImageCrossfade(context: Context): Boolean =
-        devicePerformanceTier(context) !in setOf(DevicePerformanceTier.LOW, DevicePerformanceTier.MEDIUM_LOW)
+        devicePerformanceTier(context) !in
+            setOf(
+                DevicePerformanceTier.MINIMAL,
+                DevicePerformanceTier.LOW,
+                DevicePerformanceTier.MEDIUM_LOW,
+            )
 
     fun recommendedCoilMemoryCachePercent(context: Context): Double =
         when (devicePerformanceTier(context)) {
+            DevicePerformanceTier.MINIMAL -> COIL_MEMORY_CACHE_PERCENT_MINIMAL
             DevicePerformanceTier.LOW -> COIL_MEMORY_CACHE_PERCENT_LOW
             DevicePerformanceTier.MEDIUM_LOW -> COIL_MEMORY_CACHE_PERCENT_MEDIUM_LOW
             DevicePerformanceTier.MEDIUM -> COIL_MEMORY_CACHE_PERCENT_MEDIUM
@@ -364,6 +414,7 @@ internal object PlatformCapabilities {
 
     fun recommendedUgoiraPrefetchAhead(context: Context): Int =
         when (devicePerformanceTier(context)) {
+            DevicePerformanceTier.MINIMAL -> UGOIRA_PREFETCH_AHEAD_MINIMAL
             DevicePerformanceTier.LOW -> UGOIRA_PREFETCH_AHEAD_LOW
             DevicePerformanceTier.MEDIUM_LOW -> UGOIRA_PREFETCH_AHEAD_MEDIUM_LOW
             DevicePerformanceTier.MEDIUM -> UGOIRA_PREFETCH_AHEAD_MEDIUM
@@ -373,6 +424,7 @@ internal object PlatformCapabilities {
 
     fun recommendedUgoiraKeepBehind(context: Context): Int =
         when (devicePerformanceTier(context)) {
+            DevicePerformanceTier.MINIMAL -> UGOIRA_KEEP_BEHIND_MINIMAL
             DevicePerformanceTier.LOW -> UGOIRA_KEEP_BEHIND_LOW
             DevicePerformanceTier.MEDIUM_LOW -> UGOIRA_KEEP_BEHIND_MEDIUM_LOW
             DevicePerformanceTier.MEDIUM -> UGOIRA_KEEP_BEHIND_MEDIUM
@@ -382,6 +434,7 @@ internal object PlatformCapabilities {
 
     fun recommendedUgoiraMaxCachedFrames(context: Context): Int =
         when (devicePerformanceTier(context)) {
+            DevicePerformanceTier.MINIMAL -> UGOIRA_FRAME_CACHE_MINIMAL
             DevicePerformanceTier.LOW -> UGOIRA_FRAME_CACHE_LOW
             DevicePerformanceTier.MEDIUM_LOW -> UGOIRA_FRAME_CACHE_MEDIUM_LOW
             DevicePerformanceTier.MEDIUM -> UGOIRA_FRAME_CACHE_MEDIUM
@@ -391,6 +444,7 @@ internal object PlatformCapabilities {
 
     fun recommendedDataStoreDebounceMs(context: Context): Long =
         when (devicePerformanceTier(context)) {
+            DevicePerformanceTier.MINIMAL -> DATASTORE_DEBOUNCE_MINIMAL_MS
             DevicePerformanceTier.LOW -> DATASTORE_DEBOUNCE_LOW_MS
             DevicePerformanceTier.MEDIUM_LOW -> DATASTORE_DEBOUNCE_MEDIUM_LOW_MS
             DevicePerformanceTier.MEDIUM -> DATASTORE_DEBOUNCE_MEDIUM_MS

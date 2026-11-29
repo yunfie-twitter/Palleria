@@ -310,4 +310,49 @@ class PlatformCapabilitiesTest {
         PlatformCapabilities.recommendedUgoiraMaxCachedFrames(context) shouldBe 48
         PlatformCapabilities.recommendedDataStoreDebounceMs(context) shouldBe 300L
     }
+
+    @Test
+    fun `resolvePerformanceTier classifies sub-2GB or dual-core devices as MINIMAL`() {
+        val base =
+            DeviceHardwareProfile(
+                totalMemBytes = 2_000_000_000L,
+                isLowRamDevice = false,
+                memoryClassMb = 128,
+                largeMemoryClassMb = 128,
+                cores = 8,
+                glEsVersion = PlatformCapabilities.GL_ES_VERSION_3_2,
+                socOrHardware = "qcom",
+            )
+        // <= 2 GB RAM is below the 3 GB LOW threshold.
+        PlatformCapabilities.resolvePerformanceTier(base) shouldBe DevicePerformanceTier.MINIMAL
+        // Two cores is below the four-core LOW threshold.
+        PlatformCapabilities.resolvePerformanceTier(
+            base.copy(totalMemBytes = 3_000_000_000L, cores = 2),
+        ) shouldBe DevicePerformanceTier.MINIMAL
+        // 3 GB with 8 cores remains LOW, not MINIMAL.
+        PlatformCapabilities.resolvePerformanceTier(
+            base.copy(totalMemBytes = 3_000_000_000L, cores = 8),
+        ) shouldBe DevicePerformanceTier.LOW
+    }
+
+    @Test
+    fun `minimal tier recommendations are stricter than low`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        PlatformCapabilities.setPerformanceTierForTesting(DevicePerformanceTier.MINIMAL)
+
+        PlatformCapabilities.isLowRamDevice(context).shouldBeTrue()
+        PlatformCapabilities.isLowSpecDevice(context).shouldBeTrue()
+        PlatformCapabilities.recommendedBitmapConfig(context) shouldBe Bitmap.Config.RGB_565
+        PlatformCapabilities.maxImageDecodeDimension(context) shouldBe 720
+        PlatformCapabilities.recommendedThumbnailDecodeDimension(context) shouldBe 320
+        PlatformCapabilities.recommendedPrefetchItemCount(context) shouldBe 1
+        PlatformCapabilities.supportsRichAnimations(context).shouldBeFalse()
+        PlatformCapabilities.supportsImageCrossfade(context).shouldBeFalse()
+        PlatformCapabilities.recommendedCoilMemoryCachePercent(context) shouldBe 0.08
+        PlatformCapabilities.recommendedUgoiraPrefetchAhead(context) shouldBe 4
+        PlatformCapabilities.recommendedUgoiraKeepBehind(context) shouldBe 1
+        PlatformCapabilities.recommendedUgoiraMaxCachedFrames(context) shouldBe 6
+        PlatformCapabilities.recommendedDataStoreDebounceMs(context) shouldBe 1500L
+        PlatformCapabilities.supportsHardwareBlur(context).shouldBeFalse()
+    }
 }

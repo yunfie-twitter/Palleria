@@ -14,4 +14,12 @@ interface AppInfo {
 
     /** 表示用の versionName。取得できなければ null。 */
     fun versionName(): String?
+
+    /**
+     * アプリ内アップデーター（自己 APK 更新）に対応しているか。
+     *
+     * Android は `true`。iOS はストア外から APK を差し替えられないため `false`。
+     * `false` のプラットフォームでは更新まわりの UI を表示しない。
+     */
+    fun supportsSelfUpdate(): Boolean = true
 }
