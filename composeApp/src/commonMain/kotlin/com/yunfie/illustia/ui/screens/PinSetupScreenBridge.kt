@@ -1,16 +1,15 @@
-@file:JvmName("AndroidPinSetupScreen")
-
 package com.yunfie.illustia.ui.screens
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import com.yunfie.illustia.IllustiaViewModel
+import com.yunfie.illustia.IllustiaViewModelCore
 import com.yunfie.illustia.ui.screens.PinSetupScreen as SharedPinSetupScreen
 
+/** ViewModel を [PinSetupActions] に橋渡しして共有の PIN 設定画面を描く。 */
 @Composable
 fun PinSetupScreen(
     isChange: Boolean,
-    viewModel: IllustiaViewModel,
+    viewModel: IllustiaViewModelCore,
     onBack: () -> Unit,
 ) {
     val actions =

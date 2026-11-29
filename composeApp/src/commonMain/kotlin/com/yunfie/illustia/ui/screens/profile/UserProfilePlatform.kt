@@ -14,7 +14,7 @@ val LocalProfileEditIcon = compositionLocalOf<Painter?> { null }
 
 /** ユーザーページ画面が Android 固有実装を必要とする操作・値。 */
 interface UserProfilePlatform {
-    /** ステータスバー/ナビゲーションバーの明暗を切り替える。 */
+    /** ステータスバー/ナビゲーションバーの明暗を切り替える。未対応環境では何もしない。 */
     @Composable
     fun SystemBarAppearance(
         lightStatusBars: Boolean,
@@ -22,14 +22,14 @@ interface UserProfilePlatform {
         restoreLightStatusBars: Boolean,
         restoreLightNavigationBars: Boolean,
         transparentBarColors: Boolean = false,
-    )
+    ) = Unit
 
-    /** Liquid Glass ボタン用の背景。無効時は null。 */
+    /** Liquid Glass ボタン用の背景。無効時は null。未対応環境では常に null。 */
     @Composable
     fun rememberBackdrop(
         enabled: Boolean,
         backgroundColor: Color,
-    ): LayerBackdrop?
+    ): LayerBackdrop? = null
 
     /** サムネイル画像の明度からヘッダーのアイコン色を決める。未対応環境では false。 */
     suspend fun resolveDarkHeaderIcons(

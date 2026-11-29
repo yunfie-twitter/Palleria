@@ -2,16 +2,17 @@ package com.yunfie.illustia.ui.screens
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import com.yunfie.illustia.IllustiaViewModel
+import com.yunfie.illustia.IllustiaViewModelCore
 import com.yunfie.illustia.platform.AppInfo
 import com.yunfie.illustia.settings.AppSettings
 import com.yunfie.illustia.ui.screens.settings.SettingsNavigationActions
 import com.yunfie.illustia.ui.screens.settings.SettingsScreen as SharedSettingsScreen
 
+/** ViewModel を [SettingsNavigationActions] に橋渡しして共有の設定画面を描く。 */
 @Composable
 fun SettingsScreen(
     settings: AppSettings,
-    viewModel: IllustiaViewModel,
+    viewModel: IllustiaViewModelCore,
     appInfo: AppInfo,
     onBack: () -> Unit,
 ) {

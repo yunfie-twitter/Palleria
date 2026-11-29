@@ -199,6 +199,12 @@ abstract class IllustiaViewModelFoundation(
 
     protected val repository: IllustiaRepositoryApi get() = deps.repository
 
+    /**
+     * UI 層（画面が内部でストアを組み立てる箇所）向けのリポジトリ公開口。
+     * ViewModel の本体は [IllustiaRepositoryApi] しか見ないため、具体型が要る UI だけが使う。
+     */
+    val repositoryForUi: IllustiaRepositoryApi get() = deps.repository
+
     protected val imageStore: GallerySaver get() = deps.imageStore
     protected val downloadMutex = Mutex()
 

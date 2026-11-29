@@ -5,11 +5,11 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.navigation3.ui.LocalNavAnimatedContentScope
 
 /**
- * Publishes the current entry's animated visibility scope so cards and the detail header compiled
- * inside that entry can join the transition.
+ * 現在のエントリの animated visibility スコープを配る。
  *
- * Navigation3 is Android-only here, so this half of [LocalNavEntryAnimatedVisibilityScope] stays in
- * androidApp while the rest of the shared-element wiring lives in composeApp commonMain.
+ * そのエントリ内で描かれるカードと詳細ヘッダーが、共有要素トランジションへ参加できるようにする。
+ * `androidx.navigation3:navigation3-runtime` は iOS 向けネイティブバリアントも公開しているため、
+ * この糊も共通ソースに置ける。
  */
 @Composable
 fun ProvideEntrySharedTransitionScope(content: @Composable () -> Unit) {

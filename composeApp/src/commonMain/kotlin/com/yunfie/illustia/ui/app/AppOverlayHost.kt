@@ -1,10 +1,5 @@
 package com.yunfie.illustia.ui.app
 
-import android.Manifest
-import android.content.Intent
-import android.os.Build
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -21,15 +16,12 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.NavKey
-import com.yunfie.illustia.IllustiaViewModel
+import com.yunfie.illustia.IllustiaViewModelCore
 import com.yunfie.illustia.PermissionRationaleType
-import com.yunfie.illustia.R
-import com.yunfie.illustia.platform.ImageClipboardHelper
-import com.yunfie.illustia.platform.PlatformCapabilities
+import com.yunfie.illustia.data.IllustiaRepositoryApi
 import com.yunfie.illustia.resources.Res
 import com.yunfie.illustia.resources.action_bookmark
 import com.yunfie.illustia.resources.action_copy_image
@@ -92,9 +84,10 @@ import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 import org.jetbrains.compose.resources.stringResource as resString
 
 @Composable
-internal fun AppOverlayHost(
+fun AppOverlayHost(
     appState: IllustiaAppStateBundle,
-    viewModel: IllustiaViewModel,
+    viewModel: IllustiaViewModelCore,
+    repository: IllustiaRepositoryApi,
     showTokenLogin: Boolean,
     onDismissTokenLogin: () -> Unit,
     selectedCommentTarget: Pair<Long, com.yunfie.illustia.data.pixiv.CommentArtworkType>?,
@@ -102,7 +95,7 @@ internal fun AppOverlayHost(
     onSearchTag: (String) -> Unit,
     currentRoute: NavKey,
 ) {
-    val context = LocalContext.current
+    val hostServices = LocalAppHostServices.current
     val coroutineScope = rememberCoroutineScope()
     val copiedMessage = stringResource(Res.string.copied_image_to_clipboard)
     val copyFailedMessage = stringResource(Res.string.copy_image_failed)
@@ -130,7 +123,9 @@ internal fun AppOverlayHost(
             show = true,
             id = target.first,
             type = target.second,
-            viewModel = viewModel,
+            repository = repository,
+            settings = appState.state.settings,
+            prefetchThumbnail = { url -> hostServices.prefetchImage(url) },
             onDismiss = onDismissComments,
             onBack = onDismissComments,
             onOpenUser = { userId ->
@@ -157,7 +152,7 @@ internal fun AppOverlayHost(
                     viewModel.closeIllustOptions()
                     val url = illust.originalImageUrl ?: illust.imageUrl
                     coroutineScope.launch {
-                        val success = ImageClipboardHelper.copyImageToClipboard(context, url)
+                        val success = hostServices.copyImageToClipboard(url)
                         if (success) {
                             viewModel.showMessage(copiedMessage)
                         } else {
@@ -179,7 +174,7 @@ internal fun AppOverlayHost(
                 onCopyImage = {
                     val url = illust.originalImageUrl ?: illust.imageUrl
                     coroutineScope.launch {
-                        val success = ImageClipboardHelper.copyImageToClipboard(context, url)
+                        val success = hostServices.copyImageToClipboard(url)
                         if (success) {
                             viewModel.showMessage(copiedMessage)
                         } else {
@@ -252,7 +247,7 @@ internal fun AppOverlayHost(
                             viewModel.closeIllustOptions()
                             val url = illust.originalImageUrl ?: illust.imageUrl
                             coroutineScope.launch {
-                                val success = ImageClipboardHelper.copyImageToClipboard(context, url)
+                                val success = hostServices.copyImageToClipboard(url)
                                 if (success) {
                                     viewModel.showMessage(copiedMessage)
                                 } else {
@@ -458,39 +453,14 @@ internal fun AppOverlayHost(
         )
     }
 
-    val permissionLauncher =
-        rememberLauncherForActivityResult(
-            contract = ActivityResultContracts.RequestPermission(),
-        ) { _ ->
-            viewModel.dismissPermissionRationale()
-        }
-
+    // 権限の要求はプラットフォームごとに手段が違う。ここでは理由ダイアログを出すだけで、
+    // 「許可する」を押されたらホスト実装に委ねる。
     appState.state.pendingPermissionRationale?.let { rationaleType ->
         PermissionRationaleDialog(
             type = rationaleType,
             onGrant = {
                 viewModel.dismissPermissionRationale()
-                val perm =
-                    when (rationaleType) {
-                        PermissionRationaleType.Notification -> {
-                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                Manifest.permission.POST_NOTIFICATIONS
-                            } else {
-                                null
-                            }
-                        }
-
-                        PermissionRationaleType.Storage -> {
-                            if (PlatformCapabilities.requiresLegacyStoragePermission()) {
-                                Manifest.permission.WRITE_EXTERNAL_STORAGE
-                            } else {
-                                null
-                            }
-                        }
-                    }
-                if (perm != null) {
-                    permissionLauncher.launch(perm)
-                }
+                hostServices.requestPermission(rationaleType)
             },
             onDismiss = viewModel::dismissPermissionRationale,
         )

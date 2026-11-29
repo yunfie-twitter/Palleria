@@ -18,8 +18,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
@@ -27,13 +25,13 @@ import androidx.navigation3.runtime.rememberDecoratedNavEntries
 import androidx.navigation3.ui.NavDisplay
 import androidx.navigation3.ui.NavDisplay.transitionSpec
 import androidx.navigation3.ui.NavDisplayTransitionEffects
-import com.yunfie.illustia.IllustiaViewModel
-import com.yunfie.illustia.R
+import com.yunfie.illustia.IllustiaViewModelCore
+import com.yunfie.illustia.data.IllustiaRepositoryApi
 import com.yunfie.illustia.data.pixiv.CommentArtworkType
+import com.yunfie.illustia.data.pixiv.IllustSeriesStore
+import com.yunfie.illustia.data.pixiv.WatchlistStore
 import com.yunfie.illustia.isMutedByTags
 import com.yunfie.illustia.models.Restrict
-import com.yunfie.illustia.platform.PlatformCapabilities
-import com.yunfie.illustia.platform.rememberAppInfo
 import com.yunfie.illustia.searchUiState
 import com.yunfie.illustia.settings.FeatureFlag
 import com.yunfie.illustia.settings.isFeatureEnabled
@@ -45,16 +43,12 @@ import com.yunfie.illustia.ui.components.ProvideEntrySharedTransitionScope
 import com.yunfie.illustia.ui.screens.AboutScreen
 import com.yunfie.illustia.ui.screens.AccountLoginMethodScreen
 import com.yunfie.illustia.ui.screens.AccountSettingsScreen
-import com.yunfie.illustia.ui.screens.AndroidDataSettingsScreen
-import com.yunfie.illustia.ui.screens.AndroidDownloadSettingsScreen
 import com.yunfie.illustia.ui.screens.AppDataScreen
 import com.yunfie.illustia.ui.screens.AppLockSetupScreen
 import com.yunfie.illustia.ui.screens.BookmarkSettingsScreen
 import com.yunfie.illustia.ui.screens.BookmarkTagSortScreen
 import com.yunfie.illustia.ui.screens.CardCustomizationSettingsScreen
 import com.yunfie.illustia.ui.screens.DetailSectionSettingsScreen
-import com.yunfie.illustia.ui.screens.DiscordLoginScreen
-import com.yunfie.illustia.ui.screens.DiscordSettingsScreen
 import com.yunfie.illustia.ui.screens.DownloadQueueScreen
 import com.yunfie.illustia.ui.screens.DownloadSettingsScreen
 import com.yunfie.illustia.ui.screens.FavoriteTagsScreen
@@ -71,7 +65,6 @@ import com.yunfie.illustia.ui.screens.MuteSettingsScreen
 import com.yunfie.illustia.ui.screens.NavigationSettingsScreen
 import com.yunfie.illustia.ui.screens.NetworkSettingsScreen
 import com.yunfie.illustia.ui.screens.NotificationScreen
-import com.yunfie.illustia.ui.screens.NovelReaderScreen
 import com.yunfie.illustia.ui.screens.NovelScreen
 import com.yunfie.illustia.ui.screens.OfflineLibraryScreen
 import com.yunfie.illustia.ui.screens.OnboardingScreen
@@ -85,24 +78,29 @@ import com.yunfie.illustia.ui.screens.UserProfileScreen
 import com.yunfie.illustia.ui.screens.ViewHistoryScreen
 import com.yunfie.illustia.ui.screens.WallpaperPlaylistSettingsScreen
 import com.yunfie.illustia.ui.screens.WatchlistSeriesScreen
+import com.yunfie.illustia.ui.screens.discord.DiscordLoginScreen
+import com.yunfie.illustia.ui.screens.discord.DiscordSettingsScreen
+import com.yunfie.illustia.ui.screens.novel.reader.NovelReaderScreen
 import com.yunfie.illustia.ui.screens.profile.RelatedUsersScreen
 import com.yunfie.illustia.ui.screens.profile.UserProfileEditScreen
 import com.yunfie.illustia.ui.screens.profile.UserProfileErrorScreen
 import com.yunfie.illustia.ui.screens.profile.UserProfileSkeletonScreen
 import com.yunfie.illustia.ui.scroll.ScrollStateKeys
 import com.yunfie.illustia.ui.scroll.ScrollStateRegistry
-import com.yunfie.illustia.uiAppServices
-import com.yunfie.illustia.uiRepository
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import com.yunfie.illustia.ui.screens.search.SearchScreen as SharedSearchScreen
+import com.yunfie.illustia.ui.screens.settings.SettingsScreen as SharedSettingsScreen
 
 @Composable
-internal fun AppNavHost(
+fun AppNavHost(
     appState: IllustiaAppStateBundle,
     searchFocusRequest: Int = 0,
     onSearchFocusHandled: () -> Unit = {},
     viewerRefreshRequest: Int = 0,
-    viewModel: IllustiaViewModel,
+    viewModel: IllustiaViewModelCore,
+    repository: IllustiaRepositoryApi,
+    platformScreens: AppPlatformScreens,
     backStack: MutableList<NavKey>,
     detailSnapshots: Map<Long, DetailEntrySnapshot>,
     searchSnapshots: Map<String, SearchEntrySnapshot> = emptyMap(),
@@ -124,9 +122,9 @@ internal fun AppNavHost(
     onSearchTag: (String) -> Unit,
     onTabSelected: (Int, AppTab) -> Unit,
 ) {
-    val context = LocalContext.current
+    val hostServices = LocalAppHostServices.current
     val effectiveSmoothTransitions =
-        appState.settings.smoothTransitions && PlatformCapabilities.supportsRichAnimations(context)
+        appState.settings.smoothTransitions && hostServices.supportsRichAnimations()
     val artworkMetadata =
         remember(effectiveSmoothTransitions) {
             artworkPageTransitionMetadata(effectiveSmoothTransitions)
@@ -144,6 +142,7 @@ internal fun AppNavHost(
                         searchFocusRequest = if (backStack.lastOrNull() == AppRoute.Main) searchFocusRequest else 0,
                         appState = appState,
                         viewModel = viewModel,
+                        repository = repository,
                         selectedTab = selectedTab,
                         pagerState = pagerState,
                         visitedPages = visitedPages,
@@ -186,7 +185,7 @@ internal fun AppNavHost(
                     focusRequest = if (backStack.lastOrNull() == AppRoute.Search) searchFocusRequest else 0,
                     state = searchState,
                     viewModel = viewModel,
-                    repository = context.uiRepository(),
+                    repository = repository,
                     isResultRoute = false,
                     onBack = onPopRoute,
                     onNavigateToResults = { query: String ->
@@ -236,7 +235,7 @@ internal fun AppNavHost(
                     focusRequest = if (backStack.lastOrNull() == route) searchFocusRequest else 0,
                     state = effectiveState.searchUiState,
                     viewModel = viewModel,
-                    repository = context.uiRepository(),
+                    repository = repository,
                     isResultRoute = true,
                     onBackFromResults = onPopRoute,
                     onNavigateToResults = { nextQuery ->
@@ -286,7 +285,7 @@ internal fun AppNavHost(
                     focusRequest = if (backStack.lastOrNull() == route) searchFocusRequest else 0,
                     state = effectiveState.searchUiState,
                     viewModel = viewModel,
-                    repository = context.uiRepository(),
+                    repository = repository,
                     isResultRoute = true,
                     onBackFromResults = onPopRoute,
                     onNavigateToResults = { nextQuery ->
@@ -297,8 +296,7 @@ internal fun AppNavHost(
             }
             entry(AppRoute.Onboarding) {
                 var showTokenLoginSheet by remember { mutableStateOf(false) }
-                OnboardingScreen(
-                    state = appState.state,
+                platformScreens.Onboarding(
                     viewModel = viewModel,
                     onRefreshTokenLogin = { showTokenLoginSheet = true },
                     showTokenLogin = showTokenLoginSheet,
@@ -338,6 +336,7 @@ internal fun AppNavHost(
                         IllustDetailScreen(
                             illust = illust,
                             isActive = backStack.lastOrNull() == route,
+                            platform = NoOpUserProfilePlatform,
                             relatedIllusts = snapshot.relatedIllusts,
                             relatedIllustsLoaded = snapshot.relatedIllustsLoaded,
                             firstComment = snapshot.firstComment,
@@ -449,11 +448,12 @@ internal fun AppNavHost(
                 val illust = appState.state.imageViewerIllust
                 if (illust != null) {
                     androidx.compose.runtime.CompositionLocalProvider(
-                        com.yunfie.illustia.ui.components.LocalImageRefreshRequest provides viewerRefreshRequest,
+                        com.yunfie.illustia.ui.app.LocalImageRefreshRequest provides viewerRefreshRequest,
                     ) {
                         ImageViewerScreen(
                             illust = illust,
                             startPage = appState.state.imageViewerStartPage,
+                            platform = NoOpUserProfilePlatform,
                             onSave = viewModel::saveImage,
                             onBack = onPopRoute,
                             isBookmarked = illust.isBookmarked,
@@ -499,7 +499,7 @@ internal fun AppNavHost(
                 )
             }
             entry(AppRoute.NovelReader) {
-                NovelReaderScreen(
+                platformScreens.NovelReader(
                     novel = appState.state.selectedNovel,
                     text = appState.state.selectedNovelText,
                     loadState = appState.loadState,
@@ -515,7 +515,7 @@ internal fun AppNavHost(
                 SettingsScreen(
                     settings = appState.state.settings,
                     viewModel = viewModel,
-                    appInfo = rememberAppInfo(),
+                    appInfo = hostServices.appInfo(),
                     onBack = onPopRoute,
                 )
             }
@@ -552,7 +552,7 @@ internal fun AppNavHost(
                 DetailSectionSettingsScreen(settings = appState.state.settings, viewModel = viewModel, onBack = onPopRoute)
             }
             entry(AppRoute.DownloadSettings) {
-                AndroidDownloadSettingsScreen(settings = appState.state.settings, viewModel = viewModel, onBack = onPopRoute)
+                platformScreens.DownloadSettings(settings = appState.state.settings, viewModel = viewModel, onBack = onPopRoute)
             }
             entry(AppRoute.NetworkSettings) {
                 NetworkSettingsScreen(
@@ -566,7 +566,7 @@ internal fun AppNavHost(
                 InternalProxySettingsScreen(settings = appState.state.settings, viewModel = viewModel, onBack = onPopRoute)
             }
             entry(AppRoute.WallpaperPlaylistSettings) {
-                WallpaperPlaylistSettingsScreen(
+                platformScreens.WallpaperPlaylistSettings(
                     settings = appState.state.settings,
                     viewModel = viewModel,
                     onBack = onPopRoute,
@@ -578,7 +578,7 @@ internal fun AppNavHost(
             entry(AppRoute.BookmarkTagSort) {
                 BookmarkTagSortScreen(
                     settings = appState.state.settings,
-                    repository = remember(context) { context.uiRepository() },
+                    repository = repository,
                     selectedTag = appState.state.bookmarkTag,
                     onBack = onPopRoute,
                     onSelect = { restrict, tag ->
@@ -597,7 +597,7 @@ internal fun AppNavHost(
                 )
             }
             entry(AppRoute.DiscordSettings) {
-                DiscordSettingsScreen(
+                platformScreens.DiscordSettings(
                     settings = appState.state.settings,
                     viewModel = viewModel,
                     onBack = onPopRoute,
@@ -605,7 +605,7 @@ internal fun AppNavHost(
                 )
             }
             entry(AppRoute.DiscordLogin) {
-                DiscordLoginScreen(
+                platformScreens.DiscordLogin(
                     viewModel = viewModel,
                     onBack = onPopRoute,
                 )
@@ -618,7 +618,7 @@ internal fun AppNavHost(
                 )
             }
             entry(AppRoute.DataSettings) {
-                AndroidDataSettingsScreen(settings = appState.state.settings, viewModel = viewModel, onBack = onPopRoute)
+                platformScreens.DataSettings(settings = appState.state.settings, viewModel = viewModel, onBack = onPopRoute)
             }
             entry(AppRoute.ViewHistory) {
                 ProvideEntrySharedTransitionScope {
@@ -634,7 +634,7 @@ internal fun AppNavHost(
             entry(AppRoute.AppData) {
                 AppDataScreen(
                     state = appState.state,
-                    services = LocalContext.current.uiAppServices(),
+                    services = hostServices.appServices(),
                     viewModel = viewModel,
                     onBack = onPopRoute,
                 )
@@ -649,13 +649,13 @@ internal fun AppNavHost(
                 SavedIllustViewerScreen(state = appState.state, viewModel = viewModel, onBack = onPopRoute)
             }
             entry(AppRoute.About) {
-                AboutScreen(
+                platformScreens.About(
                     viewModel = viewModel,
                     onBack = onPopRoute,
                 )
             }
             entry(AppRoute.UpdateSettings) {
-                UpdateSettingsScreen(
+                platformScreens.UpdateSettings(
                     settings = appState.state.settings,
                     viewModel = viewModel,
                     onBack = onPopRoute,
@@ -668,12 +668,16 @@ internal fun AppNavHost(
             }
             entry(AppRoute.WatchlistSeries) {
                 WatchlistSeriesScreen(
-                    viewModel = viewModel,
+                    store = remember(repository) { WatchlistStore(repository) },
+                    settings = appState.state.settings,
+                    platform = NoOpUserProfilePlatform,
                     onBack = onPopRoute,
                     onOpenSeries = { seriesId ->
                         onSelectedWatchlistSeriesIdChange(seriesId)
                         onNavigate(AppRoute.IllustSeries)
                     },
+                    onMessage = viewModel::showMessage,
+                    onColumnsChange = viewModel::updateVerticalColumnCount,
                 )
             }
             entry(AppRoute.IllustSeries) {
@@ -681,10 +685,14 @@ internal fun AppNavHost(
                     val currentSeriesId = selectedWatchlistSeriesId
                     if (currentSeriesId != null) {
                         IllustSeriesScreen(
-                            seriesId = currentSeriesId,
-                            viewModel = viewModel,
+                            store = remember(repository, currentSeriesId) { IllustSeriesStore(repository, currentSeriesId) },
+                            settings = appState.state.settings,
+                            platform = NoOpUserProfilePlatform,
                             onBack = onPopRoute,
                             onOpenIllust = { illustId -> viewModel.openIllust(illustId) },
+                            onBookmark = { illustId, illust -> viewModel.toggleBookmark(illustId, illust) },
+                            onIllustLongPress = { illustId, illust -> viewModel.onIllustLongPress(illustId, illust) },
+                            onMessage = viewModel::showMessage,
                         )
                     } else {
                         Box(
@@ -747,6 +755,7 @@ internal fun AppNavHost(
                             bookmarkGridState = ScrollStateRegistry.shared.grid(ScrollStateKeys.userProfileBookmarks(user.id)),
                             onIllustLongClick = viewModel::onIllustLongPress,
                             onColumnsChange = viewModel::updateVerticalColumnCount,
+                            platform = NoOpUserProfilePlatform,
                             showHeaderControls = true,
                         )
                     }
@@ -820,7 +829,7 @@ internal fun AppNavHost(
                 )
             }
             entry(AppRoute.AppLockSetup) {
-                AppLockSetupScreen(settings = appState.state.settings, viewModel = viewModel, onBack = onPopRoute)
+                platformScreens.AppLockSetup(settings = appState.state.settings, viewModel = viewModel, onBack = onPopRoute)
             }
             entry(AppRoute.AppLockPinEntry) {
                 PinSetupScreen(
@@ -873,6 +882,7 @@ internal fun AppNavHost(
     AppOverlayHost(
         appState = appState,
         viewModel = viewModel,
+        repository = repository,
         showTokenLogin = showTokenLogin,
         onDismissTokenLogin = { onShowTokenLoginChange(false) },
         selectedCommentTarget = selectedCommentTarget,

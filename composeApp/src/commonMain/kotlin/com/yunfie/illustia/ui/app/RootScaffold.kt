@@ -9,12 +9,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.NavKey
-import com.yunfie.illustia.IllustiaViewModel
+import com.yunfie.illustia.IllustiaViewModelCore
+import com.yunfie.illustia.data.IllustiaRepositoryApi
 import com.yunfie.illustia.data.pixiv.CommentArtworkType
 import com.yunfie.illustia.ui.components.rememberIsCompactWindow
 import com.yunfie.illustia.ui.components.scrollCaptureEnabled
@@ -29,6 +31,9 @@ import top.yukonga.miuix.kmp.basic.Surface
 import top.yukonga.miuix.kmp.basic.rememberNavigationRailState
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
+/** レール（横長ウィンドウ用のサイドナビ）を出しているかどうか。 */
+val LocalUseNavigationRail = staticCompositionLocalOf { false }
+
 /**
  * アプリシェル（ルート Scaffold + レール + AppNavHost）を [IllustiaAppRoot] から切り出したもの。
  *
@@ -36,9 +41,11 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
  * 入り混じっていた。レールは [RootNavigationRail]、中身は [AppNavHost] として分離している。
  */
 @Composable
-internal fun RootScaffold(
+fun RootScaffold(
     appState: IllustiaAppStateBundle,
-    viewModel: IllustiaViewModel,
+    viewModel: IllustiaViewModelCore,
+    repository: IllustiaRepositoryApi,
+    platformScreens: AppPlatformScreens,
     backStack: MutableList<NavKey>,
     detailSnapshots: Map<Long, DetailEntrySnapshot>,
     searchSnapshots: Map<String, SearchEntrySnapshot>,
@@ -126,6 +133,8 @@ internal fun RootScaffold(
                             viewerRefreshRequest = viewerRefreshRequest,
                             appState = appState,
                             viewModel = viewModel,
+                            repository = repository,
+                            platformScreens = platformScreens,
                             backStack = backStack,
                             detailSnapshots = detailSnapshots,
                             searchSnapshots = searchSnapshots,

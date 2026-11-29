@@ -1,20 +1,19 @@
-@file:JvmName("AndroidShortsFeedScreen")
-
 package com.yunfie.illustia.ui.screens
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import com.yunfie.illustia.IllustiaViewModel
+import com.yunfie.illustia.IllustiaViewModelCore
 import com.yunfie.illustia.models.Illust
 import com.yunfie.illustia.models.LoadState
 import com.yunfie.illustia.ui.screens.ShortsFeedScreen as SharedShortsFeedScreen
 
+/** ViewModel を [ShortsFeedActions] に橋渡しして共有のショートフィード画面を描く。 */
 @Composable
 fun ShortsFeedScreen(
     items: List<Illust>,
     loadState: LoadState,
     currentIllustId: Long?,
-    viewModel: IllustiaViewModel,
+    viewModel: IllustiaViewModelCore,
     onOpenComments: (Long) -> Unit,
 ) {
     val actions =

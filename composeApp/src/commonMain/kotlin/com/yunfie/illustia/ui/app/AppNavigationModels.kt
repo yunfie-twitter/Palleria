@@ -1,27 +1,19 @@
 package com.yunfie.illustia.ui.app
 
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.navigation3.runtime.NavKey
-import com.yunfie.illustia.models.Illust
-import com.yunfie.illustia.models.NovelPreview
-import com.yunfie.illustia.models.UserPreview
-import com.yunfie.illustia.models.UserProfile
-import com.yunfie.illustia.models.pixiv.Comment
-import com.yunfie.illustia.resources.Res
 import com.yunfie.illustia.settings.AppSettings
-import org.jetbrains.compose.resources.StringResource
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.FavoritesFill
-import top.yukonga.miuix.kmp.icon.extended.More
-import top.yukonga.miuix.kmp.icon.extended.Photos
-import top.yukonga.miuix.kmp.icon.extended.TopDownloads
-import top.yukonga.miuix.kmp.icon.extended.VerticalSplit
-import top.yukonga.miuix.kmp.icon.extended.Search as MiuixSearch
+
+/**
+ * ルート画面のタブ構成とルーティング定義。
+ *
+ * Android / iOS どちらのホストからも同じナビゲーションを組めるよう、`composeApp` の
+ * 共通ソースに置く。`AppTab` 自体も同じパッケージ・同じモジュールにある。
+ */
 
 internal val SwipeTabs = listOf(AppTab.Home, AppTab.Search, AppTab.Bookmarks, AppTab.Ranking, AppTab.More)
 internal val VisibleTabs = SwipeTabs
 
-internal fun mainTabs(settings: AppSettings): List<AppTab> {
+fun mainTabs(settings: AppSettings): List<AppTab> {
     val activeTabs =
         listOf(
             AppTab.Home,
@@ -44,7 +36,7 @@ internal fun mainTabs(settings: AppSettings): List<AppTab> {
     return preferredTabs + activeTabs.filterNot { it in preferredTabs }
 }
 
-internal fun visibleTabs(settings: AppSettings): List<AppTab> {
+fun visibleTabs(settings: AppSettings): List<AppTab> {
     val tabs = mainTabs(settings)
     val hidden =
         settings.hiddenNavigationTabs.mapTo(mutableSetOf()) { id ->
@@ -58,7 +50,7 @@ internal fun visibleTabs(settings: AppSettings): List<AppTab> {
     return if (visible.size >= 2) visible else tabs.take(2)
 }
 
-internal fun startupTabFor(
+fun startupTabFor(
     value: String,
     tabs: List<AppTab>? = null,
 ): AppTab {
@@ -74,7 +66,7 @@ internal fun startupTabFor(
     return requested.takeIf { tabs == null || it in tabs } ?: tabs?.firstOrNull() ?: AppTab.Home
 }
 
-internal sealed interface AppRoute : NavKey {
+sealed interface AppRoute : NavKey {
     data object Main : AppRoute
 
     data object Search : AppRoute
@@ -179,7 +171,7 @@ internal sealed interface AppRoute : NavKey {
     data object InternalProxySettings : AppRoute
 }
 
-internal fun shouldLoadUserProfile(
+fun shouldLoadUserProfile(
     route: AppRoute.UserProfile,
     activeRoute: NavKey?,
     selectedUserId: Long?,

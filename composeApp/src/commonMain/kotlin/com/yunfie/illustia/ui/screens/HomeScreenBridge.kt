@@ -2,8 +2,7 @@ package com.yunfie.illustia.ui.screens
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import androidx.compose.ui.graphics.Color
-import com.yunfie.illustia.IllustiaViewModel
+import com.yunfie.illustia.IllustiaViewModelCore
 import com.yunfie.illustia.models.Illust
 import com.yunfie.illustia.models.LoadState
 import com.yunfie.illustia.models.UserProfile
@@ -13,6 +12,7 @@ import com.yunfie.illustia.ui.scroll.ScrollPositionProbe
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import com.yunfie.illustia.ui.screens.home.HomeScreen as SharedHomeScreen
 
+/** ViewModel を [HomeActions] に橋渡しして共有のホーム画面を描く。 */
 @Composable
 fun HomeScreen(
     items: List<Illust>,
@@ -23,7 +23,7 @@ fun HomeScreen(
     timelineNextUrl: String?,
     settings: AppSettings,
     currentAccount: UserProfile?,
-    viewModel: IllustiaViewModel,
+    viewModel: IllustiaViewModelCore,
     scrollBehavior: ScrollBehavior,
     onSearch: () -> Unit,
     onOpenNovels: () -> Unit,

@@ -4,6 +4,8 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -29,6 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.NavKey
@@ -123,6 +126,10 @@ internal fun IllustiaAppRoot(viewModel: IllustiaViewModel) {
     val snackbarHostState = remember { SnackbarHostState() }
     val homeScrollBehavior = MiuixScrollBehavior()
     val context = LocalContext.current
+    val permissionLauncher =
+        rememberLauncherForActivityResult(
+            ActivityResultContracts.RequestPermission(),
+        ) { }
     val pendingShortcut by AppShortcutRouter.pending.collectAsStateWithLifecycle()
     var showCommandPalette by remember { mutableStateOf(false) }
     val paletteEnabled = settings.commandPaletteEnabled
@@ -817,7 +824,29 @@ internal fun IllustiaAppRoot(viewModel: IllustiaViewModel) {
                 RequestErrorStrings.install(this)
             }
         }
+    val appHostServices =
+        rememberAndroidAppHostServices(
+            requestPermission = { type ->
+                when (type) {
+                    com.yunfie.illustia.PermissionRationaleType.Notification -> {
+                        notificationPermissionOrNull()?.let { permissionLauncher.launch(it) }
+                    }
+
+                    com.yunfie.illustia.PermissionRationaleType.Storage -> {
+                        legacyStoragePermissionOrNull()?.let { permissionLauncher.launch(it) }
+                    }
+                }
+            },
+            requestBiometricAuth = { onSuccess -> requestBiometric(context, onSuccess) },
+            isBiometricAvailable = { biometricAvailable(context) },
+            exitApplication = { (context as? android.app.Activity)?.finish() },
+            prefetchImage = { url -> androidPrefetchImage(context, url) },
+        )
+    val appPlatformScreens = rememberAndroidAppPlatformScreens()
+
     CompositionLocalProvider(
+        LocalAppHostServices provides appHostServices,
+        LocalAppIconPainter provides painterResource(R.drawable.splashscreen_logo),
         com.yunfie.illustia.ui.components.LocalArtworkDesktopActions provides desktopActions,
         LocalStringProvider provides appStringProvider,
         LocalTabUiState provides tabUiState,
@@ -965,6 +994,8 @@ internal fun IllustiaAppRoot(viewModel: IllustiaViewModel) {
                 RootScaffold(
                     appState = appState,
                     viewModel = viewModel,
+                    repository = viewModel.repositoryForUi,
+                    platformScreens = appPlatformScreens,
                     backStack = backStack,
                     detailSnapshots = detailSnapshots,
                     searchSnapshots = searchSnapshots,

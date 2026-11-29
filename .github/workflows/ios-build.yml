@@ -178,9 +178,21 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          APP_PATH=$(find build/ios-derived/Build/Products/Release-iphoneos -maxdepth 1 -name "*.app" -print -quit)
+          # `xcodebuild archive` installs the built bundle into the .xcarchive
+          # (Products/Applications), not into Build/Products/Release-iphoneos — the latter only
+          # exists for plain `xcodebuild build`, which is why the old lookup failed with
+          # "Release-iphoneos: No such file or directory". Try the archive, then the derived data
+          # products, then the whole derived data tree as a last resort.
+          APP_PATH=$(find build/ios-app.xcarchive/Products/Applications -maxdepth 1 -name "*.app" -print -quit 2>/dev/null || true)
+          if [ -z "$APP_PATH" ]; then
+            APP_PATH=$(find build/ios-derived/Build/Products/Release-iphoneos -maxdepth 1 -name "*.app" -print -quit 2>/dev/null || true)
+          fi
+          if [ -z "$APP_PATH" ]; then
+            APP_PATH=$(find build/ios-derived -maxdepth 6 -name "*.app" -type d -print -quit 2>/dev/null || true)
+          fi
           if [ -z "$APP_PATH" ]; then
             echo "No .app produced; see ios-archive.log" >&2
+            find build -maxdepth 4 -name "*.app" -print 2>/dev/null >&2 || true
             exit 1
           fi
           echo "Packaging $APP_PATH"

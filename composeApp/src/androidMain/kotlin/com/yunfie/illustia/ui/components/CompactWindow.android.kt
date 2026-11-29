@@ -25,7 +25,7 @@ import androidx.compose.ui.unit.dp
  * 分割やフリーフォームの「ウィンドウ」幅を反映しないことがあるため。
  */
 @Composable
-internal fun rememberIsCompactWindow(): Boolean {
+actual fun rememberIsCompactWindow(): Boolean {
     val context = LocalContext.current
     val windowInfo = LocalWindowInfo.current
     val density = LocalDensity.current

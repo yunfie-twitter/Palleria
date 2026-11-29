@@ -3,15 +3,16 @@ package com.yunfie.illustia.ui.screens
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import com.yunfie.illustia.IllustiaUiState
-import com.yunfie.illustia.IllustiaViewModel
+import com.yunfie.illustia.IllustiaViewModelCore
 import com.yunfie.illustia.platform.AppInfo
 import com.yunfie.illustia.ui.screens.more.MoreNavigationActions
 import com.yunfie.illustia.ui.screens.more.MoreScreen as SharedMoreScreen
 
+/** ViewModel を [MoreNavigationActions] に橋渡しして共有の「その他」画面を描く。 */
 @Composable
 fun MoreScreen(
     state: IllustiaUiState,
-    viewModel: IllustiaViewModel,
+    viewModel: IllustiaViewModelCore,
     appInfo: AppInfo,
 ) {
     val actions =

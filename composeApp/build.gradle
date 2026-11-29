@@ -56,11 +56,15 @@ kotlin {
             implementation libs.serialization.json
             implementation libs.coil.compose
             implementation libs.coil.gif
+
+            // Navigation3 + the miuix nav3 host. Both publish iosArm64/iosSimulatorArm64 klibs
+            // (androidx.navigation3:navigation3-runtime resolves its native variants from Google
+            // Maven), so the nav host can live in commonMain and drive Android and iOS alike.
+            implementation libs.navigation3.runtime
+            implementation libs.miuix.navigation3.ui
         }
 
         androidMain.dependencies {
-            implementation libs.miuix.navigation3.ui
-            implementation libs.navigation3.runtime
             implementation libs.coil.network.okhttp
             implementation libs.lifecycle.viewmodel.compose
             implementation libs.lifecycle.runtime.compose

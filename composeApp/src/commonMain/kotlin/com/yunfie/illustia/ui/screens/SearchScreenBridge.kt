@@ -2,7 +2,7 @@ package com.yunfie.illustia.ui.screens
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import com.yunfie.illustia.IllustiaViewModel
+import com.yunfie.illustia.IllustiaViewModelCore
 import com.yunfie.illustia.SearchUiState
 import com.yunfie.illustia.data.IllustiaRepositoryApi
 import com.yunfie.illustia.data.pixiv.SuggestionStore
@@ -18,10 +18,11 @@ import com.yunfie.illustia.models.UserPreview
 import com.yunfie.illustia.ui.screens.search.SearchActions
 import com.yunfie.illustia.ui.screens.search.SearchScreen as SharedSearchScreen
 
+/** ViewModel を [SearchActions] に橋渡しして共有の検索画面を描く。 */
 @Composable
 fun SearchScreen(
     state: SearchUiState,
-    viewModel: IllustiaViewModel,
+    viewModel: IllustiaViewModelCore,
     repository: IllustiaRepositoryApi,
     focusRequest: Int = 0,
     onFocusRequestHandled: () -> Unit = {},

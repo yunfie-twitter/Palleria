@@ -1,17 +1,16 @@
-@file:JvmName("AndroidGeneralSettingsScreen")
-
 package com.yunfie.illustia.ui.screens
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import com.yunfie.illustia.IllustiaViewModel
+import com.yunfie.illustia.IllustiaViewModelCore
 import com.yunfie.illustia.settings.AppSettings
 import com.yunfie.illustia.ui.screens.GeneralSettingsScreen as SharedGeneralSettingsScreen
 
+/** ViewModel を [GeneralSettingsActions] に橋渡しして共有の一般設定画面を描く。 */
 @Composable
 fun GeneralSettingsScreen(
     settings: AppSettings,
-    viewModel: IllustiaViewModel,
+    viewModel: IllustiaViewModelCore,
     onBack: () -> Unit,
     onOpenNavigationSettings: () -> Unit = { viewModel.openNavigationSettings() },
 ) {

@@ -28,7 +28,7 @@ import java.util.function.Consumer
  * システムが候補を探す際に画面全体を 1 つのスクロール範囲として提示する。
  */
 @Composable
-internal fun Modifier.scrollCaptureEnabled(): Modifier {
+actual fun Modifier.scrollCaptureEnabled(): Modifier {
     val view = LocalView.current
     return if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
         this

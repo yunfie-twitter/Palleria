@@ -1,8 +1,5 @@
 package com.yunfie.illustia.ui.app
 
-import android.app.Activity
-import android.os.Build
-import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -46,25 +43,24 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.yunfie.illustia.IllustiaViewModel
-import com.yunfie.illustia.R
+import com.yunfie.illustia.IllustiaViewModelCore
 import com.yunfie.illustia.data.IllustiaRepositoryApi
-import com.yunfie.illustia.platform.rememberAppInfo
 import com.yunfie.illustia.resources.Res
 import com.yunfie.illustia.resources.msg_double_back_exit
 import com.yunfie.illustia.settings.FeatureFlag
 import com.yunfie.illustia.settings.isFeatureEnabled
 import com.yunfie.illustia.ui.components.AppHapticEffect
 import com.yunfie.illustia.ui.components.AppNavigationBar
+import com.yunfie.illustia.ui.components.BackNavigationHandler
 import com.yunfie.illustia.ui.components.LocalSystemUiCovered
 import com.yunfie.illustia.ui.components.LocalTabPageActive
 import com.yunfie.illustia.ui.components.rememberHapticFeedbackAction
 import com.yunfie.illustia.ui.screens.AccountSwitchSheet
 import com.yunfie.illustia.ui.screens.AppLockScreen
+import com.yunfie.illustia.ui.screens.AppLockUnlockActions
 import com.yunfie.illustia.ui.screens.BookmarkScreen
 import com.yunfie.illustia.ui.screens.CalculatorScreen
 import com.yunfie.illustia.ui.screens.HomeScreen
@@ -72,7 +68,6 @@ import com.yunfie.illustia.ui.screens.MoreScreen
 import com.yunfie.illustia.ui.screens.RankingScreen
 import com.yunfie.illustia.ui.screens.SearchScreen
 import com.yunfie.illustia.ui.screens.ShortsFeedScreen
-import com.yunfie.illustia.uiRepository
 import com.yunfie.illustia.visibleWith
 import org.jetbrains.compose.resources.stringResource
 import top.yukonga.miuix.kmp.anim.SinOutEasing
@@ -94,11 +89,12 @@ import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
-internal fun MainSurface(
+fun MainSurface(
     appState: IllustiaAppStateBundle,
     searchFocusRequest: Int = 0,
     onSearchFocusHandled: () -> Unit = {},
-    viewModel: IllustiaViewModel,
+    viewModel: IllustiaViewModelCore,
+    repository: IllustiaRepositoryApi,
     selectedTab: AppTab,
     pagerState: PagerState,
     visitedPages: Set<Int>,
@@ -118,7 +114,7 @@ internal fun MainSurface(
         remember(appState.settings.shortsFeedEnabled, appState.settings.navigationOrder, appState.settings.hiddenNavigationTabs) {
             visibleTabs(appState.settings)
         }
-    val context = LocalContext.current
+    val hostServices = LocalAppHostServices.current
     var lastBackAt by remember { mutableStateOf(0L) }
     var navigationVisible by remember(appState.settings.navigationStyle) { mutableStateOf(true) }
     val navigationScrollConnection =
@@ -144,10 +140,10 @@ internal fun MainSurface(
         }
     }
 
-    BackHandler(enabled = appState.settings.doubleBackToExit) {
-        val now = android.os.SystemClock.elapsedRealtime()
+    BackNavigationHandler(enabled = appState.settings.doubleBackToExit) {
+        val now = hostServices.elapsedRealtimeMillis()
         if (now - lastBackAt < 1800L) {
-            (context as? Activity)?.finish()
+            hostServices.exitApplication()
         } else {
             lastBackAt = now
             viewModel.showMessage(doubleBackExitMessage)
@@ -166,7 +162,7 @@ internal fun MainSurface(
 
         val useNavigationRail = LocalUseNavigationRail.current
         val isBlurEnabled = appState.settings.isFeatureEnabled(FeatureFlag.TopScrollBlur)
-        val supportsBlur = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+        val supportsBlur = hostServices.supportsBackgroundBlur()
         val navBackdrop = rememberLayerBackdrop()
 
         Scaffold(
@@ -321,6 +317,7 @@ internal fun MainSurface(
                                             followingUsers = appState.followingUsers,
                                             chrome = appState.bookmarkChrome,
                                             viewModel = viewModel,
+                                            repository = repository,
                                             onOpenWatchlistSeries = onOpenWatchlistSeries,
                                             onOpenBookmarkTagSort = onOpenBookmarkTagSort,
                                         )
@@ -331,7 +328,7 @@ internal fun MainSurface(
                                             onFocusRequestHandled = onSearchFocusHandled,
                                             focusRequest = if (selectedTab == AppTab.Search) searchFocusRequest else 0,
                                             viewModel = viewModel,
-                                            repository = context.uiRepository(),
+                                            repository = repository,
                                             onNavigateToResults = onNavigateToResults,
                                         )
                                     }
@@ -359,7 +356,7 @@ internal fun MainSurface(
                                         MoreScreen(
                                             state = appState.state,
                                             viewModel = viewModel,
-                                            appInfo = rememberAppInfo(),
+                                            appInfo = hostServices.appInfo(),
                                         )
                                     }
                                 }
@@ -477,11 +474,41 @@ internal fun MainSurface(
                 biometricEnabled = appState.state.settings.biometricEnabled,
                 failCount = appState.state.settings.appLockFailCount,
                 cooldownUntil = appState.state.settings.appLockCooldownUntil,
-                viewModel = viewModel,
+                actions = appLockUnlockActions(viewModel, hostServices),
             )
         }
     }
 }
+
+/**
+ * App Lock 解除画面の操作を ViewModel + ホスト実装（生体認証・時計）から組み立てる。
+ */
+@Composable
+private fun appLockUnlockActions(
+    viewModel: IllustiaViewModelCore,
+    hostServices: AppHostServices,
+): AppLockUnlockActions =
+    remember(viewModel, hostServices) {
+        object : AppLockUnlockActions {
+            override suspend fun verifyPin(pin: String) = viewModel.verifyPin(pin)
+
+            override fun resetLockFailCount() = viewModel.resetLockFailCount()
+
+            override fun recordLockFailure() = viewModel.recordLockFailure()
+
+            override fun confirmUnlock() = viewModel.confirmUnlock()
+
+            override fun openRecoveryWebLogin() = viewModel.openRecoveryWebLogin()
+
+            override fun resetAppFromLock() = viewModel.resetAppFromLock()
+
+            override fun isBiometricAvailable(): Boolean = hostServices.isBiometricAvailable()
+
+            override fun requestBiometricAuth(onSuccess: () -> Unit) = hostServices.requestBiometricAuth(onSuccess)
+
+            override fun elapsedRealtimeMillis(): Long = hostServices.elapsedRealtimeMillis()
+        }
+    }
 
 /**
  * Keep SystemUI coverage changes local to the backdrop layer. Reading the coverage local in
@@ -515,7 +542,7 @@ private fun <Backdrop> SystemUiAwareBackdropBox(
 /**
  * タブ切り替え時の Pager アニメーション。MIUI の標準スプリング（folmeSpring）に合わせる。
  */
-internal val tabScrollAnimationSpec = folmeSpring<Float>(damping = 0.86f, response = 0.32f)
+val tabScrollAnimationSpec = folmeSpring<Float>(damping = 0.86f, response = 0.32f)
 
 /**
  * Pager のページずれ（ページ単位）を 0..1 の遷移進捗に変換する。
@@ -531,7 +558,7 @@ private const val TAB_TRANSITION_MIN_SCALE = 0.94f
 private fun SearchTabContent(
     focusRequest: Int,
     onFocusRequestHandled: () -> Unit,
-    viewModel: IllustiaViewModel,
+    viewModel: IllustiaViewModelCore,
     repository: IllustiaRepositoryApi,
     onNavigateToResults: (String) -> Unit,
 ) {
