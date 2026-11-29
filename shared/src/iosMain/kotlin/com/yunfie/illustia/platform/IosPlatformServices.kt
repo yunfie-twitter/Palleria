@@ -89,14 +89,6 @@ class IosAppInfo(
     override fun versionName(): String? = bundle.objectForInfoDictionaryKey("CFBundleShortVersionString") as? String
 }
 
-class IosConnectivity : Connectivity {
-    override fun isWifiConnected(): Boolean = false
-
-    override fun isOffline(): Boolean = false
-
-    override fun isMetered(): Boolean = false
-}
-
 class IosDeviceProfile : DeviceProfile {
     override val isLowRamDevice: Boolean get() = NSProcessInfo.processInfo.physicalMemory < 3u * 1024u * 1024u * 1024u
 
@@ -170,17 +162,6 @@ object IosAppServices : AppServices {
     override fun acquireArtworkDownloadService(): AutoCloseable = AutoCloseable { }
 }
 
-/** iOS では設定画面・ログイン中はアプリが前面に居るので、何もしないでよい。 */
-class IosDownloadService : DownloadService {
-    override fun downloadToPartFile(
-        url: String,
-        partPath: String,
-        resumeEnabled: Boolean,
-        headers: Map<String, String>,
-        onProgress: (downloadedBytes: Long, totalBytes: Long) -> Unit,
-    ): DownloadResult = throw UnsupportedOperationException("iOS download service is not implemented yet")
-}
-
 object IosMediaEncoder : MediaEncoder {
     override fun encodeGif(
         frames: List<com.yunfie.illustia.models.pixiv.UgoiraPlaybackFrame>,
@@ -191,24 +172,6 @@ object IosMediaEncoder : MediaEncoder {
         frames: List<com.yunfie.illustia.models.pixiv.UgoiraPlaybackFrame>,
         outputPath: String,
     ) = throw UnsupportedOperationException("iOS MP4 encoding is not implemented yet")
-}
-
-class IosDocumentIo : DocumentIo {
-    override fun export(
-        uri: String,
-        settings: com.yunfie.illustia.settings.AppSettings,
-    ) = throw UnsupportedOperationException("iOS backup export is not implemented yet")
-
-    override fun import(
-        uri: String,
-        current: com.yunfie.illustia.settings.AppSettings,
-    ): com.yunfie.illustia.settings.AppSettings = throw UnsupportedOperationException("iOS backup import is not implemented yet")
-
-    override fun downloadToUri(
-        url: String,
-        headers: Map<String, String>,
-        uri: String,
-    ) = throw UnsupportedOperationException("iOS document download is not implemented yet")
 }
 
 class IosGallerySaver : GallerySaver {

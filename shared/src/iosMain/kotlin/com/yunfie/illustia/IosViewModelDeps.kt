@@ -75,11 +75,11 @@ class IosViewModelDeps(
     override val telemetry: Telemetry = IosTelemetry
     override val telemetryControl: TelemetryControl = IosTelemetryControl
 
-    override val documentIo: DocumentIo = IosDocumentIo()
+    override val downloadService: DownloadService = IosDownloadService()
+    override val documentIo: DocumentIo = IosDocumentIo(downloadService)
     override val fileSystem: FileSystem get() = appFileSystem
     override val appServices: AppServices = IosAppServices
     override val appIconSwitcher: AppIconSwitcher = IosAppIconSwitcher
-    override val downloadService: DownloadService = IosDownloadService()
     override val mediaEncoder: MediaEncoder = IosMediaEncoder
     override val imageStore: GallerySaver = IosGallerySaver()
     override val appUpdateService: AppUpdateService = IosAppUpdateService()

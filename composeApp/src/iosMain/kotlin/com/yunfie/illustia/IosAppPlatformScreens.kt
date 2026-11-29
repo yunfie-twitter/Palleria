@@ -3,7 +3,9 @@ package com.yunfie.illustia
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.ColorPainter
 import com.yunfie.illustia.models.LoadState
@@ -57,16 +59,21 @@ fun rememberIosAppPlatformScreens(deps: IosViewModelDeps): AppPlatformScreens =
                 settings: AppSettings,
                 viewModel: IllustiaViewModelCore,
                 onBack: () -> Unit,
-            ) = DataSettingsScreen(
-                settings = settings,
-                viewModel = viewModel.asDataSettingsActions(),
-                onBack = onBack,
-                onExportData = {},
-                onImportData = {},
-                importUri = null,
-                onImportConfirmed = {},
-                onImportDismissed = {},
-            )
+            ) {
+                var pendingImportUri by remember { mutableStateOf<String?>(null) }
+                val host = remember(deps) { IosBackupHost(deps.documentIo) }
+                val actions = viewModel.asDataSettingsActions()
+                DataSettingsScreen(
+                    settings = settings,
+                    viewModel = actions,
+                    onBack = onBack,
+                    onExportData = { host.export(settings) },
+                    onImportData = { host.import { uri -> pendingImportUri = uri } },
+                    importUri = pendingImportUri,
+                    onImportConfirmed = { pendingImportUri = null },
+                    onImportDismissed = { pendingImportUri = null },
+                )
+            }
 
             @Composable
             override fun DownloadSettings(
