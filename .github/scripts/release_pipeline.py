@@ -59,7 +59,7 @@ def guard(tag):
 
 
 def prepare():
-    name, _ = version(Path("androidApp/build.gradle").read_text(encoding="utf-8"))
+    name, code = version(Path("androidApp/build.gradle").read_text(encoding="utf-8"))
     tag = f"v{name}"
     ref = os.environ["GITHUB_REF"]
     if ref.startswith("refs/tags/") and ref != f"refs/tags/{tag}":
@@ -68,8 +68,19 @@ def prepare():
     existing = run("git", "ls-remote", "--tags", "origin", f"refs/tags/{tag}")
     if existing:
         run("git", "fetch", "origin", f"refs/tags/{tag}")
-        if run("git", "rev-parse", "FETCH_HEAD^{commit}") != run("git", "rev-parse", "HEAD"):
-            raise RuntimeError("Existing tag points to another commit. Retry the tag, or bump the version; the tag was preserved.")
+        tag_commit = run("git", "rev-parse", "FETCH_HEAD^{commit}")
+        head_commit = run("git", "rev-parse", "HEAD")
+        if tag_commit != head_commit:
+            raise RuntimeError(
+                f"Tag {tag} already exists at commit {tag_commit[:12]}, but this build is at {head_commit[:12]}. "
+                f"Version {name!r} (versionCode {code}) is unchanged while the history moved on, "
+                "so the release tag cannot be recreated at the new commit. "
+                "The tag was preserved; no release or assets were touched.\n"
+                "To proceed, either:\n"
+                f"  - bump versionName/versionCode in androidApp/build.gradle so a new tag is created, or\n"
+                f"  - move the tag to the current commit (only if no published release uses it): "
+                f"git push origin refs/tags/{tag}:refs/tags/{tag} --force"
+            )
     else:
         run("git", "tag", tag)
         run("git", "push", "origin", f"refs/tags/{tag}")
