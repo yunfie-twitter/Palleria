@@ -241,7 +241,7 @@
     <string name="search_sort_order">Sort Order</string>
     <string name="search_target">Search Target</string>
     <string name="search_work_type">Work Type</string>
-    <string name="search_work_type_artworks">Illustrations / manga / ugoira</string>
+    <string name="search_work_type_artworks">All</string>
     <string name="search_work_type_illustrations_and_ugoira">Illustrations / ugoira</string>
     <string name="search_work_type_illustrations">Illustrations</string>
     <string name="search_work_type_ugoira">Ugoira</string>

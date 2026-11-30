@@ -51,7 +51,17 @@ import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 
 private val SearchSortOptions = SearchSort.entries.toList()
 private val SearchTargetOptions = SearchTarget.entries.toList()
-private val SearchWorkTypeOptions = SearchWorkType.entries.toList()
+
+// 組み合わせチップ（イラスト／マンガ／うごくイラスト など）は廃止し、「すべて」＋4種を
+// 2列のコンパクトなグリッドで排他選択する。
+private val SearchWorkTypeOptions =
+    listOf(
+        SearchWorkType.Artworks,
+        SearchWorkType.Illustrations,
+        SearchWorkType.Manga,
+        SearchWorkType.Ugoira,
+        SearchWorkType.Novels,
+    )
 private val SearchDurationOptions = SearchDuration.entries.toList()
 private val SearchBookmarkFilterOptions = SearchBookmarkFilter.entries.toList()
 
@@ -153,7 +163,7 @@ fun SearchOptionsContent(
             selected = state.settings.searchWorkType,
             label = { stringResource(it.labelResId) },
             onSelect = viewModel::updateSearchWorkType,
-            columns = 1,
+            columns = 2,
         )
         Text(
             stringResource(Res.string.search_duration),
@@ -166,6 +176,7 @@ fun SearchOptionsContent(
             selected = state.settings.searchDuration,
             label = { stringResource(it.labelResId) },
             onSelect = viewModel::updateSearchDuration,
+            columns = 2,
         )
         Text(
             stringResource(Res.string.search_bookmark_count),
@@ -178,6 +189,7 @@ fun SearchOptionsContent(
             selected = state.settings.searchBookmarkFilter,
             label = { stringResource(it.labelResId) },
             onSelect = viewModel::updateSearchBookmarkFilter,
+            columns = 3,
         )
         Text(
             stringResource(Res.string.search_age_restriction),

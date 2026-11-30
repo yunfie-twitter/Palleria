@@ -280,7 +280,7 @@
     <string name="search_sort_order">並び順</string>
     <string name="search_target">検索対象</string>
     <string name="search_work_type">作品の種類</string>
-    <string name="search_work_type_artworks">イラスト／マンガ／うごくイラスト</string>
+    <string name="search_work_type_artworks">すべて</string>
     <string name="search_work_type_illustrations_and_ugoira">イラスト／うごくイラスト</string>
     <string name="search_work_type_illustrations">イラスト</string>
     <string name="search_work_type_ugoira">うごくイラスト</string>
