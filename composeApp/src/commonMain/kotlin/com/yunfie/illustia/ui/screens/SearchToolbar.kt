@@ -49,6 +49,7 @@ fun SearchToolbar(
     onCancel: (() -> Unit)? = null,
 ) {
     val performHaptic = rememberHapticFeedbackAction()
+    val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
     val focusRequester =
         androidx.compose.runtime.remember {
             androidx.compose.ui.focus
@@ -89,6 +90,8 @@ fun SearchToolbar(
                             indication = null,
                         ) {
                             performHaptic(AppHapticEffect.Click)
+                            // フォーカスを外さないと入力欄が再フォーカス→自動展開してループする。
+                            focusManager.clearFocus()
                             onExpandedChange(false)
                             onCancel?.invoke()
                         },
