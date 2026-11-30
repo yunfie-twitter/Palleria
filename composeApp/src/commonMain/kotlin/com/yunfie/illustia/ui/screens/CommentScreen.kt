@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -46,7 +47,10 @@ import com.yunfie.illustia.resources.comments_empty
 import com.yunfie.illustia.resources.detail_comments
 import com.yunfie.illustia.resources.dialog_reload
 import com.yunfie.illustia.settings.AppSettings
+import com.yunfie.illustia.settings.FeatureFlag
+import com.yunfie.illustia.settings.isFeatureEnabled
 import com.yunfie.illustia.ui.components.AVATAR_IMAGE_MAX_DECODE_DIMENSION_PX
+import com.yunfie.illustia.ui.components.AppBottomSheet
 import com.yunfie.illustia.ui.components.AppHapticEffect
 import com.yunfie.illustia.ui.components.AutoLoadMoreEffect
 import com.yunfie.illustia.ui.components.AvatarImage
@@ -67,6 +71,7 @@ import com.yunfie.illustia.ui.components.miuixClickable
 import com.yunfie.illustia.ui.components.overlayActionButtonColors
 import com.yunfie.illustia.ui.components.rememberHapticFeedbackAction
 import com.yunfie.illustia.ui.components.rememberIllustSkeletonShimmer
+import com.yunfie.illustia.ui.components.sheetBottomInsets
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -86,7 +91,6 @@ import top.yukonga.miuix.kmp.icon.extended.Refresh
 import top.yukonga.miuix.kmp.icon.extended.Send
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
-import top.yukonga.miuix.kmp.window.WindowBottomSheet
 import org.jetbrains.compose.resources.stringResource as resString
 
 /** 開いた直後に表示されるコメント行のアバターを先に温める件数。 */
@@ -111,6 +115,7 @@ fun CommentScreen(
     val performHaptic = rememberHapticFeedbackAction()
     var commentText by remember { mutableStateOf("") }
     val hideCommentInput = state.hasDisabledNotice
+    val hideEmptySendButton = settings.isFeatureEnabled(FeatureFlag.HideEmptyCommentSendButton)
 
     // 取得済みのコメントは同期的に初期状態へ入れる。開いた直後に全面スケルトン
     // （squircle の saveLayer + 無限シマー）を出さないことで、シートのスライド中に
@@ -170,7 +175,7 @@ fun CommentScreen(
     val windowHeightDp = currentWindowSizeDp().heightDp
     val maxSheetHeight = minOf(windowHeightDp.dp * 0.72f, 560.dp)
 
-    WindowBottomSheet(
+    AppBottomSheet(
         show = true,
         modifier = Modifier.scrollEndHaptic(),
         title = resString(Res.string.detail_comments),
@@ -187,12 +192,16 @@ fun CommentScreen(
         onDismissRequest = onDismiss,
         backgroundColor = LocalBottomSheetBackgroundColor.current,
         insideMargin = BottomSheetInsideMargin,
+        // シート側の自動インセットを切り、内側でナビゲーションバーと IME の大きい方だけを
+        // 確保する。3ボタンナビゲーションの端末で入力欄が重なるのを防ぐ。
+        defaultWindowInsetsPadding = false,
     ) {
         Column(
             modifier =
                 Modifier
                     .fillMaxWidth()
                     .heightIn(max = maxSheetHeight)
+                    .windowInsetsPadding(sheetBottomInsets())
                     .padding(horizontal = 4.dp, vertical = 6.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
@@ -307,32 +316,34 @@ fun CommentScreen(
                                 )
                             }
                         }
-                        IconButton(
-                            onClick = {
-                                val text = commentText.trim()
-                                if (text.isNotEmpty()) {
-                                    performHaptic(AppHapticEffect.Click)
-                                    scope.launch {
-                                        runCatching {
-                                            store.postComment(text)
-                                        }.onSuccess {
-                                            performHaptic(AppHapticEffect.Success)
-                                            commentText = ""
-                                            store.fetch()
+                        if (!(hideEmptySendButton && commentText.isEmpty())) {
+                            IconButton(
+                                onClick = {
+                                    val text = commentText.trim()
+                                    if (text.isNotEmpty()) {
+                                        performHaptic(AppHapticEffect.Click)
+                                        scope.launch {
+                                            runCatching {
+                                                store.postComment(text)
+                                            }.onSuccess {
+                                                performHaptic(AppHapticEffect.Success)
+                                                commentText = ""
+                                                store.fetch()
+                                            }
                                         }
                                     }
-                                }
-                            },
-                            enabled = commentText.isNotBlank(),
-                            backgroundColor = MiuixTheme.colorScheme.primary,
-                            minWidth = 44.dp,
-                            minHeight = 44.dp,
-                        ) {
-                            Icon(
-                                imageVector = MiuixIcons.Send,
-                                contentDescription = stringResource(Res.string.action_add),
-                                tint = MiuixTheme.colorScheme.onPrimary,
-                            )
+                                },
+                                enabled = commentText.isNotBlank(),
+                                backgroundColor = MiuixTheme.colorScheme.primary,
+                                minWidth = 44.dp,
+                                minHeight = 44.dp,
+                            ) {
+                                Icon(
+                                    imageVector = MiuixIcons.Send,
+                                    contentDescription = stringResource(Res.string.action_add),
+                                    tint = MiuixTheme.colorScheme.onPrimary,
+                                )
+                            }
                         }
                     }
                 }

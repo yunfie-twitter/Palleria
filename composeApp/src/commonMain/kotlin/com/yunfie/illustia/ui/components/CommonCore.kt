@@ -68,6 +68,10 @@ fun dialogBottomInsets(): WindowInsets =
         .union(WindowInsets.ime)
         .only(WindowInsetsSides.Bottom)
 
+/** ボトムシート下端に確保する余白（ナビゲーションバーと IME の大きい方）。 */
+@Composable
+fun sheetBottomInsets(): WindowInsets = dialogBottomInsets()
+
 @Composable
 fun adaptiveMainNavigationContentPadding(): Dp = if (currentWindowSizeDp().widthDp >= 600) 32.dp else MainNavigationContentPadding
 

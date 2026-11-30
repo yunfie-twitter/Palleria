@@ -47,6 +47,8 @@
     <string name="flag_embed_metadata_title">Embed Image EXIF / Metadata</string>
     <string name="flag_fast_scroll_rendering_desc">Temporarily reduce blur, shadows and grid animations while scrolling quickly.</string>
     <string name="flag_fast_scroll_rendering_title">Reduce rendering during fast scrolling</string>
+    <string name="flag_hide_empty_comment_send_button_desc">Hides the send button while the comment field is empty.</string>
+    <string name="flag_hide_empty_comment_send_button_title">Hide empty comment send button</string>
     <string name="flag_image_blur_preview_desc">Display a blurred low-resolution placeholder while loading and smoothly crossfade into the full image</string>
     <string name="flag_image_blur_preview_title">Blurred Image Preview</string>
     <string name="flag_manga_adaptive_preload_desc">Detects page-turning direction patterns (e.g. reverse reading) and reverses prefetch queue accordingly</string>

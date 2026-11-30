@@ -17,6 +17,8 @@ import com.yunfie.illustia.resources.flag_disable_adaptive_refresh_rate_desc
 import com.yunfie.illustia.resources.flag_disable_adaptive_refresh_rate_title
 import com.yunfie.illustia.resources.flag_fast_scroll_rendering_desc
 import com.yunfie.illustia.resources.flag_fast_scroll_rendering_title
+import com.yunfie.illustia.resources.flag_hide_empty_comment_send_button_desc
+import com.yunfie.illustia.resources.flag_hide_empty_comment_send_button_title
 import com.yunfie.illustia.resources.flag_hide_home_novel_button_desc
 import com.yunfie.illustia.resources.flag_hide_home_novel_button_title
 import com.yunfie.illustia.resources.flag_image_blur_preview_desc
@@ -103,6 +105,7 @@ val FeatureFlag.titleRes: StringResource
             FeatureFlag.ProgressiveImageQuality -> Res.string.flag_progressive_image_quality_title
             FeatureFlag.MiuixQuickPeek -> Res.string.flag_miuix_quick_peek_title
             FeatureFlag.TagMenuRedesign -> Res.string.flag_tag_menu_redesign_title
+            FeatureFlag.HideEmptyCommentSendButton -> Res.string.flag_hide_empty_comment_send_button_title
         }
 
 val FeatureFlag.descRes: StringResource
@@ -140,4 +143,5 @@ val FeatureFlag.descRes: StringResource
             FeatureFlag.ProgressiveImageQuality -> Res.string.flag_progressive_image_quality_desc
             FeatureFlag.MiuixQuickPeek -> Res.string.flag_miuix_quick_peek_desc
             FeatureFlag.TagMenuRedesign -> Res.string.flag_tag_menu_redesign_desc
+            FeatureFlag.HideEmptyCommentSendButton -> Res.string.flag_hide_empty_comment_send_button_desc
         }
