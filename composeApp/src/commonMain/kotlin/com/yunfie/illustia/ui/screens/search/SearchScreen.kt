@@ -77,6 +77,8 @@ import com.yunfie.illustia.ui.components.BackNavigationHandler
 import com.yunfie.illustia.ui.components.HeaderIcon
 import com.yunfie.illustia.ui.components.IllustGridSkeleton
 import com.yunfie.illustia.ui.components.LoadingIndicator
+import com.yunfie.illustia.ui.components.LocalBackHandler
+import com.yunfie.illustia.ui.components.LocalTransientBackHandler
 import com.yunfie.illustia.ui.components.ScrollBlurScaffold
 import com.yunfie.illustia.ui.components.adaptiveIllustColumns
 import com.yunfie.illustia.ui.components.collectAsStateWithLifecycle
@@ -250,7 +252,10 @@ fun SearchScreen(
         }
 
     if (searchExpanded) {
-        BackNavigationHandler(enabled = true) {
+        // 検索入力の展開を閉じる「画面内の戻る」は予測型戻る端末でも効かせる必要がある。
+        // LocalBackHandler は Android 13+ で登録を無視するため、過渡的な入力欄には
+        // LocalTransientBackHandler（常に実体登録）を使い、戻るがルーティングに吸われないようにする。
+        (LocalTransientBackHandler.current ?: LocalBackHandler.current)?.Register(enabled = true) {
             actions.updateSearchDraft(state.activeSearchWord)
             if (state.activeSearchWord.isBlank()) {
                 onClearResults()
