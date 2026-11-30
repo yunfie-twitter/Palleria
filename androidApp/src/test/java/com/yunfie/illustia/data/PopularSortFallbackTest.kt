@@ -12,6 +12,8 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PopularSortFallbackTest {
@@ -47,6 +49,8 @@ class PopularSortFallbackTest {
         }
         """.trimIndent()
 
+    private fun session() = PixivSession(accessToken = "token", refreshToken = "refresh", userId = 1L)
+
     @Test
     fun popularSortFallsBackToPopularPreviewWhenNonPremiumReturnsEmpty() {
         val engine =
@@ -63,7 +67,7 @@ class PopularSortFallbackTest {
         val page =
             runBlocking {
                 api.search(
-                    session = PixivSession(accessToken = "token", refreshToken = "refresh", userId = 1L),
+                    session = session(),
                     word = "cat",
                     sort = SearchSort.PopularDesc,
                     target = SearchTarget.PartialTags,
@@ -73,5 +77,30 @@ class PopularSortFallbackTest {
                 )
             }
         assertEquals(1, page.items.size)
+    }
+
+    @Test
+    fun searchPercentEncodesMultibyteWord() {
+        var capturedQuery: String? = null
+        val engine =
+            MockEngine { request ->
+                capturedQuery = request.url.encodedQuery
+                respond("""{"illusts":[],"next_url":null}""", HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json"))
+            }
+        val api = PixivApiClient(createPixivKtorClient(engine))
+        runBlocking {
+            api.search(
+                session = session(),
+                word = "猫",
+                sort = SearchSort.DateDesc,
+                target = SearchTarget.PartialTags,
+                duration = SearchDuration.All,
+                bookmarkFilter = SearchBookmarkFilter.None,
+                includeR18 = false,
+            )
+        }
+        val query = capturedQuery ?: error("search did not issue a request")
+        assertTrue("word should be UTF-8 percent-encoded: $query", query.contains("word=%E7%8C%AB"))
+        assertFalse("word must not be double-encoded: $query", query.contains("%25"))
     }
 }

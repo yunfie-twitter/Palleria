@@ -730,11 +730,19 @@ private fun String.urlEncode(): String =
     buildString {
         for (byte in this@urlEncode.encodeToByteArray()) {
             val value = byte.toInt() and 0xFF
-            val char = value.toChar()
-            if (char.isLetterOrDigit() ||
-                char in "-._~"
-            ) {
-                append(char)
+            // Percent-encode every byte except the RFC 3986 unreserved set. Do NOT test
+            // Char.isLetterOrDigit() here: a UTF-8 continuation byte like 0xE7 becomes 'ç'
+            // (a letter), which would be emitted raw and corrupt multibyte search words.
+            val isUnreserved =
+                value in 'A'.code..'Z'.code ||
+                    value in 'a'.code..'z'.code ||
+                    value in '0'.code..'9'.code ||
+                    value == '-'.code ||
+                    value == '.'.code ||
+                    value == '_'.code ||
+                    value == '~'.code
+            if (isUnreserved) {
+                append(value.toChar())
             } else {
                 append('%').append(HEX_UPPER[value shr 4]).append(HEX_UPPER[value and 0xF])
             }
