@@ -192,8 +192,10 @@ fun CommentScreen(
         onDismissRequest = onDismiss,
         backgroundColor = LocalBottomSheetBackgroundColor.current,
         insideMargin = BottomSheetInsideMargin,
-        // シート側の自動インセットを切り、内側でナビゲーションバーと IME の大きい方だけを
-        // 確保する。3ボタンナビゲーションの端末で入力欄が重なるのを防ぐ。
+        // WindowBottomSheet はルートの navigationBars パディングの外側（別ウィンドウ）に描画される
+        // ため、入力欄が3ボタンナビゲーションに重なる（フォーカス時だけでなく常時）。アプリ内
+        // オーバーレイの AppBottomSheet に切り替えてナビ帯の内側に置き、下端はキーボード(IME)
+        // 表示時に備えて確保する。
         defaultWindowInsetsPadding = false,
     ) {
         Column(

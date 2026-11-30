@@ -232,7 +232,7 @@ fun AppNavHost(
                     }
                 SearchScreen(
                     onFocusRequestHandled = onSearchFocusHandled,
-                    focusRequest = if (backStack.lastOrNull() == route) searchFocusRequest else 0,
+                    focusRequest = 0,
                     state = effectiveState.searchUiState,
                     viewModel = viewModel,
                     repository = repository,
@@ -282,7 +282,7 @@ fun AppNavHost(
                     }
                 SearchScreen(
                     onFocusRequestHandled = onSearchFocusHandled,
-                    focusRequest = if (backStack.lastOrNull() == route) searchFocusRequest else 0,
+                    focusRequest = 0,
                     state = effectiveState.searchUiState,
                     viewModel = viewModel,
                     repository = repository,
