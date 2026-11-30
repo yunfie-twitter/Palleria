@@ -376,6 +376,12 @@ fun SearchScreen(
                                 com.yunfie.illustia.nativebridge.NativeIntentRouter
                                     .sanitizeSearchInput(input, isCleanerEnabled)
                             onDraftInput(sanitized)
+                            // 検索結果ページでバツ（クリア）したときは、確定済みの検索語と
+                            // 結果も消して入力欄へ移す（空のまま結果だけ残らないようにする）。
+                            if (sanitized.isEmpty() && isResultMode) {
+                                actions.clearSearchResults()
+                                onExpandedChange(true)
+                            }
                         },
                         onSearch = {
                             val target = state.searchDraft.ifBlank { state.activeSearchWord }

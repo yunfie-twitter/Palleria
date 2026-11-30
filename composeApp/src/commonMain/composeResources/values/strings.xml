@@ -65,6 +65,8 @@
     <string name="flag_grid_pinch_to_zoom_desc">作品一覧画面で2本指ピンチ操作により列数をシームレスに変更できるようにします</string>
     <string name="flag_grid_pinch_to_zoom_title">グリッドのピンチ操作で列数シームレス変更</string>
     <string name="flag_hide_home_novel_button_desc">一般設定にホーム画面トップバーの小説ボタン非表示設定を追加します</string>
+    <string name="flag_hide_empty_comment_send_button_desc">コメント欄が空のときは送信ボタンを表示しません。</string>
+    <string name="flag_hide_empty_comment_send_button_title">空のときコメント送信ボタンを隠す</string>
     <string name="flag_hide_home_novel_button_title">ホーム小説ボタン非表示</string>
     <string name="flag_image_blur_preview_desc">画像読み込み中に低解像度サムネイルをぼかし先行表示し、高解像度画像の読み込み完了時に滑らかにクロスフェードします</string>
     <string name="flag_image_blur_preview_title">ブラープレビュー（低解像度プレースホルダー）</string>

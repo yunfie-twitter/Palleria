@@ -132,6 +132,10 @@ enum class FeatureFlag(
         key = "flag_tag_menu_redesign",
         defaultEnabled = false,
     ),
+    HideEmptyCommentSendButton(
+        key = "flag_hide_empty_comment_send_button",
+        defaultEnabled = false,
+    ),
     ;
 
     /** 設定値があればそれ、無ければ既定値を返す。 */
