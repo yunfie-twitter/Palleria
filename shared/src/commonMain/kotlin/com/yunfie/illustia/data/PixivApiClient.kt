@@ -1,5 +1,6 @@
 package com.yunfie.illustia.data
 
+import com.yunfie.illustia.isCancellationFailure
 import com.yunfie.illustia.models.Illust
 import com.yunfie.illustia.models.NovelPreview
 import com.yunfie.illustia.models.NovelTextContent
@@ -119,14 +120,22 @@ class PixivApiClient(
                 "bookmark_num_max" to bookmarkNum?.second?.toString(),
                 "start_date" to startDate?.let { pixivDate(it) },
                 "end_date" to endDate?.let { pixivDate(it) },
-                "r18" to if (includeR18) "true" else null,
                 "type" to type,
             )
         if (sort == SearchSort.PopularDesc && effectiveWord.isNotBlank()) {
-            return runCatching { getIllustPage(session, url) }.getOrElse { error ->
-                if (error.isPixivAuthExpired() || error.isPixivRateLimited()) throw error
-                popularPreview(session, effectiveWord, target, includeR18)
-            }
+            // 人気順 (popular_desc) はプレミアム限定。非プレミアムでは例外ではなく空ページが
+            // 返ることがあるため、例外時だけでなく空のときも popular-preview にフォールバックする。
+            val page =
+                try {
+                    getIllustPage(session, url)
+                } catch (error: Exception) {
+                    if (error.isCancellationFailure() || error.isPixivAuthExpired() || error.isPixivRateLimited()) {
+                        throw error
+                    }
+                    return popularPreview(session, effectiveWord, target, includeR18)
+                }
+            if (page.items.isNotEmpty()) return page
+            return popularPreview(session, effectiveWord, target, includeR18)
         }
         return getIllustPage(session, url)
     }
@@ -152,7 +161,6 @@ class PixivApiClient(
                 "filter" to if (includeR18) "for_android" else "for_ios",
                 "merge_plain_keyword_results" to "true",
                 "include_translated_tag_results" to "true",
-                "r18" to if (includeR18) "true" else null,
             ),
         )
     }
