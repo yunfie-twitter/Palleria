@@ -60,6 +60,10 @@ fun SearchToolbar(
             onFocusRequestHandled()
         }
     }
+    // 展開時は必ず入力欄へフォーカスする（結果ページでクリアした後にすぐ打ち直せるように）。
+    androidx.compose.runtime.LaunchedEffect(expanded) {
+        if (expanded) focusRequester.requestFocus()
+    }
     SearchBar(
         inputField = {
             InputField(
