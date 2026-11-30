@@ -90,7 +90,6 @@ fun SearchToolbar(
                         ) {
                             performHaptic(AppHapticEffect.Click)
                             onExpandedChange(false)
-                            onValueChange("")
                             onCancel?.invoke()
                         },
                 text = stringResource(Res.string.action_cancel),
