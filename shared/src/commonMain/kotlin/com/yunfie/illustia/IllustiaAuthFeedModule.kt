@@ -1155,13 +1155,26 @@ abstract class IllustiaAuthFeedModule(
 
     fun refreshShortsFeed(forceRefresh: Boolean = false) {
         runLoading {
+            val settings = _uiState.value.settings
             val homePage = repository.loadHome(HomeFeedKind.Recommended, forceRefresh = forceRefresh)
-            val followingPage = repository.followingIllusts(_uiState.value.settings.followRestrict, forceRefresh = forceRefresh)
+            val followingPage = repository.followingIllusts(settings.followRestrict, forceRefresh = forceRefresh)
+            // 先頭作品を種にして関連作品を取得し、履歴とあわせて並びに混ぜる。
+            val related =
+                homePage.items
+                    .firstOrNull()
+                    ?.let { illust -> runCatching { repository.relatedIllusts(illust.id).items }.getOrNull() }
+                    .orEmpty()
+            val history = settings.viewHistory
             _uiState.update { state ->
                 val home = homePage.items.visibleWithSettings(state.settings)
                 val following = followingPage.items.visibleWithSettings(state.settings)
                 state.copy(
-                    shortsFeedItems = interleaveIllusts(home, following),
+                    shortsFeedItems =
+                        blendShortsFeed(
+                            base = interleaveIllusts(home, following),
+                            related = related.visibleWithSettings(state.settings),
+                            history = history.visibleWithSettings(state.settings),
+                        ),
                     shortsFeedHomeNextUrl = homePage.nextUrl,
                     shortsFeedFollowingNextUrl = followingPage.nextUrl,
                 )
@@ -1195,6 +1208,29 @@ abstract class IllustiaAuthFeedModule(
                 )
             }
             warmSmartCache(_uiState.value.shortsFeedItems.takeLast(_uiState.value.settings.smartCacheItemCount))
+        }
+    }
+
+    /** いいね（ブックマーク）した作品の関連作品を、現在位置の直後からフィードに混ぜる。 */
+    fun mixRelatedIntoShortsFeed(illust: Illust) {
+        viewModelScope.launch(Dispatchers.Default) {
+            val related =
+                runCatching { repository.relatedIllusts(illust.id).items }
+                    .getOrNull()
+                    .orEmpty()
+            if (related.isEmpty()) return@launch
+            _uiState.update { state ->
+                val visible = related.visibleWithSettings(state.settings)
+                if (visible.isEmpty()) return@update state
+                val items = state.shortsFeedItems
+                val currentIndex = items.indexOfFirst { it.id == illust.id }
+                val insertAt = if (currentIndex >= 0) currentIndex + 1 else items.size
+                val existingIds = items.mapTo(HashSet()) { it.id }
+                val toInsert = visible.filter { existingIds.add(it.id) }.take(6)
+                if (toInsert.isEmpty()) return@update state
+                val merged = items.toMutableList().apply { addAll(insertAt.coerceIn(0, size), toInsert) }
+                state.copy(shortsFeedItems = merged)
+            }
         }
     }
 

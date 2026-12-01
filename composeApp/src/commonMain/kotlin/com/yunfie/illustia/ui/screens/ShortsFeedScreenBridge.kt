@@ -29,7 +29,13 @@ fun ShortsFeedScreen(
 
                 override fun onIllustLongPress(illust: Illust) = viewModel.onIllustLongPress(illust)
 
-                override fun toggleBookmark(illust: Illust) = viewModel.toggleBookmark(illust)
+                override fun toggleBookmark(illust: Illust) {
+                    viewModel.toggleBookmark(illust)
+                    // まだブックマークしていない（＝これからいいねする）なら関連作品を混ぜる。
+                    if (!illust.isBookmarked) {
+                        viewModel.mixRelatedIntoShortsFeed(illust)
+                    }
+                }
             }
         }
     SharedShortsFeedScreen(
