@@ -132,10 +132,10 @@ class PixivApiClient(
                     if (error.isCancellationFailure() || error.isPixivAuthExpired() || error.isPixivRateLimited()) {
                         throw error
                     }
-                    return popularPreview(session, effectiveWord, target, includeR18)
+                    return popularPreview(session, effectiveWord, target, includeR18, duration)
                 }
             if (page.items.isNotEmpty()) return page
-            return popularPreview(session, effectiveWord, target, includeR18)
+            return popularPreview(session, effectiveWord, target, includeR18, duration)
         }
         return getIllustPage(session, url)
     }
@@ -655,16 +655,20 @@ class PixivApiClient(
         word: String,
         target: SearchTarget = SearchTarget.PartialTags,
         includeR18: Boolean = true,
+        duration: SearchDuration = SearchDuration.All,
     ): PageResult<Illust> =
         getIllustPage(
             session,
             pixivApiUrl(
                 "v1/search/popular-preview/illust",
+                "word" to word,
+                "search_target" to target.apiValue,
+                "sort" to "popular_desc",
+                "duration" to duration.apiValue,
+                "mode" to "all",
                 "filter" to if (includeR18) "for_android" else "for_ios",
                 "include_translated_tag_results" to "true",
                 "merge_plain_keyword_results" to "true",
-                "word" to word,
-                "search_target" to target.apiValue,
             ),
         )
 
