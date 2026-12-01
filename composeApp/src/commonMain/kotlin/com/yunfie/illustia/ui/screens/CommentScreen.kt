@@ -212,74 +212,6 @@ fun CommentScreen(
                 state.isLoading && state.comments.isEmpty() && !hasShownContent
             val showPaginationSkeletons = settings.autoLoadMore && state.isPaginating
             val shimmer = if (showInitialSkeletons || showPaginationSkeletons) rememberIllustSkeletonShimmer() else null
-            ScrollablePullToRefresh(
-                isRefreshing = state.isRefreshing,
-                onRefresh = { scope.launch { store.fetch(forceRefresh = true) } },
-                modifier = Modifier.weight(1f),
-            ) {
-                val emptyError = state.errorMessage?.takeIf { state.comments.isEmpty() && !showInitialSkeletons }
-                if (emptyError != null) {
-                    CenteredErrorState(
-                        message = emptyError,
-                        onRetry = { scope.launch { store.fetch(forceRefresh = true) } },
-                    )
-                    return@ScrollablePullToRefresh
-                }
-                androidx.compose.foundation.lazy.LazyColumn(
-                    state = listState,
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(bottom = 10.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    if (state.errorMessage != null) {
-                        item {
-                            RequestErrorState(
-                                message = state.errorMessage.orEmpty(),
-                                onRetry = { scope.launch { store.fetch(forceRefresh = true) } },
-                            )
-                        }
-                    }
-                    if (state.comments.isEmpty() && !state.isLoading && state.errorMessage == null) {
-                        item { EmptyState(stringResource(Res.string.comments_empty)) }
-                    }
-                    itemsIndexed(
-                        items = state.comments,
-                        key = { index, comment -> comment.id ?: "comment_$index" },
-                        contentType = { _, _ -> "comment_item" },
-                    ) { _, comment ->
-                        CommentRow(
-                            comment = comment,
-                            onOpenUser = onOpenUser,
-                        )
-                    }
-                    if (showPaginationSkeletons) {
-                        item(key = "comment_paginating_skeleton", contentType = "comment_skeleton") {
-                            CommentItemSkeleton(shimmerValue = shimmer)
-                        }
-                    } else if (!settings.autoLoadMore && state.nextUrl != null) {
-                        item(key = "comment_load_more", contentType = "comment_load_more") {
-                            Button(
-                                onClick = { scope.launch { store.next() } },
-                                modifier = Modifier.fillMaxWidth(),
-                                colors = overlayActionButtonColors(),
-                                enabled = !state.isPaginating,
-                            ) {
-                                if (state.isPaginating) {
-                                    LoadingIndicator(modifier = Modifier.size(18.dp))
-                                } else {
-                                    Text(stringResource(Res.string.action_load_more))
-                                }
-                            }
-                        }
-                    }
-                    if (showInitialSkeletons) {
-                        items(4, key = { "comment_skeleton_$it" }, contentType = { "comment_skeleton" }) {
-                            CommentItemSkeleton(shimmerValue = shimmer)
-                        }
-                    }
-                }
-            }
-
             if (!hideCommentInput) {
                 ElevatedPanel(
                     modifier =
@@ -410,6 +342,73 @@ fun CommentScreen(
                                     }
                                 }
                             }
+                        }
+                    }
+                }
+            }
+            ScrollablePullToRefresh(
+                isRefreshing = state.isRefreshing,
+                onRefresh = { scope.launch { store.fetch(forceRefresh = true) } },
+                modifier = Modifier.weight(1f),
+            ) {
+                val emptyError = state.errorMessage?.takeIf { state.comments.isEmpty() && !showInitialSkeletons }
+                if (emptyError != null) {
+                    CenteredErrorState(
+                        message = emptyError,
+                        onRetry = { scope.launch { store.fetch(forceRefresh = true) } },
+                    )
+                    return@ScrollablePullToRefresh
+                }
+                androidx.compose.foundation.lazy.LazyColumn(
+                    state = listState,
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(bottom = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    if (state.errorMessage != null) {
+                        item {
+                            RequestErrorState(
+                                message = state.errorMessage.orEmpty(),
+                                onRetry = { scope.launch { store.fetch(forceRefresh = true) } },
+                            )
+                        }
+                    }
+                    if (state.comments.isEmpty() && !state.isLoading && state.errorMessage == null) {
+                        item { EmptyState(stringResource(Res.string.comments_empty)) }
+                    }
+                    itemsIndexed(
+                        items = state.comments,
+                        key = { index, comment -> comment.id ?: "comment_$index" },
+                        contentType = { _, _ -> "comment_item" },
+                    ) { _, comment ->
+                        CommentRow(
+                            comment = comment,
+                            onOpenUser = onOpenUser,
+                        )
+                    }
+                    if (showPaginationSkeletons) {
+                        item(key = "comment_paginating_skeleton", contentType = "comment_skeleton") {
+                            CommentItemSkeleton(shimmerValue = shimmer)
+                        }
+                    } else if (!settings.autoLoadMore && state.nextUrl != null) {
+                        item(key = "comment_load_more", contentType = "comment_load_more") {
+                            Button(
+                                onClick = { scope.launch { store.next() } },
+                                modifier = Modifier.fillMaxWidth(),
+                                colors = overlayActionButtonColors(),
+                                enabled = !state.isPaginating,
+                            ) {
+                                if (state.isPaginating) {
+                                    LoadingIndicator(modifier = Modifier.size(18.dp))
+                                } else {
+                                    Text(stringResource(Res.string.action_load_more))
+                                }
+                            }
+                        }
+                    }
+                    if (showInitialSkeletons) {
+                        items(4, key = { "comment_skeleton_$it" }, contentType = { "comment_skeleton" }) {
+                            CommentItemSkeleton(shimmerValue = shimmer)
                         }
                     }
                 }

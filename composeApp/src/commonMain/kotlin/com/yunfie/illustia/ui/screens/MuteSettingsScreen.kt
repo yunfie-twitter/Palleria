@@ -6,12 +6,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.ime
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -23,13 +20,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.yunfie.illustia.decodeMutedTagCombo
 import com.yunfie.illustia.resources.Res
 import com.yunfie.illustia.resources.action_add
-import com.yunfie.illustia.resources.action_close
 import com.yunfie.illustia.resources.mute_add_combo_label
 import com.yunfie.illustia.resources.mute_add_combo_title
 import com.yunfie.illustia.resources.mute_add_pattern_label
@@ -52,11 +47,8 @@ import com.yunfie.illustia.resources.mute_user_id
 import com.yunfie.illustia.resources.mute_users_empty
 import com.yunfie.illustia.resources.mute_works_empty
 import com.yunfie.illustia.settings.AppSettings
-import com.yunfie.illustia.ui.components.AppBottomSheet
 import com.yunfie.illustia.ui.components.BackNavigationHandler
-import com.yunfie.illustia.ui.components.BottomSheetInsideMargin
 import com.yunfie.illustia.ui.components.HeaderIcon
-import com.yunfie.illustia.ui.components.LocalBottomSheetBackgroundColor
 import com.yunfie.illustia.ui.components.Section
 import com.yunfie.illustia.ui.components.overlayActionButtonColors
 import com.yunfie.illustia.ui.screens.mute.MuteActions
@@ -74,10 +66,9 @@ import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Add
 import top.yukonga.miuix.kmp.icon.extended.Back
-import top.yukonga.miuix.kmp.icon.extended.Close
 import top.yukonga.miuix.kmp.icon.extended.Delete
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import top.yukonga.miuix.kmp.utils.scrollEndHaptic
+import top.yukonga.miuix.kmp.window.WindowDialog
 
 @Composable
 fun MuteSettingsScreen(
@@ -274,15 +265,6 @@ fun MuteSettingsScreen(
 }
 
 @Composable
-private fun sheetBottomInsetDp() =
-    with(LocalDensity.current) {
-        maxOf(
-            WindowInsets.navigationBars.getBottom(this),
-            WindowInsets.ime.getBottom(this),
-        ).toDp()
-    }
-
-@Composable
 fun MuteItemRow(
     text: String,
     onDelete: () -> Unit,
@@ -304,28 +286,17 @@ private fun AddMuteTagSheet(
 ) {
     if (!show) return
 
-    val bottomInset = sheetBottomInsetDp()
     var tagInput by remember { mutableStateOf("") }
 
-    AppBottomSheet(
+    WindowDialog(
         show = true,
-        modifier = Modifier.scrollEndHaptic(),
         title = stringResource(Res.string.mute_add_tag_title),
-        backgroundColor = LocalBottomSheetBackgroundColor.current,
-        startAction = {
-            IconButton(onClick = onDismiss) {
-                Icon(imageVector = MiuixIcons.Close, contentDescription = stringResource(Res.string.action_close))
-            }
-        },
         onDismissRequest = onDismiss,
-        insideMargin = BottomSheetInsideMargin,
-        defaultWindowInsetsPadding = false,
     ) {
         Column(
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .padding(bottom = bottomInset)
                     .padding(horizontal = 18.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
@@ -368,30 +339,19 @@ private fun AddMutePatternSheet(
 ) {
     if (!show) return
 
-    val bottomInset = sheetBottomInsetDp()
     var patternInput by remember { mutableStateOf("") }
     val pattern = patternInput.trim()
     val valid = pattern.isNotEmpty() && runCatching { Regex(pattern) }.isSuccess
 
-    AppBottomSheet(
+    WindowDialog(
         show = true,
-        modifier = Modifier.scrollEndHaptic(),
         title = stringResource(Res.string.mute_add_pattern_title),
-        backgroundColor = LocalBottomSheetBackgroundColor.current,
-        startAction = {
-            IconButton(onClick = onDismiss) {
-                Icon(imageVector = MiuixIcons.Close, contentDescription = stringResource(Res.string.action_close))
-            }
-        },
         onDismissRequest = onDismiss,
-        insideMargin = BottomSheetInsideMargin,
-        defaultWindowInsetsPadding = false,
     ) {
         Column(
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .padding(bottom = bottomInset)
                     .padding(horizontal = 18.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
@@ -434,7 +394,6 @@ private fun AddMuteComboSheet(
 ) {
     if (!show) return
 
-    val bottomInset = sheetBottomInsetDp()
     var comboInput by remember { mutableStateOf("") }
     val tags =
         comboInput
@@ -444,25 +403,15 @@ private fun AddMuteComboSheet(
             .distinct()
     val valid = tags.size >= 2
 
-    AppBottomSheet(
+    WindowDialog(
         show = true,
-        modifier = Modifier.scrollEndHaptic(),
         title = stringResource(Res.string.mute_add_combo_title),
-        backgroundColor = LocalBottomSheetBackgroundColor.current,
-        startAction = {
-            IconButton(onClick = onDismiss) {
-                Icon(imageVector = MiuixIcons.Close, contentDescription = stringResource(Res.string.action_close))
-            }
-        },
         onDismissRequest = onDismiss,
-        insideMargin = BottomSheetInsideMargin,
-        defaultWindowInsetsPadding = false,
     ) {
         Column(
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .padding(bottom = bottomInset)
                     .padding(horizontal = 18.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
