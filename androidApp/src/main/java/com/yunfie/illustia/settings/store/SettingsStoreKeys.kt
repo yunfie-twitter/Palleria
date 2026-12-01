@@ -165,6 +165,7 @@ internal val PIXIV_IMAGE_PROXY_BASE_URL = stringPreferencesKey(KEY_PIXIV_IMAGE_P
 internal val MUTED_ILLUSTS_JSON = stringPreferencesKey("mutedIllusts")
 internal val MUTED_USERS_JSON = stringPreferencesKey("mutedUsers")
 internal val MUTED_TAGS_JSON = stringPreferencesKey("mutedTags")
+internal val BOOKMARK_TAG_PICKER_SUMMARY_HIDDEN = booleanPreferencesKey("bookmarkTagPickerSummaryHidden")
 internal val SEEN_FEED_ILLUSTS_JSON = stringPreferencesKey("seenFeedIllusts")
 internal val WALLPAPER_PLAYLIST_ENABLED = booleanPreferencesKey("wallpaperPlaylistEnabled")
 internal val LIVE_WALLPAPER_SOURCE = stringPreferencesKey("liveWallpaperSource")

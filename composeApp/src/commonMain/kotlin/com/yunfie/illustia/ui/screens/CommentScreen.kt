@@ -204,7 +204,8 @@ fun CommentScreen(
                     .fillMaxWidth()
                     .heightIn(max = maxSheetHeight)
                     .windowInsetsPadding(sheetBottomInsets())
-                    .padding(horizontal = 4.dp, vertical = 6.dp),
+                    .padding(horizontal = 4.dp, vertical = 6.dp)
+                    .padding(bottom = 12.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             val showInitialSkeletons =

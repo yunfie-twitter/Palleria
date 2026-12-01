@@ -173,6 +173,7 @@ internal fun readFromDataStore(
         mutedIllusts = if (isStartup) emptyList() else decodeLongList(preferences[MUTED_ILLUSTS_JSON]),
         mutedUsers = if (isStartup) emptyList() else decodeLongList(preferences[MUTED_USERS_JSON]),
         mutedTags = if (isStartup) emptyList() else decodeStringList(preferences[MUTED_TAGS_JSON]),
+        bookmarkTagPickerSummaryHidden = preferences[BOOKMARK_TAG_PICKER_SUMMARY_HIDDEN] ?: false,
         seenFeedIllusts = if (isStartup) emptyList() else decodeLongList(preferences[SEEN_FEED_ILLUSTS_JSON]),
         wallpaperPlaylistEnabled = preferences[WALLPAPER_PLAYLIST_ENABLED] ?: false,
         liveWallpaperSource = preferences[LIVE_WALLPAPER_SOURCE] ?: "all",
@@ -376,6 +377,7 @@ internal fun readFromSharedPreferences(preferences: SharedPreferences): AppSetti
         mutedIllusts = preferences.getLongList("mutedIllusts"),
         mutedUsers = preferences.getLongList("mutedUsers"),
         mutedTags = preferences.getNonEmptyStringList("mutedTags"),
+        bookmarkTagPickerSummaryHidden = preferences.getBoolean("bookmarkTagPickerSummaryHidden", false),
         seenFeedIllusts = preferences.getLongList("seenFeedIllusts"),
         accounts = decodeAccounts(preferences.getString(KEY_ACCOUNTS, "").orEmpty()),
         activeAccountIndex = preferences.getInt(KEY_ACTIVE_ACCOUNT_INDEX, -1),
@@ -510,6 +512,7 @@ internal fun writeToDataStore(
     preferences[MUTED_ILLUSTS_JSON] = encodeLongList(settings.mutedIllusts)
     preferences[MUTED_USERS_JSON] = encodeLongList(settings.mutedUsers)
     preferences[MUTED_TAGS_JSON] = encodeStringList(settings.mutedTags)
+    preferences[BOOKMARK_TAG_PICKER_SUMMARY_HIDDEN] = settings.bookmarkTagPickerSummaryHidden
     preferences[SEEN_FEED_ILLUSTS_JSON] = encodeLongList(settings.seenFeedIllusts)
     preferences[WALLPAPER_PLAYLIST_ENABLED] = settings.wallpaperPlaylistEnabled
     preferences[LIVE_WALLPAPER_SOURCE] = settings.liveWallpaperSource

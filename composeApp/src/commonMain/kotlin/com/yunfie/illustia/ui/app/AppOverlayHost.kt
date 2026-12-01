@@ -393,6 +393,7 @@ fun AppOverlayHost(
             onDismiss = viewModel::closeBookmarkTagPicker,
             onRetry = viewModel::retryBookmarkTagPickerTags,
             onConfirm = { restrict, tags -> viewModel.confirmBookmarkTagPicker(illust, restrict, tags) },
+            onHideSummary = viewModel::hideBookmarkTagPickerSummary,
         )
     }
 
