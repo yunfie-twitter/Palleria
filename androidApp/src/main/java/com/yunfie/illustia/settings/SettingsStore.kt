@@ -42,6 +42,8 @@ import com.yunfie.illustia.settings.store.LEGACY_PREFS_NAME
 import com.yunfie.illustia.settings.store.MAX_VIEW_HISTORY
 import com.yunfie.illustia.settings.store.MUTED_ILLUSTS_JSON
 import com.yunfie.illustia.settings.store.MUTED_TAGS_JSON
+import com.yunfie.illustia.settings.store.MUTED_TAG_COMBOS_JSON
+import com.yunfie.illustia.settings.store.MUTED_TAG_PATTERNS_JSON
 import com.yunfie.illustia.settings.store.MUTED_USERS_JSON
 import com.yunfie.illustia.settings.store.NOTIFY_NEW_VERSION
 import com.yunfie.illustia.settings.store.SECURE_PREFS_NAME
@@ -190,6 +192,14 @@ class SettingsStore internal constructor(
                 mutedTags =
                     decodeStringList(
                         preferences[MUTED_TAGS_JSON],
+                    ),
+                mutedTagPatterns =
+                    decodeStringList(
+                        preferences[MUTED_TAG_PATTERNS_JSON],
+                    ),
+                mutedTagCombos =
+                    decodeStringList(
+                        preferences[MUTED_TAG_COMBOS_JSON],
                     ),
             )
         }

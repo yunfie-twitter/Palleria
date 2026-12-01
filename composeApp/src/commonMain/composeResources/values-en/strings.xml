@@ -568,6 +568,16 @@
     <string name="mute_tags_empty">No muted tags</string>
     <string name="mute_add_tag_title">Add Tag</string>
     <string name="mute_add_tag_label">Tag name</string>
+    <string name="mute_section_patterns">Tags (regex)</string>
+    <string name="mute_patterns_empty">No regex mutes</string>
+    <string name="mute_add_pattern_title">Mute by regex</string>
+    <string name="mute_add_pattern_label">Regex (e.g. AI|AI art)</string>
+    <string name="mute_pattern_invalid">Invalid regular expression</string>
+    <string name="mute_section_combos">Tag combinations</string>
+    <string name="mute_combos_empty">No combination mutes</string>
+    <string name="mute_add_combo_title">Mute by tag combination</string>
+    <string name="mute_add_combo_label">Enter tags separated by commas (hides works containing all)</string>
+    <string name="mute_combo_invalid">Enter at least two tags</string>
     <string name="data_settings_title">Data Management</string>
     <string name="data_section_overview">Overview</string>
     <string name="data_section_history">History Saving</string>

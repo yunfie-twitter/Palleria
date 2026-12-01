@@ -48,6 +48,8 @@ internal object BackupCodec {
                 put("mutedIllusts", settings.mutedIllusts.toLongJsonArray())
                 put("mutedUsers", settings.mutedUsers.toLongJsonArray())
                 put("mutedTags", settings.mutedTags.toJsonArray())
+                put("mutedTagPatterns", settings.mutedTagPatterns.toJsonArray())
+                put("mutedTagCombos", settings.mutedTagCombos.toJsonArray())
             }
         return json.encodeToString(JsonObject.serializer(), backup)
     }
@@ -82,6 +84,8 @@ internal object BackupCodec {
             mutedIllusts = backup.requireArray("mutedIllusts").longs().distinct(),
             mutedUsers = backup.requireArray("mutedUsers").longs().distinct(),
             mutedTags = backup.requireArray("mutedTags").strings().distinct(),
+            mutedTagPatterns = backup["mutedTagPatterns"]?.jsonArray?.strings()?.distinct() ?: emptyList(),
+            mutedTagCombos = backup["mutedTagCombos"]?.jsonArray?.strings()?.distinct() ?: emptyList(),
         )
     }
 

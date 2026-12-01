@@ -117,6 +117,8 @@ data class AppSettings(
     val mutedIllusts: List<Long> = emptyList(),
     val mutedUsers: List<Long> = emptyList(),
     val mutedTags: List<String> = emptyList(),
+    val mutedTagPatterns: List<String> = emptyList(),
+    val mutedTagCombos: List<String> = emptyList(),
     val bookmarkTagPickerSummaryHidden: Boolean = false,
     val seenFeedIllusts: List<Long> = emptyList(),
     val wallpaperPlaylistEnabled: Boolean = false,

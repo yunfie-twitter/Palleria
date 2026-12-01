@@ -6,9 +6,17 @@ package com.yunfie.illustia.ui.screens.mute
 interface MuteActions {
     fun muteTag(tag: String)
 
+    fun muteTagPattern(pattern: String)
+
+    fun muteTagCombo(tags: List<String>)
+
     fun unmuteIllust(id: Long)
 
     fun unmuteTag(tag: String)
+
+    fun unmuteTagPattern(pattern: String)
+
+    fun unmuteTagCombo(encoded: String)
 
     fun unmuteUser(id: Long)
 }

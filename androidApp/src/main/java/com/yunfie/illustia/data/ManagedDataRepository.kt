@@ -31,6 +31,8 @@ class ManagedDataRepository(
                 put("mutedIllusts", JSONArray(settings.mutedIllusts))
                 put("mutedUsers", JSONArray(settings.mutedUsers))
                 put("mutedTags", JSONArray(settings.mutedTags))
+                put("mutedTagPatterns", JSONArray(settings.mutedTagPatterns))
+                put("mutedTagCombos", JSONArray(settings.mutedTagCombos))
             }
         contentResolver.openOutputStream(uri, "wt")?.bufferedWriter()?.use { writer ->
             writer.write(backup.toString(2))
@@ -71,6 +73,8 @@ class ManagedDataRepository(
             mutedIllusts = backup.requireArray("mutedIllusts").longs().distinct(),
             mutedUsers = backup.requireArray("mutedUsers").longs().distinct(),
             mutedTags = backup.requireArray("mutedTags").strings().distinct(),
+            mutedTagPatterns = backup.optJSONArray("mutedTagPatterns")?.strings()?.distinct().orEmpty(),
+            mutedTagCombos = backup.optJSONArray("mutedTagCombos")?.strings()?.distinct().orEmpty(),
         )
     }
 

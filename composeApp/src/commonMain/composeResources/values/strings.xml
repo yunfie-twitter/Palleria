@@ -637,6 +637,16 @@
     <string name="mute_tags_empty">ミュート中のタグはいません</string>
     <string name="mute_add_tag_title">タグを追加</string>
     <string name="mute_add_tag_label">タグ名</string>
+    <string name="mute_section_patterns">タグ（正規表現）</string>
+    <string name="mute_patterns_empty">正規表現ミュートはありません</string>
+    <string name="mute_add_pattern_title">正規表現でミュート</string>
+    <string name="mute_add_pattern_label">正規表現（例: AI|AIイラスト）</string>
+    <string name="mute_pattern_invalid">正規表現が正しくありません</string>
+    <string name="mute_section_combos">タグの組み合わせ</string>
+    <string name="mute_combos_empty">組み合わせミュートはありません</string>
+    <string name="mute_add_combo_title">タグの組み合わせでミュート</string>
+    <string name="mute_add_combo_label">タグをカンマ区切りで入力（すべて含む作品を非表示）</string>
+    <string name="mute_combo_invalid">タグを2つ以上入力してください</string>
     <string name="data_settings_title">データ管理</string>
     <string name="data_section_overview">データ概要</string>
     <string name="data_section_history">履歴の保存</string>

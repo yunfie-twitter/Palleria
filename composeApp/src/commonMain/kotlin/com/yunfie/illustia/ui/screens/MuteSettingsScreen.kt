@@ -22,12 +22,23 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.yunfie.illustia.decodeMutedTagCombo
 import com.yunfie.illustia.resources.Res
 import com.yunfie.illustia.resources.action_add
 import com.yunfie.illustia.resources.action_close
+import com.yunfie.illustia.resources.mute_add_combo_label
+import com.yunfie.illustia.resources.mute_add_combo_title
+import com.yunfie.illustia.resources.mute_add_pattern_label
+import com.yunfie.illustia.resources.mute_add_pattern_title
 import com.yunfie.illustia.resources.mute_add_tag_label
 import com.yunfie.illustia.resources.mute_add_tag_title
+import com.yunfie.illustia.resources.mute_combo_invalid
+import com.yunfie.illustia.resources.mute_combos_empty
 import com.yunfie.illustia.resources.mute_illust_id
+import com.yunfie.illustia.resources.mute_pattern_invalid
+import com.yunfie.illustia.resources.mute_patterns_empty
+import com.yunfie.illustia.resources.mute_section_combos
+import com.yunfie.illustia.resources.mute_section_patterns
 import com.yunfie.illustia.resources.mute_section_tags
 import com.yunfie.illustia.resources.mute_section_users
 import com.yunfie.illustia.resources.mute_section_works
@@ -73,6 +84,8 @@ fun MuteSettingsScreen(
     BackNavigationHandler(onBack = onBack)
     val scrollBehavior = MiuixScrollBehavior()
     var showAddTagSheet by remember { mutableStateOf(false) }
+    var showAddPatternSheet by remember { mutableStateOf(false) }
+    var showAddComboSheet by remember { mutableStateOf(false) }
 
     Scaffold(
         containerColor = MiuixTheme.colorScheme.surface,
@@ -165,6 +178,68 @@ fun MuteSettingsScreen(
                     viewModel.unmuteTag(tag)
                 }
             }
+
+            item { Spacer(Modifier.height(24.dp)) }
+
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        SmallTitle(text = stringResource(Res.string.mute_section_patterns))
+                        IconButton(onClick = { showAddPatternSheet = true }) {
+                            Icon(
+                                imageVector = MiuixIcons.Add,
+                                contentDescription = stringResource(Res.string.action_add),
+                            )
+                        }
+                    }
+                    if (settings.mutedTagPatterns.isEmpty()) {
+                        Text(
+                            stringResource(Res.string.mute_patterns_empty),
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        )
+                    }
+                }
+            }
+            items(settings.mutedTagPatterns, key = { "pattern_$it" }, contentType = { "muted_pattern" }) { pattern ->
+                MuteItemRow(text = "/$pattern/") {
+                    viewModel.unmuteTagPattern(pattern)
+                }
+            }
+
+            item { Spacer(Modifier.height(24.dp)) }
+
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        SmallTitle(text = stringResource(Res.string.mute_section_combos))
+                        IconButton(onClick = { showAddComboSheet = true }) {
+                            Icon(
+                                imageVector = MiuixIcons.Add,
+                                contentDescription = stringResource(Res.string.action_add),
+                            )
+                        }
+                    }
+                    if (settings.mutedTagCombos.isEmpty()) {
+                        Text(
+                            stringResource(Res.string.mute_combos_empty),
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        )
+                    }
+                }
+            }
+            items(settings.mutedTagCombos, key = { "combo_$it" }, contentType = { "muted_combo" }) { combo ->
+                MuteItemRow(text = decodeMutedTagCombo(combo).joinToString(" + ")) {
+                    viewModel.unmuteTagCombo(combo)
+                }
+            }
         }
     }
 
@@ -174,6 +249,22 @@ fun MuteSettingsScreen(
         onAdd = { tag ->
             viewModel.muteTag(tag)
             showAddTagSheet = false
+        },
+    )
+    AddMutePatternSheet(
+        show = showAddPatternSheet,
+        onDismiss = { showAddPatternSheet = false },
+        onAdd = { pattern ->
+            viewModel.muteTagPattern(pattern)
+            showAddPatternSheet = false
+        },
+    )
+    AddMuteComboSheet(
+        show = showAddComboSheet,
+        onDismiss = { showAddComboSheet = false },
+        onAdd = { tags ->
+            viewModel.muteTagCombo(tags)
+            showAddComboSheet = false
         },
     )
 }
@@ -244,6 +335,137 @@ private fun AddMuteTagSheet(
                         .removePrefix("#")
                         .trim()
                         .isNotEmpty(),
+                modifier = Modifier.fillMaxWidth(),
+                colors = overlayActionButtonColors(),
+            ) {
+                Text(stringResource(Res.string.action_add), fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+}
+
+@Composable
+private fun AddMutePatternSheet(
+    show: Boolean,
+    onDismiss: () -> Unit,
+    onAdd: (String) -> Unit,
+) {
+    if (!show) return
+
+    var patternInput by remember { mutableStateOf("") }
+    val pattern = patternInput.trim()
+    val valid = pattern.isNotEmpty() && runCatching { Regex(pattern) }.isSuccess
+
+    AppBottomSheet(
+        show = true,
+        modifier = Modifier.scrollEndHaptic(),
+        title = stringResource(Res.string.mute_add_pattern_title),
+        backgroundColor = LocalBottomSheetBackgroundColor.current,
+        startAction = {
+            IconButton(onClick = onDismiss) {
+                Icon(imageVector = MiuixIcons.Close, contentDescription = stringResource(Res.string.action_close))
+            }
+        },
+        onDismissRequest = onDismiss,
+        insideMargin = BottomSheetInsideMargin,
+    ) {
+        Column(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 18.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            TextField(
+                value = patternInput,
+                onValueChange = { patternInput = it },
+                label = stringResource(Res.string.mute_add_pattern_label),
+                useLabelAsPlaceholder = true,
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            if (pattern.isNotEmpty() && !valid) {
+                Text(
+                    stringResource(Res.string.mute_pattern_invalid),
+                    color = MiuixTheme.colorScheme.error,
+                )
+            }
+            Button(
+                onClick = {
+                    if (valid) {
+                        onAdd(pattern)
+                        patternInput = ""
+                    }
+                },
+                enabled = valid,
+                modifier = Modifier.fillMaxWidth(),
+                colors = overlayActionButtonColors(),
+            ) {
+                Text(stringResource(Res.string.action_add), fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+}
+
+@Composable
+private fun AddMuteComboSheet(
+    show: Boolean,
+    onDismiss: () -> Unit,
+    onAdd: (List<String>) -> Unit,
+) {
+    if (!show) return
+
+    var comboInput by remember { mutableStateOf("") }
+    val tags =
+        comboInput
+            .split(',', '、', '，', '+', '＋', '\n')
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .distinct()
+    val valid = tags.size >= 2
+
+    AppBottomSheet(
+        show = true,
+        modifier = Modifier.scrollEndHaptic(),
+        title = stringResource(Res.string.mute_add_combo_title),
+        backgroundColor = LocalBottomSheetBackgroundColor.current,
+        startAction = {
+            IconButton(onClick = onDismiss) {
+                Icon(imageVector = MiuixIcons.Close, contentDescription = stringResource(Res.string.action_close))
+            }
+        },
+        onDismissRequest = onDismiss,
+        insideMargin = BottomSheetInsideMargin,
+    ) {
+        Column(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 18.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            TextField(
+                value = comboInput,
+                onValueChange = { comboInput = it },
+                label = stringResource(Res.string.mute_add_combo_label),
+                useLabelAsPlaceholder = true,
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            if (tags.isNotEmpty() && !valid) {
+                Text(
+                    stringResource(Res.string.mute_combo_invalid),
+                    color = MiuixTheme.colorScheme.error,
+                )
+            }
+            Button(
+                onClick = {
+                    if (valid) {
+                        onAdd(tags)
+                        comboInput = ""
+                    }
+                },
+                enabled = valid,
                 modifier = Modifier.fillMaxWidth(),
                 colors = overlayActionButtonColors(),
             ) {
