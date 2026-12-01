@@ -1,8 +1,10 @@
 package com.yunfie.illustia.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -35,11 +37,13 @@ import com.yunfie.illustia.searchUiState
 import com.yunfie.illustia.ui.components.AppBottomSheet
 import com.yunfie.illustia.ui.components.BottomSheetInsideMargin
 import com.yunfie.illustia.ui.components.ChoiceRow
+import com.yunfie.illustia.ui.components.ChoiceScrollRow
 import com.yunfie.illustia.ui.components.LocalBottomSheetBackgroundColor
 import com.yunfie.illustia.ui.components.SettingSwitchRow
 import com.yunfie.illustia.ui.screens.search.SearchOptionsActions
 import org.jetbrains.compose.resources.stringResource
 import top.yukonga.miuix.kmp.basic.Button
+import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Text
@@ -53,15 +57,15 @@ private val SearchSortOptions = SearchSort.entries.toList()
 private val SearchTargetOptions = SearchTarget.entries.toList()
 
 // 組み合わせチップ（イラスト／マンガ／うごくイラスト など）は廃止し、「すべて」＋4種を
-// 2列のコンパクトなグリッドで排他選択する。
-private val SearchWorkTypeOptions =
+// 2×2 のコンパクトなグリッドで排他選択し、小説だけを区切って全幅で置く。
+private val SearchIllustWorkTypes =
     listOf(
         SearchWorkType.Artworks,
         SearchWorkType.Illustrations,
         SearchWorkType.Manga,
         SearchWorkType.Ugoira,
-        SearchWorkType.Novels,
     )
+private val SearchNovelWorkTypes = listOf(SearchWorkType.Novels)
 private val SearchDurationOptions = SearchDuration.entries.toList()
 private val SearchBookmarkFilterOptions = SearchBookmarkFilter.entries.toList()
 
@@ -91,15 +95,21 @@ fun SearchOptionsSheet(
         backgroundColor = LocalBottomSheetBackgroundColor.current,
         insideMargin = BottomSheetInsideMargin,
     ) {
-        SearchOptionsContent(
-            state = state,
-            viewModel = viewModel,
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 18.dp, vertical = 10.dp),
-        )
+        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+            // ステータスバーに触れないよう、使える高さから少し余白を確保する。
+            val maxContentHeight =
+                if (maxHeight.value.isFinite()) maxOf(maxHeight - 20.dp, 0.dp) else maxHeight
+            SearchOptionsContent(
+                state = state,
+                viewModel = viewModel,
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = maxContentHeight)
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 18.dp, vertical = 10.dp),
+            )
+        }
     }
 }
 
@@ -159,11 +169,22 @@ fun SearchOptionsContent(
             fontWeight = FontWeight.Bold,
         )
         ChoiceRow(
-            values = SearchWorkTypeOptions,
+            values = SearchIllustWorkTypes,
             selected = state.settings.searchWorkType,
             label = { stringResource(it.labelResId) },
             onSelect = viewModel::updateSearchWorkType,
             columns = 2,
+        )
+        HorizontalDivider(
+            modifier = Modifier.padding(vertical = 2.dp),
+            color = MiuixTheme.colorScheme.dividerLine,
+        )
+        ChoiceRow(
+            values = SearchNovelWorkTypes,
+            selected = state.settings.searchWorkType,
+            label = { stringResource(it.labelResId) },
+            onSelect = viewModel::updateSearchWorkType,
+            columns = 1,
         )
         Text(
             stringResource(Res.string.search_duration),
@@ -184,12 +205,11 @@ fun SearchOptionsContent(
             style = MiuixTheme.textStyles.footnote1,
             fontWeight = FontWeight.Bold,
         )
-        ChoiceRow(
+        ChoiceScrollRow(
             values = SearchBookmarkFilterOptions,
             selected = state.settings.searchBookmarkFilter,
             label = { stringResource(it.labelResId) },
             onSelect = viewModel::updateSearchBookmarkFilter,
-            columns = 3,
         )
         Text(
             stringResource(Res.string.search_age_restriction),
