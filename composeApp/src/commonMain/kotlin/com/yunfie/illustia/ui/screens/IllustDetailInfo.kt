@@ -54,10 +54,7 @@ import com.yunfie.illustia.nativebridge.NativeIntentEvent
 import com.yunfie.illustia.nativebridge.NativeIntentRouter
 import com.yunfie.illustia.platform.htmlToPlainText
 import com.yunfie.illustia.resources.Res
-import com.yunfie.illustia.resources.detail_illust_id
-import com.yunfie.illustia.resources.detail_no_caption
 import com.yunfie.illustia.resources.detail_related
-import com.yunfie.illustia.resources.detail_resolution
 import com.yunfie.illustia.resources.detail_resolution_dimensions
 import com.yunfie.illustia.resources.detail_series
 import com.yunfie.illustia.resources.detail_show_comments
@@ -211,12 +208,6 @@ fun IllustDetailInfo(
                     fontWeight = FontWeight.Black,
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        "ID ${illust.id}",
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        fontWeight = FontWeight.Bold,
-                        style = MiuixTheme.textStyles.footnote1,
-                    )
                     val seriesTitle = illust.series?.title?.takeIf { it.isNotBlank() }
                     if (illust.series != null && onOpenSeries != null) {
                         Text(
@@ -255,14 +246,17 @@ fun IllustDetailInfo(
                 Text(
                     text =
                         buildString {
-                            append(resString(Res.string.detail_illust_id))
-                            append(" ${illust.id}")
-                            formatIllustDimensions(illust.width, illust.height)?.let { dimensions ->
-                                append("    ")
-                                append(resString(Res.string.detail_resolution))
-                                append("  ")
+                            append("ID ${illust.id}")
+                            formatIllustDimensions(illust.width, illust.height)?.let {
+                                append("  ·  ")
                                 append(resString(Res.string.detail_resolution_dimensions, illust.width, illust.height))
                             }
+                            illust.createDate
+                                .takeIf { it.isNotBlank() }
+                                ?.let { date ->
+                                    append("  ·  ")
+                                    append(date.substringBefore('T'))
+                                }
                         },
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     style = MiuixTheme.textStyles.footnote1,
@@ -340,6 +334,8 @@ fun IllustDetailInfo(
                                             isFollowed = isArtistFollowed,
                                             followAnimationTrigger = followAnimationTrigger,
                                         )
+                                    } else {
+                                        FollowButtonSkeleton()
                                     }
                                 }
                             }
@@ -374,21 +370,14 @@ fun IllustDetailInfo(
 
                         "description" -> {
                             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                CompositionLocalProvider(LocalUriHandler provides customUriHandler) {
-                                    ElevatedPanel(
-                                        modifier = Modifier.padding(horizontal = 12.dp),
-                                        contentPadding = PaddingValues(16.dp),
-                                    ) {
-                                        val annotatedCaption = parsedCaptions[captionKey]
-                                        SelectionContainer {
-                                            if (illust.caption.isBlank()) {
-                                                Text(
-                                                    text = resString(Res.string.detail_no_caption),
-                                                    color = MiuixTheme.colorScheme.onBackground,
-                                                    style = MiuixTheme.textStyles.body1,
-                                                    lineHeight = 23.sp,
-                                                )
-                                            } else {
+                                if (illust.caption.isNotBlank()) {
+                                    CompositionLocalProvider(LocalUriHandler provides customUriHandler) {
+                                        ElevatedPanel(
+                                            modifier = Modifier.padding(horizontal = 12.dp),
+                                            contentPadding = PaddingValues(16.dp),
+                                        ) {
+                                            val annotatedCaption = parsedCaptions[captionKey]
+                                            SelectionContainer {
                                                 annotatedCaption?.let { caption ->
                                                     Text(
                                                         text = caption,
@@ -447,6 +436,17 @@ fun IllustDetailInfo(
             }
         }
     }
+}
+
+@Composable
+private fun FollowButtonSkeleton() {
+    Box(
+        modifier =
+            Modifier
+                .size(width = 92.dp, height = 36.dp)
+                .clip(RoundedCornerShape(20.dp))
+                .background(MiuixTheme.colorScheme.surfaceContainerHigh),
+    )
 }
 
 @Composable

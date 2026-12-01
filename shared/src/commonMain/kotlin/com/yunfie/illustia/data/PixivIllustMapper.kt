@@ -25,6 +25,7 @@ internal object PixivIllustMapper {
             title = dto.title,
             type = dto.illustType,
             caption = dto.caption,
+            createDate = dto.createDate,
             artistId = dto.user.id,
             artistName = dto.user.name,
             artistAvatarUrl = dto.user.profileImageUrls.medium,

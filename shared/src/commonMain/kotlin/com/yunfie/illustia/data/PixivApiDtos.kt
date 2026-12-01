@@ -69,6 +69,7 @@ internal data class IllustDto(
     val title: String = "",
     @SerialName("type") val illustType: String = "illust",
     val caption: String = "",
+    @SerialName("create_date") val createDate: String = "",
     val user: UserDto = UserDto(),
     @SerialName("image_urls") val imageUrls: ImageUrlsDto = ImageUrlsDto(),
     @SerialName("meta_single_page") val metaSinglePage: ImageUrlsDto? = null,
