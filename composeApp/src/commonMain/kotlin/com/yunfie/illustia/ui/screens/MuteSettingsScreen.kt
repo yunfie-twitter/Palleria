@@ -6,9 +6,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -20,6 +23,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.yunfie.illustia.decodeMutedTagCombo
@@ -270,6 +274,15 @@ fun MuteSettingsScreen(
 }
 
 @Composable
+private fun sheetBottomInsetDp() =
+    with(LocalDensity.current) {
+        maxOf(
+            WindowInsets.navigationBars.getBottom(this),
+            WindowInsets.ime.getBottom(this),
+        ).toDp()
+    }
+
+@Composable
 fun MuteItemRow(
     text: String,
     onDelete: () -> Unit,
@@ -291,6 +304,7 @@ private fun AddMuteTagSheet(
 ) {
     if (!show) return
 
+    val bottomInset = sheetBottomInsetDp()
     var tagInput by remember { mutableStateOf("") }
 
     AppBottomSheet(
@@ -305,11 +319,13 @@ private fun AddMuteTagSheet(
         },
         onDismissRequest = onDismiss,
         insideMargin = BottomSheetInsideMargin,
+        defaultWindowInsetsPadding = false,
     ) {
         Column(
             modifier =
                 Modifier
                     .fillMaxWidth()
+                    .padding(bottom = bottomInset)
                     .padding(horizontal = 18.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
@@ -352,6 +368,7 @@ private fun AddMutePatternSheet(
 ) {
     if (!show) return
 
+    val bottomInset = sheetBottomInsetDp()
     var patternInput by remember { mutableStateOf("") }
     val pattern = patternInput.trim()
     val valid = pattern.isNotEmpty() && runCatching { Regex(pattern) }.isSuccess
@@ -368,11 +385,13 @@ private fun AddMutePatternSheet(
         },
         onDismissRequest = onDismiss,
         insideMargin = BottomSheetInsideMargin,
+        defaultWindowInsetsPadding = false,
     ) {
         Column(
             modifier =
                 Modifier
                     .fillMaxWidth()
+                    .padding(bottom = bottomInset)
                     .padding(horizontal = 18.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
@@ -415,6 +434,7 @@ private fun AddMuteComboSheet(
 ) {
     if (!show) return
 
+    val bottomInset = sheetBottomInsetDp()
     var comboInput by remember { mutableStateOf("") }
     val tags =
         comboInput
@@ -436,11 +456,13 @@ private fun AddMuteComboSheet(
         },
         onDismissRequest = onDismiss,
         insideMargin = BottomSheetInsideMargin,
+        defaultWindowInsetsPadding = false,
     ) {
         Column(
             modifier =
                 Modifier
                     .fillMaxWidth()
+                    .padding(bottom = bottomInset)
                     .padding(horizontal = 18.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
