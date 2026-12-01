@@ -26,6 +26,7 @@ class HomeFeedSnapshotTest {
             "title",
             "manga",
             "caption",
+            "",
             7,
             "artist",
             "avatar",
