@@ -14,7 +14,7 @@
       }
     },
     "address": "https://palleria.yunfie.date/repo",
-    "timestamp": 1795251994000,
+    "timestamp": 1796213519000,
     "categories": {
       "Graphics": {
         "name": {
@@ -36,7 +36,7 @@
   "packages": {
     "com.yunfie.illustia": {
       "metadata": {
-        "added": 1795229993000,
+        "added": 1795970748000,
         "categories": [
           "Multimedia",
           "Graphics",
@@ -44,7 +44,7 @@
         ],
         "changelog": "https://github.com/yunfie-twitter/Illustia-dev/releases",
         "issueTracker": "https://github.com/yunfie-twitter/Illustia-dev/issues",
-        "lastUpdated": 1795251983000,
+        "lastUpdated": 1796213511000,
         "license": "GPL-3.0-only",
         "sourceCode": "https://github.com/yunfie-twitter/Illustia-dev",
         "webSite": "https://github.com/yunfie-twitter/Illustia-dev",
@@ -116,19 +116,19 @@
         "preferredSigner": "28a7f64f373ac1ad5fbb4822870e2e07b2b204c7ec71e58ce40f9d54ef2727d9"
       },
       "versions": {
-        "ae667c3ffff5731cf86d3f74494a9ae5f0d2bec3e9d44ddbfe625840ae41b050": {
-          "added": 1795232647000,
+        "904462832b2259c9229c6eef49f25b49758039b50a265fcd7f64620073785b87": {
+          "added": 1796213509000,
           "file": {
-            "name": "/Palleria-v7.3.0-beta.3-release-arm64-v8a.apk",
-            "sha256": "ae667c3ffff5731cf86d3f74494a9ae5f0d2bec3e9d44ddbfe625840ae41b050",
-            "size": 57646685
+            "name": "/Palleria-v7.4.0-release-arm64-v8a.apk",
+            "sha256": "904462832b2259c9229c6eef49f25b49758039b50a265fcd7f64620073785b87",
+            "size": 51790713
           },
           "manifest": {
             "nativecode": [
               "arm64-v8a"
             ],
-            "versionName": "7.3.0-beta.3",
-            "versionCode": 208,
+            "versionName": "7.4.0",
+            "versionCode": 220,
             "usesSdk": {
               "minSdkVersion": 24,
               "targetSdkVersion": 37
@@ -208,24 +208,21 @@
               "en-US": "Depends on Pixiv, which is proprietary.",
               "ja-JP": "このアプリは、公開されていないPixiv APIに依存しています。"
             }
-          },
-          "releaseChannels": [
-            "Beta"
-          ]
+          }
         },
-        "267d0bab35c88a9b0bd6658b8285db5bb6e3e13d41be0c4d906f1881dfeb69cc": {
-          "added": 1795232647000,
+        "7494b4f160abb2b4041dd9d0436fcd5c75b9aa9725e2834fb4bd7f797b3295f0": {
+          "added": 1796213510000,
           "file": {
-            "name": "/Palleria-v7.3.0-beta.3-release-armeabi-v7a.apk",
-            "sha256": "267d0bab35c88a9b0bd6658b8285db5bb6e3e13d41be0c4d906f1881dfeb69cc",
-            "size": 55642629
+            "name": "/Palleria-v7.4.0-release-armeabi-v7a.apk",
+            "sha256": "7494b4f160abb2b4041dd9d0436fcd5c75b9aa9725e2834fb4bd7f797b3295f0",
+            "size": 51474205
           },
           "manifest": {
             "nativecode": [
               "armeabi-v7a"
             ],
-            "versionName": "7.3.0-beta.3",
-            "versionCode": 208,
+            "versionName": "7.4.0",
+            "versionCode": 220,
             "usesSdk": {
               "minSdkVersion": 24,
               "targetSdkVersion": 37
@@ -305,30 +302,24 @@
               "en-US": "Depends on Pixiv, which is proprietary.",
               "ja-JP": "このアプリは、公開されていないPixiv APIに依存しています。"
             }
-          },
-          "releaseChannels": [
-            "Beta"
-          ]
+          }
         },
-        "6a09db5718332dd51ddc17618b13b2eda307e4923138d0d003f2db866742528c": {
-          "added": 1795232648000,
+        "6a5c48b56ee6d636bf569bebdaf1f46e9882e4ea8f10e18cbfd8d45c996a87c4": {
+          "added": 1796213510000,
           "file": {
-            "name": "/Palleria-v7.3.0-beta.3-release-universal.apk",
-            "sha256": "6a09db5718332dd51ddc17618b13b2eda307e4923138d0d003f2db866742528c",
-            "size": 70543323
+            "name": "/Palleria-v7.4.0-release-universal.apk",
+            "sha256": "6a5c48b56ee6d636bf569bebdaf1f46e9882e4ea8f10e18cbfd8d45c996a87c4",
+            "size": 54381203
           },
           "manifest": {
             "nativecode": [
               "arm64-v8a",
-              "armeabi",
               "armeabi-v7a",
-              "mips",
-              "mips64",
               "x86",
               "x86_64"
             ],
-            "versionName": "7.3.0-beta.3",
-            "versionCode": 208,
+            "versionName": "7.4.0",
+            "versionCode": 220,
             "usesSdk": {
               "minSdkVersion": 24,
               "targetSdkVersion": 37
@@ -408,24 +399,21 @@
               "en-US": "Depends on Pixiv, which is proprietary.",
               "ja-JP": "このアプリは、公開されていないPixiv APIに依存しています。"
             }
-          },
-          "releaseChannels": [
-            "Beta"
-          ]
+          }
         },
-        "28acb55c018f30369f469b1625776a68706b9e7520f94159c0913cbb857f9382": {
-          "added": 1795232648000,
+        "9c75410c7758c533c473297cbf79fdc0755a64a67313fa3cd9f76d0fea9ea502": {
+          "added": 1796213511000,
           "file": {
-            "name": "/Palleria-v7.3.0-beta.3-release-x86_64.apk",
-            "sha256": "28acb55c018f30369f469b1625776a68706b9e7520f94159c0913cbb857f9382",
-            "size": 57663907
+            "name": "/Palleria-v7.4.0-release-x86_64.apk",
+            "sha256": "9c75410c7758c533c473297cbf79fdc0755a64a67313fa3cd9f76d0fea9ea502",
+            "size": 51775173
           },
           "manifest": {
             "nativecode": [
               "x86_64"
             ],
-            "versionName": "7.3.0-beta.3",
-            "versionCode": 208,
+            "versionName": "7.4.0",
+            "versionCode": 220,
             "usesSdk": {
               "minSdkVersion": 24,
               "targetSdkVersion": 37
@@ -505,24 +493,21 @@
               "en-US": "Depends on Pixiv, which is proprietary.",
               "ja-JP": "このアプリは、公開されていないPixiv APIに依存しています。"
             }
-          },
-          "releaseChannels": [
-            "Beta"
-          ]
+          }
         },
-        "7a28a56d89fc665aef7d2eafddc72966be5daf55b70701c621f17fc6341b2e4c": {
-          "added": 1795251981000,
+        "e9ebff363f8b6e623254bc775f61daa11c5e2a09344d936d2ee1ed6a446f27a5": {
+          "added": 1796025317000,
           "file": {
-            "name": "/Palleria-v7.3.0-beta.2-release-arm64-v8a.apk",
-            "sha256": "7a28a56d89fc665aef7d2eafddc72966be5daf55b70701c621f17fc6341b2e4c",
-            "size": 57613917
+            "name": "/Palleria-v7.4.0-beta.6-release-arm64-v8a.apk",
+            "sha256": "e9ebff363f8b6e623254bc775f61daa11c5e2a09344d936d2ee1ed6a446f27a5",
+            "size": 51790225
           },
           "manifest": {
             "nativecode": [
               "arm64-v8a"
             ],
-            "versionName": "7.3.0-beta.2",
-            "versionCode": 207,
+            "versionName": "7.4.0-beta.6",
+            "versionCode": 218,
             "usesSdk": {
               "minSdkVersion": 24,
               "targetSdkVersion": 37
@@ -602,24 +587,21 @@
               "en-US": "Depends on Pixiv, which is proprietary.",
               "ja-JP": "このアプリは、公開されていないPixiv APIに依存しています。"
             }
-          },
-          "releaseChannels": [
-            "Beta"
-          ]
+          }
         },
-        "9b7f83c2d36089e2a948cac204d43197b96e12c4c62da98d454c864e7e36e20b": {
-          "added": 1795251981000,
+        "df57bd1a1602635b5ca924471a9964fa1421b5395e35e98f4a19eb9db758d5eb": {
+          "added": 1796025317000,
           "file": {
-            "name": "/Palleria-v7.3.0-beta.2-release-armeabi-v7a.apk",
-            "sha256": "9b7f83c2d36089e2a948cac204d43197b96e12c4c62da98d454c864e7e36e20b",
-            "size": 55609861
+            "name": "/Palleria-v7.4.0-beta.6-release-armeabi-v7a.apk",
+            "sha256": "df57bd1a1602635b5ca924471a9964fa1421b5395e35e98f4a19eb9db758d5eb",
+            "size": 51473717
           },
           "manifest": {
             "nativecode": [
               "armeabi-v7a"
             ],
-            "versionName": "7.3.0-beta.2",
-            "versionCode": 207,
+            "versionName": "7.4.0-beta.6",
+            "versionCode": 218,
             "usesSdk": {
               "minSdkVersion": 24,
               "targetSdkVersion": 37
@@ -699,30 +681,24 @@
               "en-US": "Depends on Pixiv, which is proprietary.",
               "ja-JP": "このアプリは、公開されていないPixiv APIに依存しています。"
             }
-          },
-          "releaseChannels": [
-            "Beta"
-          ]
+          }
         },
-        "bfc270d736009fab4362f6a4ee06c07296bea319e179c3032198aa8915a6e3ac": {
-          "added": 1795251982000,
+        "13e9c8d28f5966156cb10ddad6ecda245bf112f7d3f77ff3941c6b0b4bdef5e3": {
+          "added": 1796025318000,
           "file": {
-            "name": "/Palleria-v7.3.0-beta.2-release-universal.apk",
-            "sha256": "bfc270d736009fab4362f6a4ee06c07296bea319e179c3032198aa8915a6e3ac",
-            "size": 70510555
+            "name": "/Palleria-v7.4.0-beta.6-release-universal.apk",
+            "sha256": "13e9c8d28f5966156cb10ddad6ecda245bf112f7d3f77ff3941c6b0b4bdef5e3",
+            "size": 54380715
           },
           "manifest": {
             "nativecode": [
               "arm64-v8a",
-              "armeabi",
               "armeabi-v7a",
-              "mips",
-              "mips64",
               "x86",
               "x86_64"
             ],
-            "versionName": "7.3.0-beta.2",
-            "versionCode": 207,
+            "versionName": "7.4.0-beta.6",
+            "versionCode": 218,
             "usesSdk": {
               "minSdkVersion": 24,
               "targetSdkVersion": 37
@@ -802,24 +778,21 @@
               "en-US": "Depends on Pixiv, which is proprietary.",
               "ja-JP": "このアプリは、公開されていないPixiv APIに依存しています。"
             }
-          },
-          "releaseChannels": [
-            "Beta"
-          ]
+          }
         },
-        "6222f00cf2ecc5d32ab7e453eb1ba86f73f5e7f262500eaaacb960c24a455118": {
-          "added": 1795251983000,
+        "0ea9b22d5dca4a30ae0dfa85cc36ad1619f6150fba9e9da3ffbb308cc9db8a85": {
+          "added": 1796025318000,
           "file": {
-            "name": "/Palleria-v7.3.0-beta.2-release-x86_64.apk",
-            "sha256": "6222f00cf2ecc5d32ab7e453eb1ba86f73f5e7f262500eaaacb960c24a455118",
-            "size": 57631139
+            "name": "/Palleria-v7.4.0-beta.6-release-x86_64.apk",
+            "sha256": "0ea9b22d5dca4a30ae0dfa85cc36ad1619f6150fba9e9da3ffbb308cc9db8a85",
+            "size": 51774685
           },
           "manifest": {
             "nativecode": [
               "x86_64"
             ],
-            "versionName": "7.3.0-beta.2",
-            "versionCode": 207,
+            "versionName": "7.4.0-beta.6",
+            "versionCode": 218,
             "usesSdk": {
               "minSdkVersion": 24,
               "targetSdkVersion": 37
@@ -899,24 +872,21 @@
               "en-US": "Depends on Pixiv, which is proprietary.",
               "ja-JP": "このアプリは、公開されていないPixiv APIに依存しています。"
             }
-          },
-          "releaseChannels": [
-            "Beta"
-          ]
+          }
         },
-        "063b9558e0655a0b81f892ae5ee9eaef35548e83ab9acc012c19e9d5bbb123a6": {
-          "added": 1795229993000,
+        "9f1a19325065d86550d97c47e2c1217fd16a947b0d2f011e684d70db16b0a69c": {
+          "added": 1795971679000,
           "file": {
-            "name": "/Palleria-v7.3.0-beta.1-release-arm64-v8a.apk",
-            "sha256": "063b9558e0655a0b81f892ae5ee9eaef35548e83ab9acc012c19e9d5bbb123a6",
-            "size": 57613917
+            "name": "/Palleria-v7.4.0-beta.5-release-arm64-v8a.apk",
+            "sha256": "9f1a19325065d86550d97c47e2c1217fd16a947b0d2f011e684d70db16b0a69c",
+            "size": 51790225
           },
           "manifest": {
             "nativecode": [
               "arm64-v8a"
             ],
-            "versionName": "7.3.0-beta.1",
-            "versionCode": 206,
+            "versionName": "7.4.0-beta.5",
+            "versionCode": 217,
             "usesSdk": {
               "minSdkVersion": 24,
               "targetSdkVersion": 37
@@ -996,24 +966,21 @@
               "en-US": "Depends on Pixiv, which is proprietary.",
               "ja-JP": "このアプリは、公開されていないPixiv APIに依存しています。"
             }
-          },
-          "releaseChannels": [
-            "Beta"
-          ]
+          }
         },
-        "e8ffa4709dbc2e6ea10322d8001724f8ce4296bb9be6d0a380edeca85f671a46": {
-          "added": 1795229994000,
+        "e71a105ffb46a7b95d9b162c09fb8769335713bbd7e0c1f7f24bdfbbb98d6899": {
+          "added": 1795971680000,
           "file": {
-            "name": "/Palleria-v7.3.0-beta.1-release-armeabi-v7a.apk",
-            "sha256": "e8ffa4709dbc2e6ea10322d8001724f8ce4296bb9be6d0a380edeca85f671a46",
-            "size": 55609861
+            "name": "/Palleria-v7.4.0-beta.5-release-armeabi-v7a.apk",
+            "sha256": "e71a105ffb46a7b95d9b162c09fb8769335713bbd7e0c1f7f24bdfbbb98d6899",
+            "size": 51473717
           },
           "manifest": {
             "nativecode": [
               "armeabi-v7a"
             ],
-            "versionName": "7.3.0-beta.1",
-            "versionCode": 206,
+            "versionName": "7.4.0-beta.5",
+            "versionCode": 217,
             "usesSdk": {
               "minSdkVersion": 24,
               "targetSdkVersion": 37
@@ -1093,30 +1060,24 @@
               "en-US": "Depends on Pixiv, which is proprietary.",
               "ja-JP": "このアプリは、公開されていないPixiv APIに依存しています。"
             }
-          },
-          "releaseChannels": [
-            "Beta"
-          ]
+          }
         },
-        "251b991b852f00f7842d3cc0a0fbcd3e05cf87cecbb5a3364b5b1c38d3dd92d1": {
-          "added": 1795229994000,
+        "db22aa29c9504f706c55f5227c6eaaf33e86c24cd8159ff7092ad70beaaf9912": {
+          "added": 1795971681000,
           "file": {
-            "name": "/Palleria-v7.3.0-beta.1-release-universal.apk",
-            "sha256": "251b991b852f00f7842d3cc0a0fbcd3e05cf87cecbb5a3364b5b1c38d3dd92d1",
-            "size": 70510555
+            "name": "/Palleria-v7.4.0-beta.5-release-universal.apk",
+            "sha256": "db22aa29c9504f706c55f5227c6eaaf33e86c24cd8159ff7092ad70beaaf9912",
+            "size": 54380715
           },
           "manifest": {
             "nativecode": [
               "arm64-v8a",
-              "armeabi",
               "armeabi-v7a",
-              "mips",
-              "mips64",
               "x86",
               "x86_64"
             ],
-            "versionName": "7.3.0-beta.1",
-            "versionCode": 206,
+            "versionName": "7.4.0-beta.5",
+            "versionCode": 217,
             "usesSdk": {
               "minSdkVersion": 24,
               "targetSdkVersion": 37
@@ -1196,24 +1157,21 @@
               "en-US": "Depends on Pixiv, which is proprietary.",
               "ja-JP": "このアプリは、公開されていないPixiv APIに依存しています。"
             }
-          },
-          "releaseChannels": [
-            "Beta"
-          ]
+          }
         },
-        "0798017894d6f092d7ce17127400656c8e0d307fae49ac5bf7a4c1f8151bc2dd": {
-          "added": 1795229995000,
+        "d5f5db3c3d35a2b6657f7a8fc156e2dfb536c40237e771487ecb1d10dbb1b2cd": {
+          "added": 1795971681000,
           "file": {
-            "name": "/Palleria-v7.3.0-beta.1-release-x86_64.apk",
-            "sha256": "0798017894d6f092d7ce17127400656c8e0d307fae49ac5bf7a4c1f8151bc2dd",
-            "size": 57631139
+            "name": "/Palleria-v7.4.0-beta.5-release-x86_64.apk",
+            "sha256": "d5f5db3c3d35a2b6657f7a8fc156e2dfb536c40237e771487ecb1d10dbb1b2cd",
+            "size": 51774685
           },
           "manifest": {
             "nativecode": [
               "x86_64"
             ],
-            "versionName": "7.3.0-beta.1",
-            "versionCode": 206,
+            "versionName": "7.4.0-beta.5",
+            "versionCode": 217,
             "usesSdk": {
               "minSdkVersion": 24,
               "targetSdkVersion": 37
@@ -1293,10 +1251,386 @@
               "en-US": "Depends on Pixiv, which is proprietary.",
               "ja-JP": "このアプリは、公開されていないPixiv APIに依存しています。"
             }
+          }
+        },
+        "da5360d814c35f79e07c834a117fbecb28ebcdddd4f3b80749cfde15fc2ce137": {
+          "added": 1795970748000,
+          "file": {
+            "name": "/Palleria-v7.4.0-beta.4-release-arm64-v8a.apk",
+            "sha256": "da5360d814c35f79e07c834a117fbecb28ebcdddd4f3b80749cfde15fc2ce137",
+            "size": 51494328
           },
-          "releaseChannels": [
-            "Beta"
-          ]
+          "manifest": {
+            "nativecode": [
+              "arm64-v8a"
+            ],
+            "versionName": "7.4.0-beta.4",
+            "versionCode": 216,
+            "usesSdk": {
+              "minSdkVersion": 24,
+              "targetSdkVersion": 37
+            },
+            "signer": {
+              "sha256": [
+                "28a7f64f373ac1ad5fbb4822870e2e07b2b204c7ec71e58ce40f9d54ef2727d9"
+              ]
+            },
+            "usesPermission": [
+              {
+                "name": "android.permission.VIBRATE"
+              },
+              {
+                "name": "android.permission.WAKE_LOCK"
+              },
+              {
+                "name": "android.permission.INTERNET"
+              },
+              {
+                "name": "android.permission.FOREGROUND_SERVICE"
+              },
+              {
+                "name": "android.permission.FOREGROUND_SERVICE_DATA_SYNC"
+              },
+              {
+                "name": "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"
+              },
+              {
+                "name": "android.permission.ACCESS_NETWORK_STATE"
+              },
+              {
+                "name": "android.permission.POST_NOTIFICATIONS"
+              },
+              {
+                "name": "android.permission.READ_MEDIA_IMAGES"
+              },
+              {
+                "name": "android.permission.SET_WALLPAPER"
+              },
+              {
+                "name": "android.permission.READ_SYNC_SETTINGS"
+              },
+              {
+                "name": "android.permission.WRITE_SYNC_SETTINGS"
+              },
+              {
+                "name": "android.permission.READ_EXTERNAL_STORAGE",
+                "maxSdkVersion": 32
+              },
+              {
+                "name": "android.permission.WRITE_EXTERNAL_STORAGE",
+                "maxSdkVersion": 28
+              },
+              {
+                "name": "android.permission.REQUEST_INSTALL_PACKAGES"
+              },
+              {
+                "name": "android.permission.USE_BIOMETRIC"
+              },
+              {
+                "name": "android.permission.USE_FINGERPRINT"
+              },
+              {
+                "name": "android.permission.RECEIVE_BOOT_COMPLETED"
+              },
+              {
+                "name": "com.yunfie.illustia.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
+              },
+              {
+                "name": "moe.shizuku.manager.permission.API_V23"
+              }
+            ]
+          },
+          "antiFeatures": {
+            "NonFreeNet": {
+              "en-US": "Depends on Pixiv, which is proprietary.",
+              "ja-JP": "このアプリは、公開されていないPixiv APIに依存しています。"
+            }
+          }
+        },
+        "bd81e1e54c5921ecaf9f85fb7015f2348c4859c70b7e3079eae2208967ab41ac": {
+          "added": 1795970749000,
+          "file": {
+            "name": "/Palleria-v7.4.0-beta.4-release-armeabi-v7a.apk",
+            "sha256": "bd81e1e54c5921ecaf9f85fb7015f2348c4859c70b7e3079eae2208967ab41ac",
+            "size": 51177820
+          },
+          "manifest": {
+            "nativecode": [
+              "armeabi-v7a"
+            ],
+            "versionName": "7.4.0-beta.4",
+            "versionCode": 216,
+            "usesSdk": {
+              "minSdkVersion": 24,
+              "targetSdkVersion": 37
+            },
+            "signer": {
+              "sha256": [
+                "28a7f64f373ac1ad5fbb4822870e2e07b2b204c7ec71e58ce40f9d54ef2727d9"
+              ]
+            },
+            "usesPermission": [
+              {
+                "name": "android.permission.VIBRATE"
+              },
+              {
+                "name": "android.permission.WAKE_LOCK"
+              },
+              {
+                "name": "android.permission.INTERNET"
+              },
+              {
+                "name": "android.permission.FOREGROUND_SERVICE"
+              },
+              {
+                "name": "android.permission.FOREGROUND_SERVICE_DATA_SYNC"
+              },
+              {
+                "name": "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"
+              },
+              {
+                "name": "android.permission.ACCESS_NETWORK_STATE"
+              },
+              {
+                "name": "android.permission.POST_NOTIFICATIONS"
+              },
+              {
+                "name": "android.permission.READ_MEDIA_IMAGES"
+              },
+              {
+                "name": "android.permission.SET_WALLPAPER"
+              },
+              {
+                "name": "android.permission.READ_SYNC_SETTINGS"
+              },
+              {
+                "name": "android.permission.WRITE_SYNC_SETTINGS"
+              },
+              {
+                "name": "android.permission.READ_EXTERNAL_STORAGE",
+                "maxSdkVersion": 32
+              },
+              {
+                "name": "android.permission.WRITE_EXTERNAL_STORAGE",
+                "maxSdkVersion": 28
+              },
+              {
+                "name": "android.permission.REQUEST_INSTALL_PACKAGES"
+              },
+              {
+                "name": "android.permission.USE_BIOMETRIC"
+              },
+              {
+                "name": "android.permission.USE_FINGERPRINT"
+              },
+              {
+                "name": "android.permission.RECEIVE_BOOT_COMPLETED"
+              },
+              {
+                "name": "com.yunfie.illustia.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
+              },
+              {
+                "name": "moe.shizuku.manager.permission.API_V23"
+              }
+            ]
+          },
+          "antiFeatures": {
+            "NonFreeNet": {
+              "en-US": "Depends on Pixiv, which is proprietary.",
+              "ja-JP": "このアプリは、公開されていないPixiv APIに依存しています。"
+            }
+          }
+        },
+        "518fc9ebe81ebfcaeba7b397894df8a1336130b098d38451da78f11e547625ab": {
+          "added": 1795970750000,
+          "file": {
+            "name": "/Palleria-v7.4.0-beta.4-release-universal.apk",
+            "sha256": "518fc9ebe81ebfcaeba7b397894df8a1336130b098d38451da78f11e547625ab",
+            "size": 54084818
+          },
+          "manifest": {
+            "nativecode": [
+              "arm64-v8a",
+              "armeabi-v7a",
+              "x86",
+              "x86_64"
+            ],
+            "versionName": "7.4.0-beta.4",
+            "versionCode": 216,
+            "usesSdk": {
+              "minSdkVersion": 24,
+              "targetSdkVersion": 37
+            },
+            "signer": {
+              "sha256": [
+                "28a7f64f373ac1ad5fbb4822870e2e07b2b204c7ec71e58ce40f9d54ef2727d9"
+              ]
+            },
+            "usesPermission": [
+              {
+                "name": "android.permission.VIBRATE"
+              },
+              {
+                "name": "android.permission.WAKE_LOCK"
+              },
+              {
+                "name": "android.permission.INTERNET"
+              },
+              {
+                "name": "android.permission.FOREGROUND_SERVICE"
+              },
+              {
+                "name": "android.permission.FOREGROUND_SERVICE_DATA_SYNC"
+              },
+              {
+                "name": "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"
+              },
+              {
+                "name": "android.permission.ACCESS_NETWORK_STATE"
+              },
+              {
+                "name": "android.permission.POST_NOTIFICATIONS"
+              },
+              {
+                "name": "android.permission.READ_MEDIA_IMAGES"
+              },
+              {
+                "name": "android.permission.SET_WALLPAPER"
+              },
+              {
+                "name": "android.permission.READ_SYNC_SETTINGS"
+              },
+              {
+                "name": "android.permission.WRITE_SYNC_SETTINGS"
+              },
+              {
+                "name": "android.permission.READ_EXTERNAL_STORAGE",
+                "maxSdkVersion": 32
+              },
+              {
+                "name": "android.permission.WRITE_EXTERNAL_STORAGE",
+                "maxSdkVersion": 28
+              },
+              {
+                "name": "android.permission.REQUEST_INSTALL_PACKAGES"
+              },
+              {
+                "name": "android.permission.USE_BIOMETRIC"
+              },
+              {
+                "name": "android.permission.USE_FINGERPRINT"
+              },
+              {
+                "name": "android.permission.RECEIVE_BOOT_COMPLETED"
+              },
+              {
+                "name": "com.yunfie.illustia.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
+              },
+              {
+                "name": "moe.shizuku.manager.permission.API_V23"
+              }
+            ]
+          },
+          "antiFeatures": {
+            "NonFreeNet": {
+              "en-US": "Depends on Pixiv, which is proprietary.",
+              "ja-JP": "このアプリは、公開されていないPixiv APIに依存しています。"
+            }
+          }
+        },
+        "7f224a201e9c0fcfca21f9ad60d2e2cf7103d003ff7d60b3b0ffa0af1a94fc42": {
+          "added": 1795970750000,
+          "file": {
+            "name": "/Palleria-v7.4.0-beta.4-release-x86_64.apk",
+            "sha256": "7f224a201e9c0fcfca21f9ad60d2e2cf7103d003ff7d60b3b0ffa0af1a94fc42",
+            "size": 51478788
+          },
+          "manifest": {
+            "nativecode": [
+              "x86_64"
+            ],
+            "versionName": "7.4.0-beta.4",
+            "versionCode": 216,
+            "usesSdk": {
+              "minSdkVersion": 24,
+              "targetSdkVersion": 37
+            },
+            "signer": {
+              "sha256": [
+                "28a7f64f373ac1ad5fbb4822870e2e07b2b204c7ec71e58ce40f9d54ef2727d9"
+              ]
+            },
+            "usesPermission": [
+              {
+                "name": "android.permission.VIBRATE"
+              },
+              {
+                "name": "android.permission.WAKE_LOCK"
+              },
+              {
+                "name": "android.permission.INTERNET"
+              },
+              {
+                "name": "android.permission.FOREGROUND_SERVICE"
+              },
+              {
+                "name": "android.permission.FOREGROUND_SERVICE_DATA_SYNC"
+              },
+              {
+                "name": "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"
+              },
+              {
+                "name": "android.permission.ACCESS_NETWORK_STATE"
+              },
+              {
+                "name": "android.permission.POST_NOTIFICATIONS"
+              },
+              {
+                "name": "android.permission.READ_MEDIA_IMAGES"
+              },
+              {
+                "name": "android.permission.SET_WALLPAPER"
+              },
+              {
+                "name": "android.permission.READ_SYNC_SETTINGS"
+              },
+              {
+                "name": "android.permission.WRITE_SYNC_SETTINGS"
+              },
+              {
+                "name": "android.permission.READ_EXTERNAL_STORAGE",
+                "maxSdkVersion": 32
+              },
+              {
+                "name": "android.permission.WRITE_EXTERNAL_STORAGE",
+                "maxSdkVersion": 28
+              },
+              {
+                "name": "android.permission.REQUEST_INSTALL_PACKAGES"
+              },
+              {
+                "name": "android.permission.USE_BIOMETRIC"
+              },
+              {
+                "name": "android.permission.USE_FINGERPRINT"
+              },
+              {
+                "name": "android.permission.RECEIVE_BOOT_COMPLETED"
+              },
+              {
+                "name": "com.yunfie.illustia.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
+              },
+              {
+                "name": "moe.shizuku.manager.permission.API_V23"
+              }
+            ]
+          },
+          "antiFeatures": {
+            "NonFreeNet": {
+              "en-US": "Depends on Pixiv, which is proprietary.",
+              "ja-JP": "このアプリは、公開されていないPixiv APIに依存しています。"
+            }
+          }
         }
       }
     }
