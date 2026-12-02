@@ -71,6 +71,14 @@ internal class CollectionSeparatedDataStore(
             }.toPreferences()
 
     private companion object {
-        val COLLECTION_KEYS = listOf(MUTED_ILLUSTS_JSON, MUTED_USERS_JSON, MUTED_TAGS_JSON, SEEN_FEED_ILLUSTS_JSON)
+        val COLLECTION_KEYS =
+            listOf(
+                MUTED_ILLUSTS_JSON,
+                MUTED_USERS_JSON,
+                MUTED_TAGS_JSON,
+                MUTED_TAG_PATTERNS_JSON,
+                MUTED_TAG_COMBOS_JSON,
+                SEEN_FEED_ILLUSTS_JSON,
+            )
     }
 }

@@ -789,6 +789,21 @@ abstract class IllustiaDetailProfileModule(
         removeMutedFromVisibleLists()
     }
 
+    override fun muteTagPattern(pattern: String) {
+        val normalized = pattern.trim()
+        if (normalized.isEmpty()) return
+        updateSettings { it.copy(mutedTagPatterns = (it.mutedTagPatterns + normalized).distinct()) }
+        removeMutedFromVisibleLists()
+    }
+
+    override fun muteTagCombo(tags: List<String>) {
+        val normalized = tags.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+        if (normalized.size < 2) return
+        val encoded = encodeMutedTagCombo(normalized)
+        updateSettings { it.copy(mutedTagCombos = (it.mutedTagCombos + encoded).distinct()) }
+        removeMutedFromVisibleLists()
+    }
+
     override fun unmuteIllust(id: Long) {
         updateSettings { it.copy(mutedIllusts = it.mutedIllusts.filterNot { mutedId -> mutedId == id }) }
     }
@@ -799,6 +814,14 @@ abstract class IllustiaDetailProfileModule(
 
     override fun unmuteTag(tag: String) {
         updateSettings { it.copy(mutedTags = it.mutedTags.filterNot { mutedTag -> mutedTag == tag }) }
+    }
+
+    override fun unmuteTagPattern(pattern: String) {
+        updateSettings { it.copy(mutedTagPatterns = it.mutedTagPatterns.filterNot { mutedPattern -> mutedPattern == pattern }) }
+    }
+
+    override fun unmuteTagCombo(encoded: String) {
+        updateSettings { it.copy(mutedTagCombos = it.mutedTagCombos.filterNot { combo -> combo == encoded }) }
     }
 
     fun reportIllust(

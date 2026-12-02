@@ -7,8 +7,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -67,6 +67,7 @@ fun BookmarkTagPickerBottomSheet(
     onDismiss: () -> Unit,
     onRetry: () -> Unit,
     onConfirm: (Restrict, List<String>) -> Unit,
+    onHideSummary: () -> Unit,
 ) {
     var selectedByRestrict by remember(illust.id) {
         mutableStateOf<Map<Restrict, Set<String>>>(
@@ -74,7 +75,7 @@ fun BookmarkTagPickerBottomSheet(
         )
     }
     var tagQuery by remember(illust.id) { mutableStateOf("") }
-    var summaryVisible by remember(illust.id) { mutableStateOf(true) }
+    val summaryVisible = !state.settings.bookmarkTagPickerSummaryHidden
     val restrict = state.bookmarkTagPickerRestrict
     val selectedTags = selectedByRestrict[restrict].orEmpty()
     val isPrivate = restrict == Restrict.Private
@@ -103,9 +104,17 @@ fun BookmarkTagPickerBottomSheet(
         onDismissRequest = onDismiss,
         backgroundColor = LocalBottomSheetBackgroundColor.current,
         insideMargin = BottomSheetInsideMargin,
+        // IME はコンテナ側で二重に適用しない。シート内でキーボード/ナビ帯の大きい方だけを
+        // 確保し、最下部に少し余白を足す。
+        defaultWindowInsetsPadding = false,
     ) {
         Column(
-            modifier = Modifier.imePadding().fillMaxWidth().heightIn(max = 680.dp),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 680.dp)
+                    .windowInsetsPadding(sheetBottomInsets())
+                    .padding(bottom = 12.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             TabRowWithContour(
@@ -136,12 +145,40 @@ fun BookmarkTagPickerBottomSheet(
                         color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                         modifier = Modifier.weight(1f).padding(horizontal = 4.dp),
                     )
-                    IconButton(onClick = { summaryVisible = false }) {
+                    IconButton(onClick = onHideSummary) {
                         Icon(
                             imageVector = MiuixIcons.Close,
                             contentDescription = stringResource(Res.string.action_close),
                         )
                     }
+                }
+            }
+
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                TextField(
+                    value = tagQuery,
+                    onValueChange = { tagQuery = it },
+                    label = stringResource(Res.string.bookmark_tag_picker_search_or_add),
+                    modifier = Modifier.weight(1f),
+                    singleLine = true,
+                )
+                Button(
+                    onClick = {
+                        val name = tagQuery.trim()
+                        if (name.isNotEmpty() && selectedTags.size < MAX_BOOKMARK_TAGS) {
+                            val existingTag = availableTags.firstOrNull { it.name.equals(name, ignoreCase = true) }
+                            val selectedName = existingTag?.name ?: name
+                            selectedByRestrict = selectedByRestrict + (restrict to (selectedTags + selectedName))
+                            tagQuery = ""
+                        }
+                    },
+                    enabled = tagQuery.isNotBlank() && selectedTags.size < MAX_BOOKMARK_TAGS,
+                ) {
+                    Text(stringResource(Res.string.bookmark_tag_picker_select_or_add))
                 }
             }
 
@@ -245,34 +282,6 @@ fun BookmarkTagPickerBottomSheet(
                         selectedTags.size,
                     ),
                 )
-            }
-
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                TextField(
-                    value = tagQuery,
-                    onValueChange = { tagQuery = it },
-                    label = stringResource(Res.string.bookmark_tag_picker_search_or_add),
-                    modifier = Modifier.weight(1f),
-                    singleLine = true,
-                )
-                Button(
-                    onClick = {
-                        val name = tagQuery.trim()
-                        if (name.isNotEmpty() && selectedTags.size < MAX_BOOKMARK_TAGS) {
-                            val existingTag = availableTags.firstOrNull { it.name.equals(name, ignoreCase = true) }
-                            val selectedName = existingTag?.name ?: name
-                            selectedByRestrict = selectedByRestrict + (restrict to (selectedTags + selectedName))
-                            tagQuery = ""
-                        }
-                    },
-                    enabled = tagQuery.isNotBlank() && selectedTags.size < MAX_BOOKMARK_TAGS,
-                ) {
-                    Text(stringResource(Res.string.bookmark_tag_picker_select_or_add))
-                }
             }
         }
     }

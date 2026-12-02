@@ -23,6 +23,8 @@ data class IllustiaUiState(
     val mutedIllustsSet: Set<Long> = emptySet(),
     val mutedUsersSet: Set<Long> = emptySet(),
     val mutedTagsSet: Set<String> = emptySet(),
+    val mutedTagPatterns: List<String> = emptyList(),
+    val mutedTagCombos: List<List<String>> = emptyList(),
     val sessionReady: Boolean = false,
     val currentAccount: UserProfile? = null,
     val homeKind: HomeFeedKind = HomeFeedKind.Recommended,
@@ -273,10 +275,27 @@ data class MuteFilter(
     val illustIds: Set<Long> = emptySet(),
     val userIds: Set<Long> = emptySet(),
     val tags: Set<String> = emptySet(),
+    val tagPatterns: List<String> = emptyList(),
+    val tagCombos: List<List<String>> = emptyList(),
 ) {
     val isEmpty: Boolean
-        get() = illustIds.isEmpty() && userIds.isEmpty() && tags.isEmpty()
+        get() = illustIds.isEmpty() && userIds.isEmpty() && tags.isEmpty() && tagPatterns.isEmpty() && tagCombos.isEmpty()
 }
+
+/** 組み合わせミュート（AND）を1本の文字列に詰めるときの区切り。タグには現れない制御文字。 */
+const val MUTED_TAG_COMBO_SEPARATOR: Char = '\u001F'
+
+fun encodeMutedTagCombo(tags: List<String>): String =
+    tags
+        .map { it.trim() }
+        .filter { it.isNotEmpty() }
+        .joinToString(MUTED_TAG_COMBO_SEPARATOR.toString())
+
+fun decodeMutedTagCombo(raw: String): List<String> =
+    raw
+        .split(MUTED_TAG_COMBO_SEPARATOR)
+        .map { it.trim() }
+        .filter { it.isNotEmpty() }
 
 @Immutable
 data class DownloadQueueEntry(
@@ -301,4 +320,6 @@ fun AppSettings.toMuteFilter(): MuteFilter =
         illustIds = mutedIllusts.toSet(),
         userIds = mutedUsers.toSet(),
         tags = mutedTags.toSet(),
+        tagPatterns = mutedTagPatterns,
+        tagCombos = mutedTagCombos.map(::decodeMutedTagCombo).filter { it.size >= 2 },
     )

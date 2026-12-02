@@ -1,6 +1,7 @@
 package com.yunfie.illustia.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -9,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -25,7 +27,6 @@ import com.yunfie.illustia.resources.Res
 import com.yunfie.illustia.resources.tag_sheet_add_favorite
 import com.yunfie.illustia.resources.tag_sheet_mute
 import com.yunfie.illustia.resources.tag_sheet_remove_favorite
-import com.yunfie.illustia.resources.tag_sheet_search
 import com.yunfie.illustia.resources.tag_sheet_unmute
 import org.jetbrains.compose.resources.stringResource
 import top.yukonga.miuix.kmp.basic.Button
@@ -69,10 +70,28 @@ fun TagMenuBottomSheet(
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .height(420.dp)
-                    .clip(RoundedCornerShape(26.dp)),
+                    .height(360.dp)
+                    .clip(RoundedCornerShape(26.dp))
+                    .clickable(onClick = onSearch),
         ) {
             TagMenuBackdrop(preview)
+            Box(
+                modifier =
+                    Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(14.dp)
+                        .size(34.dp)
+                        .clip(CircleShape)
+                        .background(Color.Black.copy(alpha = 0.35f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = MiuixIcons.Search,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
             Column(
                 modifier =
                     Modifier
@@ -92,17 +111,6 @@ fun TagMenuBottomSheet(
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(bottom = 8.dp),
-                    )
-                }
-                Button(
-                    onClick = onSearch,
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = tagMenuActionButtonColors(),
-                ) {
-                    TagMenuActionContent(
-                        icon = { Icon(MiuixIcons.Search, contentDescription = null, modifier = Modifier.size(20.dp)) },
-                        label = stringResource(Res.string.tag_sheet_search),
-                        tint = MiuixTheme.colorScheme.onSurface,
                     )
                 }
                 Button(

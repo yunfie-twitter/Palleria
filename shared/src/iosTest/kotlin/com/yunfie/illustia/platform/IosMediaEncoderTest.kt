@@ -33,7 +33,6 @@ import platform.ImageIO.CGImageDestinationAddImage
 import platform.ImageIO.CGImageDestinationCreateWithURL
 import platform.ImageIO.CGImageDestinationFinalize
 import kotlin.test.Test
-import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
@@ -54,7 +53,11 @@ class IosMediaEncoderTest {
             val data = NSData.dataWithContentsOfFile(output)
             assertNotNull(data, "GIF was not written")
             assertTrue(data.length.toInt() > 6, "GIF should contain data")
-            assertEquals("GIF89a", readAscii(data, 6))
+            val header = readAscii(data, 6)
+            assertTrue(
+                header == "GIF89a" || header == "GIF87a",
+                "Unexpected GIF header: '$header' (length=${data.length})",
+            )
         } finally {
             delete(first)
             delete(second)

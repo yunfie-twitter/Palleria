@@ -39,6 +39,7 @@ import com.yunfie.illustia.resources.home_new_items_available
 import com.yunfie.illustia.settings.AppSettings
 import com.yunfie.illustia.settings.FeatureFlag
 import com.yunfie.illustia.settings.isFeatureEnabled
+import com.yunfie.illustia.toTagMuteRules
 import com.yunfie.illustia.ui.components.AutoLoadMoreEffect
 import com.yunfie.illustia.ui.components.CenteredErrorState
 import com.yunfie.illustia.ui.components.EmptyState
@@ -121,7 +122,10 @@ internal fun FeedTabContent(
 ) {
     val feedHighQuality = settings.useHighQualityFeedImages
     val showAiBadge = remember(settings.showAiBadge) { settings.showAiBadge }
-    val mutedTagsSet = remember(settings.mutedTags) { settings.mutedTags.toHashSet() }
+    val tagMuteRules =
+        remember(settings.mutedTags, settings.mutedTagPatterns, settings.mutedTagCombos) {
+            settings.toTagMuteRules()
+        }
     val gridState = ScrollStateRegistry.shared.grid(ScrollStateKeys.HOME_FEED)
     InstallHomeScrollProbe(gridState, actions::onHomeScrollProbeChanged)
 
@@ -228,7 +232,7 @@ internal fun FeedTabContent(
                         onLongClick = onLongClick,
                         highQualityImages = feedHighQuality,
                         showAiBadge = showAiBadge,
-                        isMutedByTag = illust.isMutedByTags(mutedTagsSet),
+                        isMutedByTag = illust.isMutedByTags(tagMuteRules),
                     )
                 }
 
@@ -302,7 +306,10 @@ internal fun FollowingTabContent(
 ) {
     val feedHighQuality = settings.useHighQualityFeedImages
     val showAiBadge = remember(settings.showAiBadge) { settings.showAiBadge }
-    val mutedTagsSet = remember(settings.mutedTags) { settings.mutedTags.toHashSet() }
+    val tagMuteRules =
+        remember(settings.mutedTags, settings.mutedTagPatterns, settings.mutedTagCombos) {
+            settings.toTagMuteRules()
+        }
     val gridState = ScrollStateRegistry.shared.grid(ScrollStateKeys.HOME_TIMELINE)
     InstallHomeScrollProbe(gridState, actions::onHomeScrollProbeChanged)
 
@@ -406,7 +413,7 @@ internal fun FollowingTabContent(
                     onLongClick = onLongClick,
                     highQualityImages = feedHighQuality,
                     showAiBadge = showAiBadge,
-                    isMutedByTag = illust.isMutedByTags(mutedTagsSet),
+                    isMutedByTag = illust.isMutedByTags(tagMuteRules),
                 )
             }
 

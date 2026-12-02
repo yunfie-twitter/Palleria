@@ -10,6 +10,7 @@ data class Illust(
     val title: String,
     val type: String,
     val caption: String,
+    val createDate: String = "",
     val artistId: Long,
     val artistName: String,
     val artistAvatarUrl: String?,

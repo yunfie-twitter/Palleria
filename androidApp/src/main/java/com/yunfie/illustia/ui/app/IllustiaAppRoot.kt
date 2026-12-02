@@ -895,6 +895,19 @@ internal fun IllustiaAppRoot(viewModel: IllustiaViewModel) {
                     }
                 }
             },
+        com.yunfie.illustia.ui.components.LocalTransientBackHandler provides
+            remember {
+                object : com.yunfie.illustia.ui.components.BackHandlerRegistrar {
+                    @Composable
+                    override fun Register(
+                        enabled: Boolean,
+                        onBack: () -> Unit,
+                    ) {
+                        // 予測型戻る端末でも画面内の戻る（入力欄の展開を閉じる等）を効かせる。
+                        BackHandler(enabled = enabled) { onBack() }
+                    }
+                }
+            },
         com.yunfie.illustia.ui.components.LocalAvatarImageRenderer provides
             com.yunfie.illustia.ui.components.AvatarImageRenderer { url, contentDescription, modifier, maxDecodeDimensionPx ->
                 com.yunfie.illustia.ui.components.CoilPixivImage(

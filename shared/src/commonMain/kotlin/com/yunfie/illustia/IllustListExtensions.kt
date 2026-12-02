@@ -111,6 +111,8 @@ fun AppSettings.filtersMatch(other: AppSettings): Boolean =
     mutedIllusts == other.mutedIllusts &&
         mutedUsers == other.mutedUsers &&
         mutedTags == other.mutedTags &&
+        mutedTagPatterns == other.mutedTagPatterns &&
+        mutedTagCombos == other.mutedTagCombos &&
         allowR18 == other.allowR18 &&
         allowR18G == other.allowR18G &&
         hideAiWorks == other.hideAiWorks &&
@@ -126,6 +128,8 @@ fun IllustiaUiState.withSettings(settings: AppSettings): IllustiaUiState {
             mutedIllustsSet = filter.illustIds,
             mutedUsersSet = filter.userIds,
             mutedTagsSet = filter.tags,
+            mutedTagPatterns = filter.tagPatterns,
+            mutedTagCombos = filter.tagCombos,
         )
 
     val filterR18 = !settings.allowR18
@@ -240,14 +244,47 @@ fun IllustiaUiState.withUpdatedIllust(updated: Illust): IllustiaUiState {
     )
 }
 
+/**
+ * タグのミュート判定をまとめて保持する。正規表現は生成時に一度だけコンパイルする。
+ */
+class TagMuteRules(
+    private val tags: Set<String>,
+    private val patterns: List<Regex>,
+    private val combos: List<List<String>>,
+) {
+    val isEmpty: Boolean
+        get() = tags.isEmpty() && patterns.isEmpty() && combos.isEmpty()
+
+    fun matches(illustTags: List<String>): Boolean {
+        if (isEmpty) return false
+        if (tags.isNotEmpty() && illustTags.any { it in tags }) return true
+        if (patterns.isNotEmpty() && illustTags.any { tag -> patterns.any { it.containsMatchIn(tag) } }) return true
+        if (combos.isNotEmpty()) {
+            val tagSet = illustTags.toHashSet()
+            if (combos.any { combo -> combo.all { it in tagSet } }) return true
+        }
+        return false
+    }
+}
+
+fun MuteFilter.toTagMuteRules(): TagMuteRules =
+    TagMuteRules(
+        tags = tags,
+        patterns = tagPatterns.mapNotNull { pattern -> runCatching { Regex(pattern) }.getOrNull() },
+        combos = tagCombos,
+    )
+
+fun AppSettings.toTagMuteRules(): TagMuteRules = toMuteFilter().toTagMuteRules()
+
 fun List<Illust>.visibleWith(filter: MuteFilter): List<Illust> {
     if (filter.isEmpty) {
         return this
     }
+    val tagRules = filter.toTagMuteRules()
     return filterNot { illust ->
         illust.id in filter.illustIds ||
             illust.artistId in filter.userIds ||
-            illust.tags.any { it in filter.tags }
+            tagRules.matches(illust.tags)
     }
 }
 
@@ -257,6 +294,8 @@ fun List<Illust>.visibleWith(state: IllustiaUiState): List<Illust> =
             illustIds = state.mutedIllustsSet,
             userIds = state.mutedUsersSet,
             tags = state.mutedTagsSet,
+            tagPatterns = state.mutedTagPatterns,
+            tagCombos = state.mutedTagCombos,
         ),
     )
 
@@ -321,7 +360,9 @@ fun Illust.isMutedByTags(mutedTags: Set<String>): Boolean {
     return tags.any { it in mutedTags }
 }
 
+fun Illust.isMutedByTags(rules: TagMuteRules): Boolean = rules.matches(tags)
+
 fun Illust.isMutedByTags(settings: AppSettings): Boolean {
-    if (settings.mutedTags.isEmpty()) return false
-    return tags.any { it in settings.mutedTags }
+    if (settings.mutedTags.isEmpty() && settings.mutedTagPatterns.isEmpty() && settings.mutedTagCombos.isEmpty()) return false
+    return settings.toTagMuteRules().matches(tags)
 }

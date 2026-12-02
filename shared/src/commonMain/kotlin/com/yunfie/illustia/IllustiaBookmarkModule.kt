@@ -711,6 +711,10 @@ abstract class IllustiaBookmarkModule(
             }
     }
 
+    fun hideBookmarkTagPickerSummary() {
+        updateSettings { it.copy(bookmarkTagPickerSummaryHidden = true) }
+    }
+
     fun closeBookmarkTagPicker() {
         _uiState.update {
             it.copy(

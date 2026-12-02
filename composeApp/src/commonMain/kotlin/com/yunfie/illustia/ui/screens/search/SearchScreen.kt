@@ -44,6 +44,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -77,6 +78,8 @@ import com.yunfie.illustia.ui.components.BackNavigationHandler
 import com.yunfie.illustia.ui.components.HeaderIcon
 import com.yunfie.illustia.ui.components.IllustGridSkeleton
 import com.yunfie.illustia.ui.components.LoadingIndicator
+import com.yunfie.illustia.ui.components.LocalBackHandler
+import com.yunfie.illustia.ui.components.LocalTransientBackHandler
 import com.yunfie.illustia.ui.components.ScrollBlurScaffold
 import com.yunfie.illustia.ui.components.adaptiveIllustColumns
 import com.yunfie.illustia.ui.components.collectAsStateWithLifecycle
@@ -134,6 +137,7 @@ fun SearchScreen(
     onNavigateToResults: ((String) -> Unit)? = null,
 ) {
     var searchExpanded by remember { mutableStateOf(false) }
+    val focusManager = LocalFocusManager.current
     LaunchedEffect(focusRequest) {
         if (focusRequest > 0) searchExpanded = true
     }
@@ -250,7 +254,11 @@ fun SearchScreen(
         }
 
     if (searchExpanded) {
-        BackNavigationHandler(enabled = true) {
+        // 検索入力の展開を閉じる「画面内の戻る」は予測型戻る端末でも効かせる必要がある。
+        // LocalBackHandler は Android 13+ で登録を無視するため、過渡的な入力欄には
+        // LocalTransientBackHandler（常に実体登録）を使い、戻るがルーティングに吸われないようにする。
+        (LocalTransientBackHandler.current ?: LocalBackHandler.current)?.Register(enabled = true) {
+            focusManager.clearFocus()
             actions.updateSearchDraft(state.activeSearchWord)
             if (state.activeSearchWord.isBlank()) {
                 onClearResults()
@@ -376,10 +384,10 @@ fun SearchScreen(
                                 com.yunfie.illustia.nativebridge.NativeIntentRouter
                                     .sanitizeSearchInput(input, isCleanerEnabled)
                             onDraftInput(sanitized)
-                            // 検索結果ページでバツ（クリア）したときは、確定済みの検索語と
-                            // 結果も消して入力欄へ移す（空のまま結果だけ残らないようにする）。
+                            // バツ（クリア）で空になったら入力欄へ移す。確定済みの検索語
+                            // (activeSearchWord) は変えない。変えると結果ルートが元の語を
+                            // 復元してしまい、クリアしたのに文字が戻って見える。
                             if (sanitized.isEmpty() && isResultMode) {
-                                actions.clearSearchResults()
                                 onExpandedChange(true)
                             }
                         },

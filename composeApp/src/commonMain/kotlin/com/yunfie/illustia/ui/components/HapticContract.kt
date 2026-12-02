@@ -140,6 +140,15 @@ fun interface BackHandlerRegistrar {
 
 val LocalBackHandler = compositionLocalOf<BackHandlerRegistrar?> { null }
 
+/**
+ * 一時的な UI（検索入力の展開など）のための戻る登録。
+ *
+ * [LocalBackHandler] は予測型戻る端末（Android 13+）では登録を無視するため、入力欄の展開を
+ * 閉じるような「画面内の戻る」が効かず、戻る操作がルーティングの pop に吸われてループする。
+ * こちらは予測型戻る端末でも必ず [BackHandlerRegistrar] を実体登録する。
+ */
+val LocalTransientBackHandler = compositionLocalOf<BackHandlerRegistrar?> { null }
+
 /** ロック画面のように「戻る操作を握り潰す」だけの用途。 */
 @Composable
 fun BlockBackNavigation() {

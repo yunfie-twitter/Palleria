@@ -140,6 +140,8 @@ internal fun AppSettings.withHydratedRoomCollections(full: AppSettings): AppSett
         mutedIllusts = if (full.mutedIllusts.isNotEmpty()) full.mutedIllusts else mutedIllusts,
         mutedUsers = if (full.mutedUsers.isNotEmpty()) full.mutedUsers else mutedUsers,
         mutedTags = if (full.mutedTags.isNotEmpty()) full.mutedTags else mutedTags,
+        mutedTagPatterns = if (full.mutedTagPatterns.isNotEmpty()) full.mutedTagPatterns else mutedTagPatterns,
+        mutedTagCombos = if (full.mutedTagCombos.isNotEmpty()) full.mutedTagCombos else mutedTagCombos,
         seenFeedIllusts = if (full.seenFeedIllusts.isNotEmpty()) full.seenFeedIllusts else seenFeedIllusts,
     )
 
