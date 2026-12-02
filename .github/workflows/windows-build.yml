@@ -1,0 +1,58 @@
+name: Windows Build
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "**/*.gradle"
+      - "**/*.gradle.kts"
+      - "gradle/**"
+      - "gradlew.bat"
+      - ".github/workflows/windows-build.yml"
+  pull_request:
+    paths:
+      - "**/*.gradle"
+      - "**/*.gradle.kts"
+      - "gradle/**"
+      - "gradlew.bat"
+      - ".github/workflows/windows-build.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build (Windows)
+    runs-on: windows-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v6
+        with:
+          java-version: "21"
+          distribution: temurin
+          cache: "gradle"
+
+      - name: Assemble Debug APK
+        shell: pwsh
+        run: .\gradlew.bat :androidApp:assembleDebug --build-cache
+
+      - name: Run Android unit tests
+        shell: pwsh
+        run: .\gradlew.bat :androidApp:testDebugUnitTest --build-cache
+
+      - name: Upload Debug APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: debug-apk-windows
+          path: androidApp/build/outputs/apk/debug/*.apk
+          retention-days: 3
