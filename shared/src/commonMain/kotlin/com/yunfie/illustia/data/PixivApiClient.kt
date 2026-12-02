@@ -123,8 +123,9 @@ class PixivApiClient(
                 "type" to type,
             )
         if (sort == SearchSort.PopularDesc && effectiveWord.isNotBlank()) {
-            // 人気順 (popular_desc) はプレミアム限定。非プレミアムでは例外ではなく空ページが
-            // 返ることがあるため、例外時だけでなく空のときも popular-preview にフォールバックする。
+            // 人気順はプレミアム限定。非プレミアムでは「空」ではなく新着順（日付降順）のまま
+            // 200 が返ることがある。日付降順なら人気順が効いていないと判断し popular-preview
+            // に切り替える。プレミアムで人気順が返っていればそのまま採用する。
             val page =
                 try {
                     getIllustPage(session, url)
@@ -132,12 +133,29 @@ class PixivApiClient(
                     if (error.isCancellationFailure() || error.isPixivAuthExpired() || error.isPixivRateLimited()) {
                         throw error
                     }
-                    return popularPreview(session, effectiveWord, target, includeR18, duration)
+                    null
                 }
-            if (page.items.isNotEmpty()) return page
-            return popularPreview(session, effectiveWord, target, includeR18, duration)
+            if (page != null && page.items.isNotEmpty() && !isDateDescending(page.items)) {
+                return page
+            }
+            return try {
+                popularPreview(session, effectiveWord, target, includeR18, duration)
+            } catch (error: Exception) {
+                if (error.isCancellationFailure() || error.isPixivAuthExpired() || error.isPixivRateLimited()) {
+                    throw error
+                }
+                page ?: getIllustPage(session, url)
+            }
         }
         return getIllustPage(session, url)
+    }
+
+    /** 検索結果が新着順（create_date 降順）に並んでいるか。人気順が無効化された判定に使う。 */
+    private fun isDateDescending(items: List<Illust>): Boolean {
+        val sample = items.take(10).filter { it.createDate.isNotBlank() }
+        if (sample.size < 2) return false
+        val descendingPairs = sample.zipWithNext().count { (a, b) -> a.createDate >= b.createDate }
+        return descendingPairs >= (sample.size - 1) * 2 / 3
     }
 
     suspend fun searchNovels(
