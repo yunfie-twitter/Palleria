@@ -35,6 +35,9 @@ kotlin {
     iosArm64 { binaries.framework { baseName = "ComposeApp"; isStatic = true } }
     iosSimulatorArm64 { binaries.framework { baseName = "ComposeApp"; isStatic = true } }
 
+    // Compose Multiplatform デスクトップ（Windows/macOS/Linux の JVM）。
+    jvm("desktop")
+
     sourceSets {
         commonMain.dependencies {
             api(project(":shared"))
@@ -55,7 +58,6 @@ kotlin {
             implementation libs.kotlinx.coroutines.core
             implementation libs.serialization.json
             implementation libs.coil.compose
-            implementation libs.coil.gif
 
             // Navigation3 + the miuix nav3 host. Both publish iosArm64/iosSimulatorArm64 klibs
             // (androidx.navigation3:navigation3-runtime resolves its native variants from Google
@@ -70,8 +72,30 @@ kotlin {
             implementation libs.lifecycle.runtime.compose
         }
 
+        desktopMain.dependencies {
+            implementation(compose.desktop.currentOs)
+            implementation libs.coil.network.okhttp
+            implementation("org.jetbrains.kotlinx:kotlinx-coroutines-swing:1.11.0")
+            // Compose Desktop 1.12 系の skiko に合わせ、squircle だけ新しい版を使う。
+            implementation("top.yukonga.miuix.kmp:miuix-squircle:0.9.5-beta01")
+        }
+
         commonTest.dependencies {
             implementation libs.kotlin.test
         }
+    }
+}
+
+compose.desktop {
+    application {
+        mainClass = "com.yunfie.illustia.MainKt"
+    }
+}
+
+// デスクトップ起動時の標準出力・エラーをファイルへ残す（原因調査用）。
+tasks.matching { it.name == "run" }.configureEach {
+    doFirst {
+        standardOutput = new FileOutputStream(file("$buildDir/desktop-run-out.log"))
+        errorOutput = new FileOutputStream(file("$buildDir/desktop-run-err.log"))
     }
 }
