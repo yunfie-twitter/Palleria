@@ -6,12 +6,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.ColorPainter
@@ -60,6 +62,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -115,6 +118,34 @@ fun App(
     val hostServices = rememberDesktopAppHostServices(deps)
     val platformScreens = rememberDesktopAppPlatformScreens(deps)
     val tabUiState = remember { TabUiState() }
+    val coroutineScope = rememberCoroutineScope()
+
+    // 未ログインならオンボーディング（ログイン）へ、ログイン済みなら本編へ。
+    LaunchedEffect(state.settingsLoaded, state.settings.refreshToken) {
+        if (!state.settingsLoaded) return@LaunchedEffect
+        if (state.settings.refreshToken.isNotBlank()) {
+            delay(120)
+            viewModel.loadInitialHomeIfNeeded()
+            if (backStack.lastOrNull() == AppRoute.Onboarding) {
+                backStack.clear()
+                backStack.add(AppRoute.Main)
+                selectedWatchlistSeriesIds.clear()
+                viewModel.clearDetailSnapshots()
+            }
+        } else {
+            backStack.clear()
+            backStack.add(AppRoute.Onboarding)
+            selectedWatchlistSeriesIds.clear()
+            viewModel.clearDetailSnapshots()
+        }
+    }
+
+    // Pager の確定ページと選択タブを同期する（クリック・スワイプ両対応）。
+    LaunchedEffect(pagerState.settledPage, tabs) {
+        val tab = tabs.getOrNull(pagerState.settledPage) ?: tabs.firstOrNull() ?: initialTab
+        selectedTab = tab
+        tabUiState.activeTab = tab
+    }
 
     MaterialTheme {
         CompositionLocalProvider(
@@ -163,10 +194,17 @@ fun App(
                 onTabSelected = { index, tab ->
                     selectedTab = tab
                     if (index !in visitedTabs.value) visitedTabs.value = visitedTabs.value + index
+                    coroutineScope.launch { pagerState.animateScrollToPage(index) }
                 },
                 onNavigateRailTab = { tab, index ->
+                    if (backStack.lastOrNull() != AppRoute.Main) {
+                        backStack.clear()
+                        backStack.add(AppRoute.Main)
+                        selectedWatchlistSeriesIds.clear()
+                    }
                     selectedTab = tab
                     if (index !in visitedTabs.value) visitedTabs.value = visitedTabs.value + index
+                    coroutineScope.launch { pagerState.animateScrollToPage(index) }
                 },
             )
         }

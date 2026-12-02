@@ -21,5 +21,7 @@ actual fun Modifier.scrollCaptureEnabled(): Modifier = this
 actual fun rememberIsCompactWindow(): Boolean {
     val windowInfo = LocalWindowInfo.current
     val density = LocalDensity.current
-    return with(density) { windowInfo.containerSize.width.toDp() } < 600.dp
+    // デスクトップでは本当に狭い（480dp 未満）ときだけコンパクト扱いにして、
+    // それ以外は NavigationRail を出せるようにする。
+    return with(density) { windowInfo.containerSize.width.toDp() } < 480.dp
 }
