@@ -73,8 +73,18 @@ class ManagedDataRepository(
             mutedIllusts = backup.requireArray("mutedIllusts").longs().distinct(),
             mutedUsers = backup.requireArray("mutedUsers").longs().distinct(),
             mutedTags = backup.requireArray("mutedTags").strings().distinct(),
-            mutedTagPatterns = backup.optJSONArray("mutedTagPatterns")?.strings()?.distinct().orEmpty(),
-            mutedTagCombos = backup.optJSONArray("mutedTagCombos")?.strings()?.distinct().orEmpty(),
+            mutedTagPatterns =
+                backup
+                    .optJSONArray("mutedTagPatterns")
+                    ?.strings()
+                    ?.distinct()
+                    .orEmpty(),
+            mutedTagCombos =
+                backup
+                    .optJSONArray("mutedTagCombos")
+                    ?.strings()
+                    ?.distinct()
+                    .orEmpty(),
         )
     }
 
