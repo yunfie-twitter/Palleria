@@ -725,6 +725,14 @@ abstract class IllustiaAuthFeedModule(
         }
     }
 
+    /** プレミアム会員か（未取得なら /v1/user/me/state から一度だけ取得して保持する）。 */
+    private suspend fun resolvePremium(): Boolean {
+        _uiState.value.isPremium?.let { return it }
+        val premium = runCatching { repository.currentUserProfile().isPremium }.getOrDefault(false)
+        _uiState.update { it.copy(isPremium = premium) }
+        return premium
+    }
+
     @Suppress("LongMethod", "CyclomaticComplexMethod")
     private fun executeSearchJob(
         normalized: String,
@@ -740,16 +748,22 @@ abstract class IllustiaAuthFeedModule(
                         val pageDeferred =
                             if (!workType.isNovel) {
                                 async {
-                                    repository.search(
-                                        word = currentSettings.searchAgeRestriction.applyToQuery(normalized),
-                                        sort = currentSettings.searchSort,
-                                        target = currentSettings.searchTarget,
-                                        duration = currentSettings.searchDuration,
-                                        bookmarkFilter = currentSettings.searchBookmarkFilter,
-                                        includeR18 = currentSettings.allowR18,
-                                        type = workType.apiType,
-                                        forceRefresh = forceRefresh,
-                                    )
+                                    val queryWord = currentSettings.searchAgeRestriction.applyToQuery(normalized)
+                                    if (currentSettings.searchSort.apiValue == "popular_desc" && !resolvePremium()) {
+                                        // 非プレミアムは人気順が使えないため preview を返す。
+                                        repository.popularPreview(queryWord)
+                                    } else {
+                                        repository.search(
+                                            word = queryWord,
+                                            sort = currentSettings.searchSort,
+                                            target = currentSettings.searchTarget,
+                                            duration = currentSettings.searchDuration,
+                                            bookmarkFilter = currentSettings.searchBookmarkFilter,
+                                            includeR18 = currentSettings.allowR18,
+                                            type = workType.apiType,
+                                            forceRefresh = forceRefresh,
+                                        )
+                                    }
                                 }
                             } else {
                                 null

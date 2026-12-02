@@ -26,6 +26,7 @@ data class IllustiaUiState(
     val mutedTagPatterns: List<String> = emptyList(),
     val mutedTagCombos: List<List<String>> = emptyList(),
     val sessionReady: Boolean = false,
+    val isPremium: Boolean? = null,
     val currentAccount: UserProfile? = null,
     val homeKind: HomeFeedKind = HomeFeedKind.Recommended,
     val homeItems: List<Illust> = emptyList(),
