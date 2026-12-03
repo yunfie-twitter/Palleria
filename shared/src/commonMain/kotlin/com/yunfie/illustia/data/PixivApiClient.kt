@@ -264,7 +264,7 @@ class PixivApiClient(
         getCall(
             session,
             pixivApiUrl(
-                "v2/illust/manga",
+                "v2/illust/series",
                 "illust_series_id" to seriesId.toString(),
                 "filter" to "for_android",
             ),
