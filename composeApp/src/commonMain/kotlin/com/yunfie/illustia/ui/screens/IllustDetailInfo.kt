@@ -52,7 +52,6 @@ import androidx.compose.ui.unit.sp
 import com.yunfie.illustia.models.Illust
 import com.yunfie.illustia.nativebridge.NativeIntentEvent
 import com.yunfie.illustia.nativebridge.NativeIntentRouter
-import com.yunfie.illustia.platform.htmlToPlainText
 import com.yunfie.illustia.resources.Res
 import com.yunfie.illustia.resources.detail_related
 import com.yunfie.illustia.resources.detail_resolution_dimensions
@@ -68,6 +67,7 @@ import com.yunfie.illustia.ui.components.AvatarImage
 import com.yunfie.illustia.ui.components.ElevatedPanel
 import com.yunfie.illustia.ui.components.FlowButtons
 import com.yunfie.illustia.ui.components.FollowPill
+import com.yunfie.illustia.ui.components.htmlToAnnotatedString
 import com.yunfie.illustia.ui.components.LocalArtworkCardPreferences
 import com.yunfie.illustia.ui.components.PixivImage
 import com.yunfie.illustia.ui.components.adaptiveRelatedIllustColumns
@@ -176,13 +176,14 @@ fun IllustDetailInfo(
         }
     // HTML キャプションの解析は1回だけ行い、他の設定変更による再コンポーズでは再解析しない。
     val captionKey = illust.caption
+    val captionLinkColor = MiuixTheme.colorScheme.primary
     val parsedCaptions = remember(captionKey) { mutableStateMapOf<String, AnnotatedString>() }
-    LaunchedEffect(captionKey) {
+    LaunchedEffect(captionKey, captionLinkColor) {
         if (captionKey.isNotBlank() && parsedCaptions[captionKey] == null) {
             val parsed =
                 withContext(Dispatchers.Default) {
                     try {
-                        AnnotatedString(htmlToPlainText(captionKey))
+                        htmlToAnnotatedString(captionKey, captionLinkColor)
                     } catch (_: Exception) {
                         AnnotatedString(captionKey)
                     }
