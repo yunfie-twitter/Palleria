@@ -3,6 +3,7 @@ package com.yunfie.illustia.data
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.os.Build
+import androidx.core.graphics.scale
 import kotlin.math.roundToInt
 
 internal object NativeImageAnalysis {
@@ -60,7 +61,7 @@ internal object NativeImageAnalysis {
                 if (width == softwareBitmap.width && height == softwareBitmap.height) {
                     softwareBitmap
                 } else {
-                    Bitmap.createScaledBitmap(softwareBitmap, width, height, true)
+                    softwareBitmap.scale(width, height)
                 }
             sampled = currentSampled
             val pixels = IntArray(width * height)

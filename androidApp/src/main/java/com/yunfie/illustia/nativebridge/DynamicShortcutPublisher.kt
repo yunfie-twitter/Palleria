@@ -2,12 +2,12 @@ package com.yunfie.illustia.nativebridge
 
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
 import android.os.Build
 import androidx.annotation.RequiresApi
 import androidx.core.content.pm.ShortcutInfoCompat
 import androidx.core.content.pm.ShortcutManagerCompat
 import androidx.core.graphics.drawable.IconCompat
+import androidx.core.net.toUri
 import com.yunfie.illustia.AppShortcutDestination
 import com.yunfie.illustia.MainActivity
 import com.yunfie.illustia.R
@@ -81,7 +81,7 @@ object DynamicShortcutPublisher {
         illust: Illust,
     ): ShortcutInfoCompat {
         val intent =
-            Intent(Intent.ACTION_VIEW, Uri.parse("pixiv://illusts/${illust.id}")).setClass(context, MainActivity::class.java)
+            Intent(Intent.ACTION_VIEW, "pixiv://illusts/${illust.id}".toUri()).setClass(context, MainActivity::class.java)
         return ShortcutInfoCompat
             .Builder(context, "art-${illust.id}")
             .setShortLabel(illust.title.take(MAX_SHORT_LABEL_LENGTH).ifBlank { illust.id.toString() })

@@ -11,12 +11,12 @@ import com.yunfie.illustia.models.SavedIllustPage
 import com.yunfie.illustia.platform.FileSystem
 import com.yunfie.illustia.platform.currentTimeMillis
 import com.yunfie.illustia.platform.sha256Hex
-import java.io.File
-import java.util.Properties
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
+import java.io.File
+import java.util.Properties
 
 private const val KEY_SETTINGS_JSON = "illustia.settings.v1"
 private const val KEY_REFRESH_TOKEN = "illustia.secure.refreshToken"
@@ -42,7 +42,10 @@ private class FileKeyValueStore(
 
     fun string(key: String): String? = properties.getProperty(key)?.takeIf { it.isNotBlank() }
 
-    fun put(key: String, value: String?) {
+    fun put(
+        key: String,
+        value: String?,
+    ) {
         if (value.isNullOrBlank()) properties.remove(key) else properties[key] = value
         save()
     }

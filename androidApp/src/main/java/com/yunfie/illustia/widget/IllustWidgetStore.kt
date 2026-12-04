@@ -27,16 +27,15 @@ class IllustWidgetStore(
         appWidgetId: Int,
         selection: IllustWidgetSelection,
     ) {
-        prefs
-            .edit()
-            .putLong(key(appWidgetId, KEY_ILLUST_ID), selection.illustId)
-            .putInt(key(appWidgetId, KEY_PAGE_INDEX), selection.pageIndex)
-            .putInt(key(appWidgetId, KEY_PAGE_COUNT), selection.pageCount)
-            .putString(key(appWidgetId, KEY_TITLE), selection.title)
-            .putString(key(appWidgetId, KEY_ARTIST), selection.artistName)
-            .putString(key(appWidgetId, KEY_IMAGE_URL), selection.imageUrl)
-            .putString(key(appWidgetId, KEY_IMAGE_PATH), selection.imagePath)
-            .apply()
+        prefs.edit {
+            putLong(key(appWidgetId, KEY_ILLUST_ID), selection.illustId)
+            putInt(key(appWidgetId, KEY_PAGE_INDEX), selection.pageIndex)
+            putInt(key(appWidgetId, KEY_PAGE_COUNT), selection.pageCount)
+            putString(key(appWidgetId, KEY_TITLE), selection.title)
+            putString(key(appWidgetId, KEY_ARTIST), selection.artistName)
+            putString(key(appWidgetId, KEY_IMAGE_URL), selection.imageUrl)
+            putString(key(appWidgetId, KEY_IMAGE_PATH), selection.imagePath)
+        }
     }
 
     fun load(appWidgetId: Int): IllustWidgetSelection? {
@@ -75,16 +74,15 @@ class IllustWidgetStore(
     }
 
     fun remove(appWidgetId: Int) {
-        prefs
-            .edit()
-            .remove(key(appWidgetId, KEY_ILLUST_ID))
-            .remove(key(appWidgetId, KEY_PAGE_INDEX))
-            .remove(key(appWidgetId, KEY_PAGE_COUNT))
-            .remove(key(appWidgetId, KEY_TITLE))
-            .remove(key(appWidgetId, KEY_ARTIST))
-            .remove(key(appWidgetId, KEY_IMAGE_URL))
-            .remove(key(appWidgetId, KEY_IMAGE_PATH))
-            .apply()
+        prefs.edit {
+            remove(key(appWidgetId, KEY_ILLUST_ID))
+            remove(key(appWidgetId, KEY_PAGE_INDEX))
+            remove(key(appWidgetId, KEY_PAGE_COUNT))
+            remove(key(appWidgetId, KEY_TITLE))
+            remove(key(appWidgetId, KEY_ARTIST))
+            remove(key(appWidgetId, KEY_IMAGE_URL))
+            remove(key(appWidgetId, KEY_IMAGE_PATH))
+        }
     }
 
     private fun key(

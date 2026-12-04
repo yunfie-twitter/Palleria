@@ -192,7 +192,6 @@ fun IllustDetailScreen(
     val detailSectionOrder = settings.detailSectionOrder
     val relatedIllustColumnCount = settings.relatedIllustColumnCount
     val liquidGlassButtons = settings.liquidGlassButtons
-    val liquidGlassFollowButton = settings.liquidGlassFollowButton
     val progressiveQuality = settings.progressiveQuality
     val relatedSectionInitiallyReady = settings.relatedSectionInitiallyReady
     val initialPage = settings.initialPage

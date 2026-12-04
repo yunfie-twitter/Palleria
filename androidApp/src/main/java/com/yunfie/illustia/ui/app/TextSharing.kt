@@ -2,7 +2,7 @@ package com.yunfie.illustia.ui.app
 
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
+import androidx.core.net.toUri
 
 internal fun startTextShare(
     context: Context,
@@ -20,5 +20,5 @@ internal fun openExternalUrl(
     context: Context,
     url: String,
 ) {
-    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri())) }
 }
