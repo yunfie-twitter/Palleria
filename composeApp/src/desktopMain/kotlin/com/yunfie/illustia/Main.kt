@@ -57,7 +57,6 @@ import com.yunfie.illustia.ui.screens.asLoginActions
 import com.yunfie.illustia.ui.screens.discord.DiscordRpcPlatform
 import com.yunfie.illustia.ui.screens.discord.DiscordSettingsScreen
 import com.yunfie.illustia.ui.screens.novel.reader.NovelReaderScreen
-import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -68,6 +67,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.SnackbarHostState
+import java.io.File
 
 fun main() =
     application {

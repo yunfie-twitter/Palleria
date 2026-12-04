@@ -24,13 +24,17 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.yunfie.illustia.models.Illust
 import com.yunfie.illustia.ui.components.AppHapticEffect
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CardDefaults
+import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.extended.Hide
 import top.yukonga.miuix.kmp.squircle.squircleBackground
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.PressFeedbackType
@@ -240,47 +244,70 @@ private fun IllustCardThumbnail(
                 .clip(IllustCardCornerShape)
                 .background(MiuixTheme.colorScheme.surfaceContainer),
     ) {
-        Box(modifier = Modifier.fillMaxSize()) {
-            PixivImage(
-                url = previewUrl,
-                contentDescription = title,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize(),
-                thumbnail = true,
-            )
-            // A scrim hides muted artwork without Modifier.blur's per-item RenderEffect, which
-            // would force an offscreen blur pass for every muted card in the scrolling grid.
-            if (isMutedByTag) {
-                Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.55f)))
+        if (isMutedByTag) {
+            // ミュート作品は画像を出さず、テキスト＋目隠しアイコンのマスクカードにする。
+            // カード自体はタップ可能なままなので、詳細画面を開いて解除できる。
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.padding(horizontal = 12.dp),
+                ) {
+                    Icon(
+                        imageVector = MiuixIcons.Hide,
+                        contentDescription = null,
+                        tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        modifier = Modifier.size(32.dp),
+                    )
+                    Text(
+                        text = title,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        style = MiuixTheme.textStyles.footnote1,
+                        fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Center,
+                    )
+                }
             }
-        }
-        if (ageRestrictionBadgeText != null) {
-            Text(
-                text = ageRestrictionBadgeText,
-                color = Color.White,
-                style = MiuixTheme.textStyles.footnote2,
-                fontWeight = FontWeight.Black,
-                modifier =
-                    Modifier
-                        .align(Alignment.TopStart)
-                        .padding(8.dp)
-                        .squircleBackground(Color(0xFFFA383E), 6.dp)
-                        .padding(horizontal = 6.dp, vertical = 2.dp),
-            )
-        }
-        if (badgeText != null) {
-            Text(
-                text = badgeText,
-                color = Color.White,
-                style = MiuixTheme.textStyles.footnote2,
-                fontWeight = FontWeight.Black,
-                modifier =
-                    Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(8.dp)
-                        .squircleBackground(Color.Black.copy(alpha = 0.4f), 6.dp)
-                        .padding(horizontal = 6.dp, vertical = 2.dp),
-            )
+        } else {
+            Box(modifier = Modifier.fillMaxSize()) {
+                PixivImage(
+                    url = previewUrl,
+                    contentDescription = title,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                    thumbnail = true,
+                )
+            }
+            if (ageRestrictionBadgeText != null) {
+                Text(
+                    text = ageRestrictionBadgeText,
+                    color = Color.White,
+                    style = MiuixTheme.textStyles.footnote2,
+                    fontWeight = FontWeight.Black,
+                    modifier =
+                        Modifier
+                            .align(Alignment.TopStart)
+                            .padding(8.dp)
+                            .squircleBackground(Color(0xFFFA383E), 6.dp)
+                            .padding(horizontal = 6.dp, vertical = 2.dp),
+                )
+            }
+            if (badgeText != null) {
+                Text(
+                    text = badgeText,
+                    color = Color.White,
+                    style = MiuixTheme.textStyles.footnote2,
+                    fontWeight = FontWeight.Black,
+                    modifier =
+                        Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(8.dp)
+                            .squircleBackground(Color.Black.copy(alpha = 0.4f), 6.dp)
+                            .padding(horizontal = 6.dp, vertical = 2.dp),
+                )
+            }
         }
     }
 }

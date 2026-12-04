@@ -1018,14 +1018,17 @@ abstract class IllustiaViewModelFoundation(
             _uiState.update {
                 it.copy(
                     homeItems = it.homeItems.visibleWith(it),
-                    searchItems = it.searchItems.visibleWithMutedTagsVisible(it.settings),
+                    // 検索は設定に応じて除外 or マスク表示のため残す。
+                    searchItems = it.searchItems.visibleInSearch(it.settings),
                     timelineItems = it.timelineItems.visibleWith(it),
                     watchlistItems = it.watchlistItems.visibleWith(it),
                     rankingItems = it.rankingItems.visibleWithMutedTagsVisible(it.settings),
-                    bookmarkItems = it.bookmarkItems.visibleWith(it),
+                    // ブックマークはミュート作品を残し、カード側でマスク表示にする。
+                    bookmarkItems = it.bookmarkItems,
                     relatedIllusts = it.relatedIllusts.visibleWith(it),
-                    selectedUserIllusts = it.selectedUserIllusts.visibleWith(it),
-                    selectedUserBookmarks = it.selectedUserBookmarks.visibleWith(it),
+                    // プロフィール（作品・ブックマーク）もミュート作品を残しマスク表示にする。
+                    selectedUserIllusts = it.selectedUserIllusts,
+                    selectedUserBookmarks = it.selectedUserBookmarks,
                 )
             }
         }
