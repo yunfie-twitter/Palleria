@@ -179,6 +179,9 @@ data class AppSettings(
     val ugoiraAutoPlay: Boolean = true,
     val commandPaletteEnabled: Boolean = true,
     val wideColorGamutEnabled: Boolean = true,
+    // ミュート作品を検索結果に出すか。既定は false（検索に出さない）。
+    // true にするとテキスト＋アイコンのマスクカードとして表示する。
+    val showMutedInSearch: Boolean = false,
     val featureFlags: Map<String, Boolean> = emptyMap(),
 ) {
     val useHighQualityFeedImages: Boolean

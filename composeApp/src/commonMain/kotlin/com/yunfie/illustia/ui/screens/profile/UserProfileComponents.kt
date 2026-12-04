@@ -65,6 +65,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.yunfie.illustia.isMutedByAny
 import com.yunfie.illustia.models.Illust
 import com.yunfie.illustia.models.UserPreview
 import com.yunfie.illustia.models.UserProfile
@@ -968,6 +969,7 @@ private fun UserIllustGridPage(
                 modifier = animatedGridPlacement(),
                 highQualityImages = settings.useHighQualityFeedImages,
                 showAiBadge = settings.showAiBadge,
+                isMutedByTag = illust.isMutedByAny(settings),
             )
         }
         if (illusts.isEmpty()) {

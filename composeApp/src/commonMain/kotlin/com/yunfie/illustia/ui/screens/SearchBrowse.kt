@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import com.yunfie.illustia.IllustiaUiState
 import com.yunfie.illustia.RecommendedTagTile
 import com.yunfie.illustia.SearchUiState
+import com.yunfie.illustia.isMutedByAny
 import com.yunfie.illustia.isMutedByTags
 import com.yunfie.illustia.models.Illust
 import com.yunfie.illustia.resources.Res
@@ -154,7 +155,7 @@ fun BrowseArea(
                                 onClick = { onIllustSelected?.invoke(illust) ?: viewModel.openIllustFromCard(illust) },
                                 highQualityImages = feedHighQuality,
                                 showAiBadge = showAiBadge,
-                                isMutedByTag = illust.isMutedByTags(state.settings),
+                                isMutedByTag = illust.isMutedByAny(state.settings),
                             )
                         }
                     }

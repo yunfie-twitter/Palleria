@@ -42,6 +42,8 @@ import com.yunfie.illustia.resources.mute_section_tags
 import com.yunfie.illustia.resources.mute_section_users
 import com.yunfie.illustia.resources.mute_section_works
 import com.yunfie.illustia.resources.mute_settings_title
+import com.yunfie.illustia.resources.mute_show_in_search_summary
+import com.yunfie.illustia.resources.mute_show_in_search_title
 import com.yunfie.illustia.resources.mute_tags_empty
 import com.yunfie.illustia.resources.mute_user_id
 import com.yunfie.illustia.resources.mute_users_empty
@@ -60,6 +62,7 @@ import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.SmallTitle
+import top.yukonga.miuix.kmp.basic.Switch
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.basic.TopAppBar
@@ -109,6 +112,22 @@ fun MuteSettingsScreen(
                     bottom = 96.dp,
                 ),
         ) {
+            item {
+                BasicComponent(
+                    title = stringResource(Res.string.mute_show_in_search_title),
+                    summary = stringResource(Res.string.mute_show_in_search_summary),
+                    modifier = Modifier.fillMaxWidth(),
+                    endActions = {
+                        Switch(
+                            checked = settings.showMutedInSearch,
+                            onCheckedChange = { viewModel.setShowMutedInSearch(it) },
+                        )
+                    },
+                )
+            }
+
+            item { Spacer(Modifier.height(24.dp)) }
+
             item {
                 Section(stringResource(Res.string.mute_section_users)) {
                     if (settings.mutedUsers.isEmpty()) {

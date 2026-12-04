@@ -60,6 +60,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.yunfie.illustia.data.pixiv.IllustSeriesStore
+import com.yunfie.illustia.isMutedByAny
 import com.yunfie.illustia.models.Illust
 import com.yunfie.illustia.models.pixiv.Illusts
 import com.yunfie.illustia.resources.Res
@@ -407,6 +408,7 @@ fun IllustSeriesScreen(
                             modifier = Modifier.animateItem(),
                             highQualityImages = feedHighQuality,
                             showAiBadge = showAiBadge,
+                            isMutedByTag = remember(cardIllust) { cardIllust.isMutedByAny(settings) },
                         )
                     }
                     if (settings.autoLoadMore && state.isPaginating) {

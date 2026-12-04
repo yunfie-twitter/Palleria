@@ -137,6 +137,7 @@ internal fun readFromDataStore(
         showAiBadge = preferences[SHOW_AI_BADGE] ?: true,
         showR18Badge = preferences[SHOW_R18_BADGE] ?: true,
         showRelatedR18 = preferences[SHOW_RELATED_R18] ?: true,
+        showMutedInSearch = preferences[SHOW_MUTED_IN_SEARCH] ?: false,
         showCardBookmarkButton = preferences[SHOW_CARD_BOOKMARK_BUTTON] ?: true,
         doubleTapToBookmark = preferences[DOUBLE_TAP_TO_BOOKMARK] ?: false,
         hideAiWorks = preferences[HIDE_AI_WORKS] ?: false,
@@ -348,6 +349,7 @@ internal fun readFromSharedPreferences(preferences: SharedPreferences): AppSetti
         showAiBadge = preferences.getBoolean("showAiBadge", true),
         showR18Badge = preferences.getBoolean("showR18Badge", true),
         showRelatedR18 = preferences.getBoolean("showRelatedR18", true),
+        showMutedInSearch = preferences.getBoolean("showMutedInSearch", false),
         showCardBookmarkButton = preferences.getBoolean("showCardBookmarkButton", true),
         doubleTapToBookmark = preferences.getBoolean("doubleTapToBookmark", false),
         hideAiWorks = preferences.getBoolean("hideAiWorks", false),
@@ -480,6 +482,7 @@ internal fun writeToDataStore(
     preferences[SHOW_AI_BADGE] = settings.showAiBadge
     preferences[SHOW_R18_BADGE] = settings.showR18Badge
     preferences[SHOW_RELATED_R18] = settings.showRelatedR18
+    preferences[SHOW_MUTED_IN_SEARCH] = settings.showMutedInSearch
     preferences[SHOW_CARD_BOOKMARK_BUTTON] = settings.showCardBookmarkButton
     preferences[DOUBLE_TAP_TO_BOOKMARK] = settings.doubleTapToBookmark
     preferences[HIDE_AI_WORKS] = settings.hideAiWorks

@@ -655,7 +655,7 @@ abstract class IllustiaDetailProfileModule(
                         if (nextUrl == null) repository.userIllusts(session.userId) else repository.nextPage(nextUrl)
                     }
                 if (!isCurrentProfileRequest(session)) return@launch
-                val items = withContext(Dispatchers.Default) { page.items.visibleWithSettings(_uiState.value.settings) }
+                val items = withContext(Dispatchers.Default) { page.items.visibleKeepingMuted(_uiState.value.settings) }
                 if (!isCurrentProfileRequest(session)) return@launch
                 _uiState.update { state ->
                     state.copy(
@@ -822,6 +822,11 @@ abstract class IllustiaDetailProfileModule(
 
     override fun unmuteTagCombo(encoded: String) {
         updateSettings { it.copy(mutedTagCombos = it.mutedTagCombos.filterNot { combo -> combo == encoded }) }
+    }
+
+    override fun setShowMutedInSearch(show: Boolean) {
+        updateSettings { it.copy(showMutedInSearch = show) }
+        removeMutedFromVisibleLists()
     }
 
     fun reportIllust(

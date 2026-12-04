@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import com.yunfie.illustia.BookmarkChromeState
 import com.yunfie.illustia.FollowingUserSort
 import com.yunfie.illustia.data.pixiv.WatchlistState
+import com.yunfie.illustia.isMutedByAny
 import com.yunfie.illustia.models.Illust
 import com.yunfie.illustia.models.LoadState
 import com.yunfie.illustia.models.Restrict
@@ -491,6 +492,7 @@ fun BookmarkMainTab(
                     onLongClick = onLongClick,
                     highQualityImages = feedHighQuality,
                     showAiBadge = showAiBadge,
+                    isMutedByTag = illust.isMutedByAny(settings),
                 )
             }
             if (showPaginationSkeletons) {
@@ -627,6 +629,7 @@ fun BookmarkTimelineTab(
                     onLongClick = onLongClick,
                     highQualityImages = feedHighQuality,
                     showAiBadge = showAiBadge,
+                    isMutedByTag = illust.isMutedByAny(settings),
                 )
             }
             if (showPaginationSkeletons) {
