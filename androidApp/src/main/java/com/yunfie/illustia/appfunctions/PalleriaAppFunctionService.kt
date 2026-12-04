@@ -7,10 +7,10 @@ import android.app.appfunctions.ExecuteAppFunctionResponse
 import android.app.appsearch.GenericDocument
 import android.content.Intent
 import android.content.pm.SigningInfo
-import android.net.Uri
 import android.os.CancellationSignal
 import android.os.OutcomeReceiver
 import androidx.annotation.RequiresApi
+import androidx.core.net.toUri
 import com.yunfie.illustia.MainActivity
 import com.yunfie.illustia.platform.PlatformCapabilities
 
@@ -77,7 +77,7 @@ class PalleriaAppFunctionService : AppFunctionService() {
 
     private fun launchArtwork(illustId: Long) {
         startActivity(
-            Intent(Intent.ACTION_VIEW, Uri.parse("pixiv://illusts/$illustId"))
+            Intent(Intent.ACTION_VIEW, "pixiv://illusts/$illustId".toUri())
                 .setClass(this, MainActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
         )

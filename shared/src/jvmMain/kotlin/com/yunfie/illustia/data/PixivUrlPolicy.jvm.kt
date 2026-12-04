@@ -24,7 +24,10 @@ actual fun Throwable.isPixivAuthExpired(): Boolean {
     while (current != null) {
         if (current is PixivApiException) {
             when (current.statusCode) {
-                401 -> return true
+                401 -> {
+                    return true
+                }
+
                 400 -> {
                     val message = current.apiMessage.lowercase()
                     if (message.contains("oauth") || message.contains("token") ||

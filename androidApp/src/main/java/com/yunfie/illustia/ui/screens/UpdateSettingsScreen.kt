@@ -3,7 +3,6 @@
 package com.yunfie.illustia.ui.screens
 
 import android.content.Intent
-import android.net.Uri
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -11,6 +10,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.net.toUri
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.yunfie.illustia.IllustiaViewModel
 import com.yunfie.illustia.platform.AppStrings
@@ -78,7 +78,7 @@ fun UpdateSettingsScreen(
                             context.startActivity(intent)
                         } else {
                             context.startActivity(
-                                Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$SHIZUKU_PACKAGE")),
+                                Intent(Intent.ACTION_VIEW, "market://details?id=$SHIZUKU_PACKAGE".toUri()),
                             )
                         }
                     }

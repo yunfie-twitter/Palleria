@@ -1,7 +1,7 @@
 package com.yunfie.illustia.platform
 
 import android.content.ContentResolver
-import android.net.Uri
+import androidx.core.net.toUri
 import com.yunfie.illustia.data.ManagedDataRepository
 import com.yunfie.illustia.settings.AppSettings
 import okhttp3.OkHttpClient
@@ -16,18 +16,18 @@ class AndroidDocumentIo(
     override fun export(
         uri: String,
         settings: AppSettings,
-    ) = repository.export(Uri.parse(uri), settings)
+    ) = repository.export(uri.toUri(), settings)
 
     override fun import(
         uri: String,
         current: AppSettings,
-    ): AppSettings = repository.import(Uri.parse(uri), current)
+    ): AppSettings = repository.import(uri.toUri(), current)
 
     override fun write(
         uri: String,
         block: (java.io.OutputStream) -> Unit,
     ) {
-        val output = contentResolver.openOutputStream(Uri.parse(uri), "wt")
+        val output = contentResolver.openOutputStream(uri.toUri(), "wt")
         checkNotNull(output) { "Unable to open output stream for $uri" }
         output.use(block)
     }

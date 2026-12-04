@@ -19,6 +19,7 @@ import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.graphics.RenderEffect
 import android.graphics.Shader
+import android.graphics.drawable.Icon
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -48,6 +49,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.core.net.toUri
 import androidx.core.os.LocaleListCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.fragment.app.FragmentActivity
@@ -534,7 +536,7 @@ class MainActivity : FragmentActivity() {
     override fun onProvideAssistContent(outContent: AssistContent) {
         super.onProvideAssistContent(outContent)
         val snapshot = AssistantContentProvider.resolve(viewModel.uiState.value) ?: return
-        outContent.webUri = Uri.parse(snapshot.webUri)
+        outContent.webUri = snapshot.webUri.toUri()
         snapshot.structuredData?.let(outContent::setStructuredData)
     }
 
@@ -545,10 +547,10 @@ class MainActivity : FragmentActivity() {
         val handoffUri = currentHandoffUri(state)
         val fallbackUri =
             when {
-                state.appLocked || state.privacyLocked -> Uri.parse("https://www.pixiv.net/")
-                handoffUri?.host == "users" -> Uri.parse("https://www.pixiv.net/users/${handoffUri.lastPathSegment}")
-                handoffUri?.host == "illusts" -> Uri.parse("https://www.pixiv.net/artworks/${handoffUri.lastPathSegment}")
-                else -> Uri.parse("https://www.pixiv.net/")
+                state.appLocked || state.privacyLocked -> "https://www.pixiv.net/".toUri()
+                handoffUri?.host == "users" -> "https://www.pixiv.net/users/${handoffUri.lastPathSegment}".toUri()
+                handoffUri?.host == "illusts" -> "https://www.pixiv.net/artworks/${handoffUri.lastPathSegment}".toUri()
+                else -> "https://www.pixiv.net/".toUri()
             }
         val extras =
             PersistableBundle().apply {
@@ -608,17 +610,15 @@ class MainActivity : FragmentActivity() {
         val selectedIllust = state.selectedIllust
         return when {
             state.showUserPage && selectedUser != null -> {
-                Uri.parse("pixiv://users/${selectedUser.id}")
+                "pixiv://users/${selectedUser.id}".toUri()
             }
 
             imageViewerIllust != null -> {
-                Uri.parse(
-                    "pixiv://illusts/${imageViewerIllust.id}?page=${state.imageViewerCurrentPage}",
-                )
+                "pixiv://illusts/${imageViewerIllust.id}?page=${state.imageViewerCurrentPage}".toUri()
             }
 
             selectedIllust != null -> {
-                Uri.parse("pixiv://illusts/${selectedIllust.id}")
+                "pixiv://illusts/${selectedIllust.id}".toUri()
             }
 
             else -> {
@@ -848,7 +848,12 @@ class MainActivity : FragmentActivity() {
                 }
             }
 
-        val taskDesc = ActivityManager.TaskDescription(title, iconBitmap)
+        val taskDesc =
+            ActivityManager.TaskDescription
+                .Builder()
+                .setLabel(title)
+                .setIcon(Icon.createWithBitmap(iconBitmap))
+                .build()
         setTaskDescription(taskDesc)
     }
 

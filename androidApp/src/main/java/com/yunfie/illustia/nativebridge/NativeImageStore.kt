@@ -9,6 +9,8 @@ import android.os.Environment
 import android.provider.DocumentsContract
 import android.provider.MediaStore
 import android.webkit.MimeTypeMap
+import androidx.core.content.edit
+import androidx.core.net.toUri
 import androidx.documentfile.provider.DocumentFile
 import com.yunfie.illustia.data.ImageMetadataWriter
 import com.yunfie.illustia.models.Illust
@@ -130,10 +132,9 @@ class NativeImageStore(
         context.contentResolver.persistedUriPermissions
             .filter { it.uri != uri && it.isReadPermission && it.isWritePermission }
             .forEach { context.contentResolver.releasePersistableUriPermission(it.uri, flags) }
-        preferences
-            .edit()
-            .putInt(KEY_SAVE_MODE, SAVE_MODE_SAF)
-            .apply()
+        preferences.edit {
+            putInt(KEY_SAVE_MODE, SAVE_MODE_SAF)
+        }
     }
 
     fun persistReadOnlyTreeUri(uri: Uri): Boolean =
@@ -173,7 +174,7 @@ class NativeImageStore(
     fun listSavedImages(selectedFolderUri: String? = null): List<NativeSavedImage> =
         runCatching {
             if (!selectedFolderUri.isNullOrBlank()) {
-                val root = DocumentFile.fromTreeUri(context, Uri.parse(selectedFolderUri))
+                val root = DocumentFile.fromTreeUri(context, selectedFolderUri.toUri())
                 root?.let(::listDocumentImages).orEmpty()
             } else {
                 when (saveMode()) {
@@ -186,7 +187,7 @@ class NativeImageStore(
 
     fun folderLabel(uriValue: String): String =
         runCatching {
-            val uri = Uri.parse(uriValue)
+            val uri = uriValue.toUri()
             DocumentFile.fromTreeUri(context, uri)?.name
                 ?: DocumentsContract.getTreeDocumentId(uri).substringAfterLast(':')
         }.getOrDefault("")
@@ -582,8 +583,8 @@ class NativeImageStore(
     private fun String.imageExtension(): String {
         val urlExtension =
             runCatching {
-                Uri
-                    .parse(this)
+                this
+                    .toUri()
                     .lastPathSegment
                     ?.substringAfterLast('.', missingDelimiterValue = "")
                     ?.lowercase(Locale.ROOT)
