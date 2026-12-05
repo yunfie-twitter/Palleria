@@ -24,6 +24,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.yunfie.illustia.SearchUiState
+import com.yunfie.illustia.isMutedByAny
 import com.yunfie.illustia.isMutedByTags
 import com.yunfie.illustia.models.Illust
 import com.yunfie.illustia.models.LoadState
@@ -241,7 +242,7 @@ internal fun SearchResultGrid(
                         onLongClick = onLongClick,
                         highQualityImages = feedHighQuality,
                         showAiBadge = showAiBadge,
-                        isMutedByTag = illust.isMutedByTags(state.settings),
+                        isMutedByTag = illust.isMutedByAny(state.settings),
                     )
                 }
                 if (state.settings.autoLoadMore && isPaginating) {

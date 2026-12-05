@@ -19,4 +19,7 @@ interface MuteActions {
     fun unmuteTagCombo(encoded: String)
 
     fun unmuteUser(id: Long)
+
+    /** ミュート作品を検索結果に表示するか（既定 false）。 */
+    fun setShowMutedInSearch(show: Boolean)
 }

@@ -2,7 +2,6 @@ package com.yunfie.illustia.ui.app
 
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -33,6 +32,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.NavKey
 import com.yunfie.illustia.AppShortcutDestination
@@ -167,7 +167,7 @@ internal fun IllustiaAppRoot(viewModel: IllustiaViewModel) {
                 .setShowTitle(true)
                 .setUrlBarHidingEnabled(true)
                 .build()
-                .launchUrl(context, Uri.parse(request.authorizationUrl))
+                .launchUrl(context, request.authorizationUrl.toUri())
         }.onFailure {
             viewModel.failWebLogin(AppStrings.get(StringKey.ErrorBrowserFailed))
         }
@@ -571,7 +571,7 @@ internal fun IllustiaAppRoot(viewModel: IllustiaViewModel) {
 
             if (result == SnackbarResult.ActionPerformed) {
                 runCatching {
-                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://keepandroidopen.org"))
+                    val intent = Intent(Intent.ACTION_VIEW, "https://keepandroidopen.org".toUri())
                     intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                     context.startActivity(intent)
                 }

@@ -799,7 +799,7 @@ abstract class IllustiaAuthFeedModule(
                             page
                                 ?.items
                                 ?.filter { illust -> workType.acceptsIllustType(illust.type) }
-                                ?.visibleWithMutedTagsVisible(currentSettings)
+                                ?.visibleInSearch(currentSettings)
                                 .orEmpty()
 
                         var searchNextUrl = page?.nextUrl
@@ -823,7 +823,7 @@ abstract class IllustiaAuthFeedModule(
                                     val nextFiltered =
                                         nextPage.items
                                             .filter { illust -> workType.acceptsIllustType(illust.type) }
-                                            .visibleWithMutedTagsVisible(currentSettings)
+                                            .visibleInSearch(currentSettings)
                                     collectedItems.addAll(nextFiltered)
                                     searchNextUrl = nextPage.nextUrl
                                 } catch (error: Exception) {

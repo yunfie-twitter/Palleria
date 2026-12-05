@@ -153,7 +153,6 @@ fun IllustDetailHeader(
     platform: UserProfilePlatform,
     modifier: Modifier = Modifier,
 ) {
-    val scope = rememberCoroutineScope()
     val haptic: (AppHapticEffect) -> Unit = rememberHapticFeedbackAction()
     val openUrl = rememberUrlOpener()
     val shareText = rememberTextSharing()

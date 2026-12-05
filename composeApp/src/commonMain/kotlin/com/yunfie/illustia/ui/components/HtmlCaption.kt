@@ -25,20 +25,21 @@ fun htmlToAnnotatedString(
     if (html.isBlank()) return AnnotatedString("")
 
     val normalized = html.replace("\r\n", "\n")
-    val builder = buildAnnotatedString {
-        var cursor = 0
-        var currentHref: String? = null
-        for (token in NODE_PATTERN.findAll(normalized)) {
-            appendCaptionText(normalized.substring(cursor, token.range.first), currentHref, linkColor)
-            cursor = token.range.last + 1
-            val tag = token.value
-            when (val name = tagName(tag)) {
-                "a" -> currentHref = if (tag.startsWith("</")) null else extractHref(tag)
-                "br", "p", "div" -> append('\n')
+    val builder =
+        buildAnnotatedString {
+            var cursor = 0
+            var currentHref: String? = null
+            for (token in NODE_PATTERN.findAll(normalized)) {
+                appendCaptionText(normalized.substring(cursor, token.range.first), currentHref, linkColor)
+                cursor = token.range.last + 1
+                val tag = token.value
+                when (val name = tagName(tag)) {
+                    "a" -> currentHref = if (tag.startsWith("</")) null else extractHref(tag)
+                    "br", "p", "div" -> append('\n')
+                }
             }
+            appendCaptionText(normalized.substring(cursor), currentHref, linkColor)
         }
-        appendCaptionText(normalized.substring(cursor), currentHref, linkColor)
-    }
     return builder
 }
 
@@ -64,7 +65,14 @@ private fun AnnotatedString.Builder.appendCaptionText(
 }
 
 private fun tagName(tag: String): String =
-    tag.trim().removePrefix("<").removePrefix("/").substringBefore(' ').substringBefore("/").substringBefore('>').lowercase()
+    tag
+        .trim()
+        .removePrefix("<")
+        .removePrefix("/")
+        .substringBefore(' ')
+        .substringBefore("/")
+        .substringBefore('>')
+        .lowercase()
 
 private fun extractHref(tag: String): String? {
     val match = HREF_PATTERN.find(tag) ?: return null

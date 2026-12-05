@@ -629,6 +629,8 @@
     <string name="account_logout_confirm_title">ログアウトしますか？</string>
     <string name="account_logout_confirm_summary">再度ログインする必要があります。</string>
     <string name="mute_settings_title">ミュート設定</string>
+    <string name="mute_show_in_search_title">ミュート作品を検索に表示</string>
+    <string name="mute_show_in_search_summary">オフのとき検索結果から除外します。オンにするとテキスト＋アイコンのマスクカードで表示します。</string>
     <string name="mute_section_users">ユーザー</string>
     <string name="mute_section_works">作品</string>
     <string name="mute_section_tags">タグ</string>

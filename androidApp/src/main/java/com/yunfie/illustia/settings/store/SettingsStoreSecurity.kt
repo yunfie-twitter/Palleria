@@ -2,6 +2,7 @@ package com.yunfie.illustia.settings.store
 
 import android.content.SharedPreferences
 import android.util.Log
+import androidx.core.content.edit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.security.GeneralSecurityException
@@ -19,11 +20,10 @@ internal suspend fun savePinHash(
     withContext(Dispatchers.Default) {
         val salt = generateSalt()
         val hash = pbkdf2(pin, salt)
-        prefs
-            .edit()
-            .putString(KEY_PIN_HASH, hash)
-            .putString(KEY_PIN_SALT, salt)
-            .apply()
+        prefs.edit {
+            putString(KEY_PIN_HASH, hash)
+            putString(KEY_PIN_SALT, salt)
+        }
     }
 }
 
@@ -48,11 +48,10 @@ internal suspend fun verifyPinHash(
 internal fun hasPinSet(prefs: SharedPreferences): Boolean = prefs.getString(KEY_PIN_HASH, null) != null
 
 internal fun clearPinHash(prefs: SharedPreferences) {
-    prefs
-        .edit()
-        .remove(KEY_PIN_HASH)
-        .remove(KEY_PIN_SALT)
-        .apply()
+    prefs.edit {
+        remove(KEY_PIN_HASH)
+        remove(KEY_PIN_SALT)
+    }
 }
 
 internal suspend fun saveUnlockCodeHash(
@@ -62,11 +61,10 @@ internal suspend fun saveUnlockCodeHash(
     withContext(Dispatchers.Default) {
         val salt = generateSalt()
         val hash = pbkdf2(code, salt)
-        prefs
-            .edit()
-            .putString(KEY_UNLOCK_CODE_HASH, hash)
-            .putString(KEY_UNLOCK_CODE_SALT, salt)
-            .apply()
+        prefs.edit {
+            putString(KEY_UNLOCK_CODE_HASH, hash)
+            putString(KEY_UNLOCK_CODE_SALT, salt)
+        }
     }
 }
 
@@ -89,11 +87,10 @@ internal suspend fun verifyUnlockCodeHash(
 internal fun hasUnlockCodeSet(prefs: SharedPreferences): Boolean = prefs.getString(KEY_UNLOCK_CODE_HASH, null) != null
 
 internal fun clearUnlockCodeHash(prefs: SharedPreferences) {
-    prefs
-        .edit()
-        .remove(KEY_UNLOCK_CODE_HASH)
-        .remove(KEY_UNLOCK_CODE_SALT)
-        .apply()
+    prefs.edit {
+        remove(KEY_UNLOCK_CODE_HASH)
+        remove(KEY_UNLOCK_CODE_SALT)
+    }
 }
 
 internal fun isValidUnlockCode(code: String): Boolean {

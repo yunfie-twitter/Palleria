@@ -4,6 +4,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import androidx.core.content.edit
+import androidx.core.net.toUri
 import com.yunfie.illustia.IllustiaApplication
 import com.yunfie.illustia.data.ResumableDownloader
 import kotlinx.coroutines.Dispatchers
@@ -135,12 +137,10 @@ class AppUpdaterRepository(
 
                     val bodyString = resp.body.string()
                     val newEtag = resp.header("ETag")
-                    prefs
-                        .edit()
-                        .apply {
-                            if (!newEtag.isNullOrBlank()) putString(etagKey, newEtag)
-                            putString(bodyKey, bodyString)
-                        }.apply()
+                    prefs.edit {
+                        if (!newEtag.isNullOrBlank()) putString(etagKey, newEtag)
+                        putString(bodyKey, bodyString)
+                    }
 
                     parseResponseBody(bodyString)
                 }
@@ -535,7 +535,7 @@ class AppUpdaterRepository(
                 val manageIntent =
                     Intent(
                         android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                        android.net.Uri.parse("package:${context.packageName}"),
+                        "package:${context.packageName}".toUri(),
                     ).apply {
                         flags = Intent.FLAG_ACTIVITY_NEW_TASK
                     }

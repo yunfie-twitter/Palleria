@@ -336,7 +336,7 @@ fun AppNavHost(
                         IllustDetailScreen(
                             illust = illust,
                             isActive = backStack.lastOrNull() == route,
-                            platform = NoOpUserProfilePlatform,
+                            platform = hostServices.userProfilePlatform(),
                             relatedIllusts = snapshot.relatedIllusts,
                             relatedIllustsLoaded = snapshot.relatedIllustsLoaded,
                             firstComment = snapshot.firstComment,
@@ -453,7 +453,7 @@ fun AppNavHost(
                         ImageViewerScreen(
                             illust = illust,
                             startPage = appState.state.imageViewerStartPage,
-                            platform = NoOpUserProfilePlatform,
+                            platform = hostServices.userProfilePlatform(),
                             onSave = viewModel::saveImage,
                             onBack = onPopRoute,
                             isBookmarked = illust.isBookmarked,
@@ -670,7 +670,7 @@ fun AppNavHost(
                 WatchlistSeriesScreen(
                     store = remember(repository) { WatchlistStore(repository) },
                     settings = appState.state.settings,
-                    platform = NoOpUserProfilePlatform,
+                    platform = hostServices.userProfilePlatform(),
                     onBack = onPopRoute,
                     onOpenSeries = { seriesId ->
                         onSelectedWatchlistSeriesIdChange(seriesId)
@@ -687,7 +687,7 @@ fun AppNavHost(
                         IllustSeriesScreen(
                             store = remember(repository, currentSeriesId) { IllustSeriesStore(repository, currentSeriesId) },
                             settings = appState.state.settings,
-                            platform = NoOpUserProfilePlatform,
+                            platform = hostServices.userProfilePlatform(),
                             onBack = onPopRoute,
                             onOpenIllust = { illustId -> viewModel.openIllust(illustId) },
                             onBookmark = { illustId, illust -> viewModel.toggleBookmark(illustId, illust) },
@@ -755,7 +755,7 @@ fun AppNavHost(
                             bookmarkGridState = ScrollStateRegistry.shared.grid(ScrollStateKeys.userProfileBookmarks(user.id)),
                             onIllustLongClick = viewModel::onIllustLongPress,
                             onColumnsChange = viewModel::updateVerticalColumnCount,
-                            platform = NoOpUserProfilePlatform,
+                            platform = hostServices.userProfilePlatform(),
                             showHeaderControls = true,
                         )
                     }
