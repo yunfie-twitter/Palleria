@@ -12,6 +12,7 @@ package com.yunfie.illustia.data
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import androidx.core.graphics.scale
 import com.yunfie.illustia.models.pixiv.UgoiraPlaybackFrame
 import com.yunfie.illustia.models.pixiv.normalizedUgoiraDelayMillis
 import java.io.OutputStream
@@ -51,7 +52,7 @@ object AnimatedGifEncoder {
                 val scale = maxDimension.toFloat() / maxOf(bitmap.width, bitmap.height)
                 val scaledWidth = (bitmap.width * scale).roundToInt().coerceAtLeast(1)
                 val scaledHeight = (bitmap.height * scale).roundToInt().coerceAtLeast(1)
-                val scaled = Bitmap.createScaledBitmap(bitmap, scaledWidth, scaledHeight, true)
+                val scaled = bitmap.scale(scaledWidth, scaledHeight)
                 if (scaled != bitmap) {
                     bitmap.recycle()
                     bitmap = scaled

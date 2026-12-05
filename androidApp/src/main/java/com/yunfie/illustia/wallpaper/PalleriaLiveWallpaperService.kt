@@ -9,13 +9,14 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
-import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.service.wallpaper.WallpaperService
 import android.view.MotionEvent
 import android.view.SurfaceHolder
 import androidx.core.content.ContextCompat
+import androidx.core.graphics.scale
+import androidx.core.net.toUri
 import com.yunfie.illustia.data.NativeImageAnalysis
 import com.yunfie.illustia.nativebridge.NativeImageStore
 import com.yunfie.illustia.nativebridge.NativeSavedImage
@@ -388,7 +389,7 @@ class PalleriaLiveWallpaperService : WallpaperService() {
         private fun createBlurred(bitmap: Bitmap): Bitmap {
             val blurredWidth = 24
             val blurredHeight = (blurredWidth * bitmap.height.toFloat() / bitmap.width).toInt().coerceAtLeast(1)
-            return Bitmap.createScaledBitmap(bitmap, blurredWidth, blurredHeight, true)
+            return bitmap.scale(blurredWidth, blurredHeight)
         }
 
         private fun drawBackground(
@@ -502,7 +503,7 @@ private fun decodeSampledBitmap(
     width: Int,
     height: Int,
 ): Bitmap? {
-    val uri = runCatching { Uri.parse(uriValue) }.getOrNull() ?: return null
+    val uri = runCatching { uriValue.toUri() }.getOrNull() ?: return null
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     runCatching {
         context.contentResolver.openInputStream(uri)?.use {

@@ -344,13 +344,21 @@ fun List<Illust>.visibleWithMutedTagsVisible(settings: AppSettings): List<Illust
                     illust.artistId in filter.userIds
             }
         }
+    return list.applyR18AiFilters(settings)
+}
+
+/**
+ * ミュート作品を（タグ・作家・作品すべて）残したまま R18 / AI フィルタだけを適用する。
+ * プロフィール・ブックマーク・漫画シリーズなど、ミュート作品をマスクカードで見せたい一覧向け。
+ */
+fun List<Illust>.visibleKeepingMuted(settings: AppSettings): List<Illust> = applyR18AiFilters(settings)
+
+private fun List<Illust>.applyR18AiFilters(settings: AppSettings): List<Illust> {
     val r18Filtered =
-        if (!settings.allowR18) {
-            list.filterNot { it.isR18 }
-        } else if (!settings.allowR18G) {
-            list.filterNot { it.isR18G }
-        } else {
-            list
+        when {
+            !settings.allowR18 -> filterNot { it.isR18 }
+            !settings.allowR18G -> filterNot { it.isR18G }
+            else -> this
         }
     return if (settings.hideAiWorks) r18Filtered.filterNot { it.isAi } else r18Filtered
 }
@@ -365,4 +373,56 @@ fun Illust.isMutedByTags(rules: TagMuteRules): Boolean = rules.matches(tags)
 fun Illust.isMutedByTags(settings: AppSettings): Boolean {
     if (settings.mutedTags.isEmpty() && settings.mutedTagPatterns.isEmpty() && settings.mutedTagCombos.isEmpty()) return false
     return settings.toTagMuteRules().matches(tags)
+}
+
+/** タグ・作家・作品のいずれかでミュートされているか（マスクカード表示の判定に使う）。 */
+fun Illust.isMutedByAny(settings: AppSettings): Boolean {
+    if (id in settings.mutedIllusts) return true
+    if (artistId in settings.mutedUsers) return true
+    return isMutedByTags(settings)
+}
+
+/** タグ・作家・作品いずれかのミュート判定を一度だけ構築して使い回す軽量述語。 */
+class AnyMuteRules private constructor(
+    private val illustIds: Set<Long>,
+    private val userIds: Set<Long>,
+    private val tagRules: TagMuteRules,
+) {
+    val isEmpty: Boolean
+        get() = illustIds.isEmpty() && userIds.isEmpty() && tagRules.isEmpty
+
+    fun matches(illust: Illust): Boolean {
+        if (illustIds.isNotEmpty() && illust.id in illustIds) return true
+        if (userIds.isNotEmpty() && illust.artistId in userIds) return true
+        return tagRules.matches(illust.tags)
+    }
+
+    companion object {
+        fun from(settings: AppSettings): AnyMuteRules {
+            val filter = settings.toMuteFilter()
+            return AnyMuteRules(
+                illustIds = filter.illustIds,
+                userIds = filter.userIds,
+                tagRules = filter.toTagMuteRules(),
+            )
+        }
+    }
+}
+
+/**
+ * 検索結果のミュート扱い。
+ *
+ * `showMutedInSearch` が false（既定）なら全ミュート作品を取り除く。
+ * true ならミュート作品も残し、カード側でテキスト＋アイコンのマスク表示にする。
+ * R18 / AI のフィルタは設定どおり常に適用する。
+ */
+fun List<Illust>.visibleInSearch(settings: AppSettings): List<Illust> {
+    val muteApplied = if (settings.showMutedInSearch) this else visibleWith(settings.toMuteFilter())
+    val r18Filtered =
+        when {
+            !settings.allowR18 -> muteApplied.filterNot { it.isR18 }
+            !settings.allowR18G -> muteApplied.filterNot { it.isR18G }
+            else -> muteApplied
+        }
+    return if (settings.hideAiWorks) r18Filtered.filterNot { it.isAi } else r18Filtered
 }

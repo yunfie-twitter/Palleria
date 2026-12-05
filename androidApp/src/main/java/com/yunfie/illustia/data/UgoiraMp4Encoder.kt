@@ -17,6 +17,7 @@ import android.media.MediaCodec
 import android.media.MediaCodecInfo
 import android.media.MediaFormat
 import android.media.MediaMuxer
+import androidx.core.graphics.scale
 import com.yunfie.illustia.models.pixiv.UgoiraPlaybackFrame
 import com.yunfie.illustia.models.pixiv.normalizedUgoiraDelayMillis
 import java.io.File
@@ -160,7 +161,7 @@ object UgoiraMp4Encoder {
     ): Bitmap? {
         val bitmap = BitmapFactory.decodeFile(filePath) ?: return null
         return if (bitmap.width != targetWidth || bitmap.height != targetHeight) {
-            val scaled = Bitmap.createScaledBitmap(bitmap, targetWidth, targetHeight, true)
+            val scaled = bitmap.scale(targetWidth, targetHeight)
             if (scaled != bitmap) bitmap.recycle()
             scaled
         } else {

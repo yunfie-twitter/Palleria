@@ -246,7 +246,6 @@ fun UserProfileScreen(
             backgroundColor = profileBackgroundColor,
         )
     val liquidGlassHeaderBackdrop = if (liquidGlassButtonsEnabled) liquidGlassBackdrop else null
-    val liquidGlassFollowBackdrop = if (liquidGlassFollowEnabled) liquidGlassBackdrop else null
     val contentModifier =
         modifier
             .then(if (contentHeight != null) Modifier.height(contentHeight) else Modifier.fillMaxSize())

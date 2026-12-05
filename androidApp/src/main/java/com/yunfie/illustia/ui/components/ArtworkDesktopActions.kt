@@ -1,7 +1,6 @@
 package com.yunfie.illustia.ui.components
 
 import android.content.Intent
-import android.net.Uri
 import android.provider.Browser
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -42,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
+import androidx.core.net.toUri
 import com.yunfie.illustia.IllustiaViewModel
 import com.yunfie.illustia.models.Illust
 import com.yunfie.illustia.models.Restrict
@@ -84,7 +84,7 @@ internal fun rememberArtworkDesktopActions(viewModel: IllustiaViewModel): Artwor
             saveAs = { illust ->
                 val url = illust.originalImagePages.firstOrNull() ?: illust.originalImageUrl ?: illust.imageUrl
                 pendingUrl = url
-                val extension = Uri.parse(url).lastPathSegment?.substringAfterLast('.', "jpg") ?: "jpg"
+                val extension = url.toUri().lastPathSegment?.substringAfterLast('.', "jpg") ?: "jpg"
                 launcher.launch("${illust.id}_p0.$extension")
             },
             message = viewModel::showMessage,
@@ -133,12 +133,12 @@ private fun Modifier.artworkDesktopMenuEnabled(illust: Illust): Modifier {
                 DesktopMenuItem(Res.string.desktop_open_new_tab) {
                     menuPosition = null
                     val browser =
-                        Intent(Intent.ACTION_VIEW, Uri.parse("https://www.example.com"))
+                        Intent(Intent.ACTION_VIEW, "https://www.example.com".toUri())
                             .resolveActivity(context.packageManager)
                             ?.packageName
                     runCatching {
                         val intent =
-                            Intent(Intent.ACTION_VIEW, Uri.parse("https://www.pixiv.net/artworks/${illust.id}"))
+                            Intent(Intent.ACTION_VIEW, "https://www.pixiv.net/artworks/${illust.id}".toUri())
                                 .putExtra(Browser.EXTRA_CREATE_NEW_TAB, true)
                         if (browser != null && browser != context.packageName) {
                             intent.setPackage(browser)

@@ -102,7 +102,7 @@ abstract class IllustiaBookmarkModule(
             val filteredItems =
                 page.items
                     .filter { illust -> workType.acceptsIllustType(illust.type) }
-                    .visibleWithMutedTagsVisible(settings)
+                    .visibleInSearch(settings)
             collectedItems.addAll(filteredItems)
             currentNextUrl = page.nextUrl
             if (workType == SearchWorkType.Artworks) break
@@ -192,7 +192,7 @@ abstract class IllustiaBookmarkModule(
                         if (nextUrl == null) repository.bookmarks(session.userId, Restrict.Public) else repository.nextPage(nextUrl)
                     }
                 if (!isCurrentProfileRequest(session)) return@launch
-                val items = withContext(Dispatchers.Default) { page.items.visibleWithSettings(_uiState.value.settings) }
+                val items = withContext(Dispatchers.Default) { page.items.visibleKeepingMuted(_uiState.value.settings) }
                 if (!isCurrentProfileRequest(session)) return@launch
                 _uiState.update { state ->
                     state.copy(
@@ -388,7 +388,7 @@ abstract class IllustiaBookmarkModule(
                 if (generation != bookmarkRefreshGeneration.get()) return@launch
                 _uiState.update {
                     it.copy(
-                        bookmarkItems = page.items.visibleWithSettings(it.settings),
+                        bookmarkItems = page.items.visibleKeepingMuted(it.settings),
                         bookmarkNextUrl = page.nextUrl,
                         isBookmarkRefreshing = false,
                         loadState = LoadState.Loaded,
@@ -545,7 +545,7 @@ abstract class IllustiaBookmarkModule(
                 if (generation != bookmarkRefreshGeneration.get()) return@launch
                 _uiState.update {
                     it.copy(
-                        bookmarkItems = it.bookmarkItems.appendIllusts(page.items.visibleWithSettings(it.settings)),
+                        bookmarkItems = it.bookmarkItems.appendIllusts(page.items.visibleKeepingMuted(it.settings)),
                         bookmarkNextUrl = page.nextUrl,
                         isBookmarkPaginating = false,
                     )
