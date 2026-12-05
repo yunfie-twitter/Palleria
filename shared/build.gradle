@@ -71,6 +71,10 @@ kotlin {
 
         jvmMain.dependencies {
             implementation libs.ktor.client.okhttp
+            implementation libs.okhttp
+            implementation libs.coil
+            implementation libs.coil.network.okhttp
+            implementation libs.jcodec
         }
 
         commonTest.dependencies {

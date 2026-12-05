@@ -74,6 +74,7 @@ kotlin {
 
         desktopMain.dependencies {
             implementation(compose.desktop.currentOs)
+            implementation libs.coil.compose
             implementation libs.coil.network.okhttp
             implementation("org.jetbrains.kotlinx:kotlinx-coroutines-swing:1.11.0")
             // Compose Desktop 1.12 系の skiko に合わせ、squircle だけ新しい版を使う。
@@ -93,9 +94,13 @@ compose.desktop {
 }
 
 // デスクトップ起動時の標準出力・エラーをファイルへ残す（原因調査用）。
+def desktopLogDir = layout.buildDirectory.dir("desktop-logs")
 tasks.matching { it.name == "run" }.configureEach {
+    def logDir = desktopLogDir
     doFirst {
-        standardOutput = new FileOutputStream(file("$buildDir/desktop-run-out.log"))
-        errorOutput = new FileOutputStream(file("$buildDir/desktop-run-err.log"))
+        def dir = logDir.get().asFile
+        dir.mkdirs()
+        standardOutput = new java.io.FileOutputStream(new java.io.File(dir, "desktop-run-out.log"))
+        errorOutput = new java.io.FileOutputStream(new java.io.File(dir, "desktop-run-err.log"))
     }
 }

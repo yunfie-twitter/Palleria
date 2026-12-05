@@ -21,8 +21,8 @@ import kotlinx.serialization.json.put
  * バックアップ JSON の読み書き。
  *
  * Android 実装（`ManagedDataRepository`）と同じ `illustia-data-backup` v1 形式を、
- * `org.json` の無い iOS で `kotlinx.serialization` により読み書きする。キー名・型・
- * 既定値を揃えてあるため、Android で書き出したファイルをそのまま取り込める。
+ * `org.json` を持たない iOS / デスクトップで `kotlinx.serialization` により読み書きする。
+ * キー名・型・既定値を揃えてあるため、Android で書き出したファイルをそのまま取り込める。
  */
 internal object BackupCodec {
     private const val BACKUP_FORMAT = "illustia-data-backup"
