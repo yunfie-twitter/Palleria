@@ -15,6 +15,8 @@ import com.yunfie.illustia.platform.AppServices
 import com.yunfie.illustia.platform.ImageClipboardHelper
 import com.yunfie.illustia.platform.PlatformCapabilities
 import com.yunfie.illustia.ui.components.prefetchPixivThumbnail
+import com.yunfie.illustia.ui.screens.androidUserProfilePlatform
+import com.yunfie.illustia.ui.screens.profile.UserProfilePlatform
 import com.yunfie.illustia.uiAppServices
 
 /**
@@ -75,6 +77,9 @@ class AndroidAppHostServices(
     override suspend fun copyImageToClipboard(url: String): Boolean = ImageClipboardHelper.copyImageToClipboard(context, url)
 
     override suspend fun prefetchImage(url: String) = prefetchImage.invoke(url)
+
+    @Composable
+    override fun userProfilePlatform(): UserProfilePlatform = androidUserProfilePlatform()
 }
 
 /** 通知権限の名前。API 33 未満・不要時は null。 */

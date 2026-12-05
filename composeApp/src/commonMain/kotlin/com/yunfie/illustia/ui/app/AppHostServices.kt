@@ -1,5 +1,6 @@
 package com.yunfie.illustia.ui.app
 
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.painter.Painter
@@ -52,6 +53,15 @@ interface AppHostServices {
      * 対応するローダがない環境では何もしない。
      */
     suspend fun prefetchImage(url: String) = Unit
+
+    /**
+     * 詳細・ビューア・ユーザーページ等が使うプラットフォーム実装。
+     *
+     * うごイラ再生やシステムバー制御、キーボードショートカットを提供する。
+     * 未対応のホスト（iOS など）は既定の [NoOpUserProfilePlatform] のままでよい。
+     */
+    @Composable
+    fun userProfilePlatform(): UserProfilePlatform = NoOpUserProfilePlatform
 }
 
 val LocalAppHostServices =
