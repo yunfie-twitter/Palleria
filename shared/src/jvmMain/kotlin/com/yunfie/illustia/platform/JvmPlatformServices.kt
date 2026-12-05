@@ -6,15 +6,19 @@ import com.yunfie.illustia.models.pixiv.UgoiraPlaybackFrame
 import com.yunfie.illustia.settings.AppSettings
 import com.yunfie.illustia.updater.AppReleaseInfo
 import com.yunfie.illustia.updater.UpdateInstallMethod
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 import java.io.File
 import java.io.FileOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.emptyFlow
 
 object JvmAppLogger : AppLogger {
-    override fun warn(tag: String, message: String, throwable: Throwable?) {
+    override fun warn(
+        tag: String,
+        message: String,
+        throwable: Throwable?,
+    ) {
         System.err.println("[$tag] $message")
         throwable?.printStackTrace()
     }
@@ -61,13 +65,25 @@ class JvmDeviceProfile : DeviceProfile {
 }
 
 object JvmTelemetry : Telemetry {
-    override fun recordException(throwable: Throwable, tag: String?, extras: Map<String, Any?>?) {
+    override fun recordException(
+        throwable: Throwable,
+        tag: String?,
+        extras: Map<String, Any?>?,
+    ) {
         System.err.println("[telemetry]${tag?.let { " $it" } ?: ""} ${throwable.message}")
     }
 
-    override fun <T> trace(name: String, operation: String, block: () -> T): T = block()
+    override fun <T> trace(
+        name: String,
+        operation: String,
+        block: () -> T,
+    ): T = block()
 
-    override suspend fun <T> traceAsync(name: String, operation: String, block: suspend () -> T): T = block()
+    override suspend fun <T> traceAsync(
+        name: String,
+        operation: String,
+        block: suspend () -> T,
+    ): T = block()
 }
 
 object JvmTelemetryControl : TelemetryControl {
@@ -75,7 +91,10 @@ object JvmTelemetryControl : TelemetryControl {
 }
 
 object JvmAppIconSwitcher : AppIconSwitcher {
-    override fun apply(privacyModeEnabled: Boolean, appIconVariant: String) = Unit
+    override fun apply(
+        privacyModeEnabled: Boolean,
+        appIconVariant: String,
+    ) = Unit
 }
 
 class JvmBackgroundWork : BackgroundWork {
@@ -97,13 +116,15 @@ class JvmImageCache : ImageCache {
 }
 
 object JvmMediaEncoder : MediaEncoder {
-    override fun encodeGif(frames: List<UgoiraPlaybackFrame>, outputPath: String) {
-        throw UnsupportedOperationException("Ugoira conversion is not available on desktop")
-    }
+    override fun encodeGif(
+        frames: List<UgoiraPlaybackFrame>,
+        outputPath: String,
+    ): Unit = throw UnsupportedOperationException("Ugoira conversion is not available on desktop")
 
-    override fun encodeMp4(frames: List<UgoiraPlaybackFrame>, outputPath: String) {
-        throw UnsupportedOperationException("Ugoira conversion is not available on desktop")
-    }
+    override fun encodeMp4(
+        frames: List<UgoiraPlaybackFrame>,
+        outputPath: String,
+    ): Unit = throw UnsupportedOperationException("Ugoira conversion is not available on desktop")
 }
 
 class JvmGallerySaver : GallerySaver {
@@ -129,7 +150,10 @@ class JvmGallerySaver : GallerySaver {
         }.getOrDefault(false)
     }
 
-    override fun exists(name: String, sourceUrl: String): Boolean = File(targetDir, name).exists()
+    override fun exists(
+        name: String,
+        sourceUrl: String,
+    ): Boolean = File(targetDir, name).exists()
 }
 
 class JvmOutputStreamHandle(
@@ -137,7 +161,11 @@ class JvmOutputStreamHandle(
 ) : OutputStreamHandle {
     override fun write(bytes: ByteArray) = stream.write(bytes)
 
-    override fun write(bytes: ByteArray, offset: Int, length: Int) = stream.write(bytes, offset, length)
+    override fun write(
+        bytes: ByteArray,
+        offset: Int,
+        length: Int,
+    ) = stream.write(bytes, offset, length)
 
     override fun close() = stream.close()
 }
@@ -164,14 +192,21 @@ class JvmFileSystem : FileSystem {
 
     override fun delete(path: String): Boolean = File(path).deleteRecursively()
 
-    override fun createTempFile(prefix: String, suffix: String, directory: String): String {
+    override fun createTempFile(
+        prefix: String,
+        suffix: String,
+        directory: String,
+    ): String {
         val dir = File(directory).apply { mkdirs() }
         return File.createTempFile(prefix, suffix, dir).absolutePath
     }
 
     override fun isDirectory(path: String): Boolean = File(path).isDirectory
 
-    override fun copy(sourcePath: String, targetPath: String) {
+    override fun copy(
+        sourcePath: String,
+        targetPath: String,
+    ) {
         val target = File(targetPath)
         target.parentFile?.mkdirs()
         File(sourcePath).copyTo(target, overwrite = true)
@@ -229,11 +264,21 @@ class JvmDownloadService : DownloadService {
 }
 
 class JvmDocumentIo : DocumentIo {
-    override fun export(uri: String, settings: AppSettings) = Unit
+    override fun export(
+        uri: String,
+        settings: AppSettings,
+    ) = Unit
 
-    override fun import(uri: String, current: AppSettings): AppSettings = current
+    override fun import(
+        uri: String,
+        current: AppSettings,
+    ): AppSettings = current
 
-    override fun downloadToUri(url: String, headers: Map<String, String>, uri: String) {
+    override fun downloadToUri(
+        url: String,
+        headers: Map<String, String>,
+        uri: String,
+    ) {
         val target = File(uri)
         target.parentFile?.mkdirs()
         val connection =
@@ -295,7 +340,10 @@ class JvmAppUpdateService : com.yunfie.illustia.updater.AppUpdateService {
 
     override fun cancelDownload() = Unit
 
-    override fun isNewerVersion(remoteVersion: String, currentVersion: String): Boolean =
+    override fun isNewerVersion(
+        remoteVersion: String,
+        currentVersion: String,
+    ): Boolean =
         versionParts(remoteVersion).zip(versionParts(currentVersion)).any { (remote, current) -> remote > current } &&
             compareVersions(remoteVersion, currentVersion) > 0
 
@@ -312,8 +360,10 @@ class JvmAppUpdateService : com.yunfie.illustia.updater.AppUpdateService {
         onProgress: (progress: Float, downloadedBytes: Long, totalBytes: Long) -> Unit,
     ): Result<String> = Result.failure(UnsupportedOperationException("Self-update is not available on desktop"))
 
-    override suspend fun installApk(apkPath: String, method: UpdateInstallMethod): Result<Unit> =
-        Result.failure(UnsupportedOperationException("Self-update is not available on desktop"))
+    override suspend fun installApk(
+        apkPath: String,
+        method: UpdateInstallMethod,
+    ): Result<Unit> = Result.failure(UnsupportedOperationException("Self-update is not available on desktop"))
 
     private fun versionParts(version: String): List<Int> =
         version
@@ -322,7 +372,10 @@ class JvmAppUpdateService : com.yunfie.illustia.updater.AppUpdateService {
             .split('.', '-', '+')
             .map { it.takeWhile(Char::isDigit).toIntOrNull() ?: 0 }
 
-    private fun compareVersions(a: String, b: String): Int {
+    private fun compareVersions(
+        a: String,
+        b: String,
+    ): Int {
         val left = versionParts(a)
         val right = versionParts(b)
         for (index in 0 until maxOf(left.size, right.size)) {

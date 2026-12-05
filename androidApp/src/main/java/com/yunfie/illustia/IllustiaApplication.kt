@@ -15,6 +15,7 @@ import com.yunfie.illustia.platform.PlatformCapabilities
 import com.yunfie.illustia.settings.FeatureFlag
 import com.yunfie.illustia.settings.SettingsStore
 import com.yunfie.illustia.settings.isFeatureEnabled
+import com.yunfie.illustia.ui.components.JxlBitmapDecoder
 import com.yunfie.illustia.updater.AppUpdateNotificationHelper
 import com.yunfie.illustia.updater.AppUpdateScheduler
 import com.yunfie.illustia.widget.IllustWidgetProvider
@@ -106,6 +107,9 @@ class IllustiaApplication : Application() {
             .Builder(appContext)
             .components {
                 add(OkHttpNetworkFetcherFactory(callFactory = { sharedHttpClient }))
+                // プロキシが JXL を返すため、libjxl_jni が使える環境では標準デコーダより先に試す。
+                // 未読込・非 JXL のときは null を返して次のデコーダへ委ねる。
+                add(JxlBitmapDecoder.Factory())
                 if (!isLowRam) {
                     if (PlatformCapabilities.supportsAnimatedImageDecoder()) {
                         add(AnimatedImageDecoder.Factory())
