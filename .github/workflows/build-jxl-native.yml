@@ -18,10 +18,6 @@ permissions:
   contents: write
   pull-requests: write
 
-concurrency:
-  group: build-jxl-native-${{ github.ref }}
-  cancel-in-progress: true
-
 env:
   # libjxl のリリースタグ。バージョンを上げる時は CMake API の互換に注意。
   JXL_VERSION: "v0.11.1"
@@ -33,6 +29,11 @@ jobs:
     name: Build libjxl_jni (${{ matrix.abi }})
     runs-on: ubuntu-latest
     timeout-minutes: 120
+    # ABI ごとに別グループにする。共通グループだと cancel-in-progress で
+    # マトリクスの各レッグが互いを打ち消し、1 ABI しか残らなくなる。
+    concurrency:
+      group: build-jxl-native-${{ github.ref }}-${{ matrix.abi }}
+      cancel-in-progress: true
     strategy:
       fail-fast: false
       matrix:
@@ -48,9 +49,6 @@ jobs:
           java-version: "21"
           distribution: temurin
           cache: "gradle"
-
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
 
       - name: Set up NDK
         uses: nttld/setup-ndk@v1
@@ -177,6 +175,10 @@ jobs:
     if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    # PR ブランチへの push が重ならないよう、publish は 1 本に直列化する。
+    concurrency:
+      group: build-jxl-native-publish-${{ github.ref }}
+      cancel-in-progress: false
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
