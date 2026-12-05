@@ -9,9 +9,12 @@
 #   androidApp/src/main/jniLibs/<abi>/libjxl_jni.so
 #
 # Prerequisites:
-#   - libjxl built for Android (see https://github.com/libjxl/libjxl) exposing:
-#       include/jxl/decode.h  and  libs/<abi>/libjxl.so (+ libjxl_threads.so)
-#   - Set JXL_ROOT to that install prefix (contains include/ and libs/).
+#   - libjxl built for Android as STATIC libraries (see https://github.com/libjxl/libjxl):
+#       include/jxl/decode.h  and  libs/<abi>/libjxl.a (+ libjxl_threads.a)
+#   - Set JXL_ROOT to a prefix with include/ and libs/<abi>/.
+#
+# The bridge links libjxl statically so a single self-contained libjxl_jni.so ships in
+# the APK (no separate libjxl.so / SONAME juggling at runtime).
 #
 # Example build (arm64-v8a):
 #   cmake -B build/arm64 \
@@ -32,13 +35,32 @@ if(NOT EXISTS "${JXL_ROOT}/include/jxl/decode.h")
     message(FATAL_ERROR "JXL_ROOT is not set or missing include/jxl/decode.h (got '${JXL_ROOT}')")
 endif()
 
+# libjxl は静的リンクして libjxl_jni.so を自己完結させる。
+# これにより APK には libjxl_jni.so 1 つを置くだけで済み、
+# 共有 libjxl の SONAME 名を同梱する問題を避けられる。
+set(JXL_LIB_DIR "${JXL_ROOT}/libs/${ANDROID_ABI}")
+file(GLOB JXL_STATIC_LIBS "${JXL_LIB_DIR}/*.a")
+if(NOT JXL_STATIC_LIBS)
+    message(FATAL_ERROR "libjxl static archives (*.a) not found under ${JXL_LIB_DIR}")
+endif()
+
 add_library(jxl_jni SHARED jxl_jni.cpp)
 
 target_include_directories(jxl_jni PRIVATE "${JXL_ROOT}/include")
 
+# libjxl とその同梱依存 (brotli, highway など) の静的アーカイブをまとめてリンクする。
+# 静的リンクでは解決順序が問題になるため --start-group で囲む。
 target_link_libraries(jxl_jni
-    "${JXL_ROOT}/libs/${ANDROID_ABI}/libjxl.so"
-    "${JXL_ROOT}/libs/${ANDROID_ABI}/libjxl_threads.so"
+    -Wl,--start-group
+    ${JXL_STATIC_LIBS}
+    -Wl,--end-group
     jnigraphics
     log
-    android)
+    android
+    z
+    m)
+
+# 静的 libjxl のシンボルを libjxl_jni.so の外向きシンボルに出さない。
+target_link_options(jxl_jni PRIVATE
+    -Wl,--exclude-libs,ALL
+    -Wl,--gc-sections)

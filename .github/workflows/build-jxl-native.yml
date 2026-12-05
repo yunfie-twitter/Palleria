@@ -1,0 +1,224 @@
+name: Build JXL Native Libraries
+
+# 画像プロキシ (https://proxy.yunfie.date/pixiv/) が全画像を image/jxl で返すため、
+# libjxl を Android 向けにクロスコンパイルし、Coil 用 JNI (libjxl_jni.so) を生成する。
+#
+# 生成物は androidApp/src/main/jniLibs/<abi>/ に配置する。配置しないと JxlNative.isAvailable
+# が false になり JXL 画像は表示されない（ビルド自体は通る）。
+#
+# 手動実行 (workflow_dispatch) で全 ABI をビルドし、PR を作成する。
+# ブランチ/tag push ではビルドのみ行い、成果物はアーティファクトに残す。
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: build-jxl-native-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # libjxl のリリースタグ。バージョンを上げる時は CMake API の互換に注意。
+  JXL_VERSION: "v0.11.1"
+  # minSdk 24 に合わせる。
+  ANDROID_PLATFORM: "android-24"
+
+jobs:
+  build:
+    name: Build libjxl_jni (${{ matrix.abi }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        abi: [arm64-v8a, armeabi-v7a, x86_64]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v6
+        with:
+          java-version: "21"
+          distribution: temurin
+          cache: "gradle"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Set up NDK
+        uses: nttld/setup-ndk@v1
+        id: setup-ndk
+        with:
+          ndk-version: r27
+          add-to-path: false
+
+      - name: Confirm CMake and Ninja
+        run: |
+          cmake --version
+          ninja --version
+
+      - name: Cache libjxl source
+        uses: actions/cache@v4
+        with:
+          path: third_party/libjxl
+          key: libjxl-${{ env.JXL_VERSION }}-${{ matrix.abi }}
+
+      - name: Fetch libjxl
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ ! -d third_party/libjxl ]; then
+            mkdir -p third_party
+            git clone --depth 1 --branch "${JXL_VERSION}" \
+              --recurse-submodules \
+              https://github.com/libjxl/libjxl.git third_party/libjxl
+          fi
+
+      - name: Build and install libjxl
+        shell: bash
+        env:
+          ANDROID_NDK_HOME: ${{ steps.setup-ndk.outputs.ndk-path }}
+        run: |
+          set -euo pipefail
+          TOOLCHAIN="$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake"
+          PREFIX="$PWD/third_party/libjxl-install/${{ matrix.abi }}"
+
+          cmake -S third_party/libjxl -B build/libjxl-${{ matrix.abi }} \
+            -DCMAKE_TOOLCHAIN_FILE="$TOOLCHAIN" \
+            -DANDROID_ABI="${{ matrix.abi }}" \
+            -DANDROID_PLATFORM="${ANDROID_PLATFORM}" \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_INSTALL_PREFIX="$PREFIX" \
+            -DBUILD_SHARED_LIBS=OFF \
+            -DBUILD_TESTING=OFF \
+            -DJPEGXL_ENABLE_TOOLS=OFF \
+            -DJPEGXL_ENABLE_DEVTOOLS=OFF \
+            -DJPEGXL_ENABLE_BENCHMARK=OFF \
+            -DJPEGXL_ENABLE_EXAMPLES=OFF \
+            -DJPEGXL_ENABLE_MANPAGES=OFF \
+            -DJPEGXL_ENABLE_DOXYGEN=OFF \
+            -DJPEGXL_ENABLE_JNI=OFF \
+            -DJPEGXL_ENABLE_SJPEG=OFF \
+            -DJPEGXL_ENABLE_OPENEXR=OFF \
+            -DJPEGXL_ENABLE_SKCMS=ON \
+            -DJPEGXL_ENABLE_PLUGINS=OFF \
+            -DJPEGXL_FORCE_SYSTEM_BROTLI=OFF \
+            -DJPEGXL_FORCE_SYSTEM_HWY=OFF \
+            -DJPEGXL_BUNDLE_LIBPNG=OFF
+
+          cmake --build build/libjxl-${{ matrix.abi }} --target install -- -j"$(nproc)"
+
+      - name: Build jxl_jni bridge
+        shell: bash
+        env:
+          ANDROID_NDK_HOME: ${{ steps.setup-ndk.outputs.ndk-path }}
+        run: |
+          set -euo pipefail
+          TOOLCHAIN="$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake"
+          PREFIX="$PWD/third_party/libjxl-install/${{ matrix.abi }}"
+          OUT_DIR="$PWD/out/${{ matrix.abi }}"
+          mkdir -p "$OUT_DIR"
+
+          # CMakeLists.txt は JXL_ROOT 配下の include/ と libs/<abi>/*.a を期待する。
+          # 静的アーカイブ（libjxl, libjxl_threads, 同梱 brotli/highway 等）を詰め替える。
+          ABI_ROOT="$PWD/third_party/libjxl-android/${{ matrix.abi }}"
+          mkdir -p "$ABI_ROOT/include" "$ABI_ROOT/libs/${{ matrix.abi }}"
+          cp -R "$PREFIX/include/." "$ABI_ROOT/include/"
+          cp "$PREFIX"/lib/*.a "$ABI_ROOT/libs/${{ matrix.abi }}/"
+
+          cmake -S androidApp/src/main/cpp -B build/jni-${{ matrix.abi }} \
+            -DCMAKE_TOOLCHAIN_FILE="$TOOLCHAIN" \
+            -DANDROID_ABI="${{ matrix.abi }}" \
+            -DANDROID_PLATFORM="${ANDROID_PLATFORM}" \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DJXL_ROOT="$ABI_ROOT"
+
+          cmake --build build/jni-${{ matrix.abi }} -- -j"$(nproc)"
+
+          # libjxl を静的リンクしているため、libjxl_jni.so 単体が自己完結する。
+          cp "$PWD/build/jni-${{ matrix.abi }}/libjxl_jni.so" "$OUT_DIR/"
+
+          echo "Built for ${{ matrix.abi }}:"
+          ls -l "$OUT_DIR"
+
+      - name: Verify exported JNI symbol
+        shell: bash
+        env:
+          ANDROID_NDK_HOME: ${{ steps.setup-ndk.outputs.ndk-path }}
+        run: |
+          set -euo pipefail
+          READELF="$(find "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt" -name llvm-readelf | head -n1)"
+          SO="out/${{ matrix.abi }}/libjxl_jni.so"
+          SYMS="$("$READELF" --dyn-syms "$SO")"
+          echo "$SYMS" | grep -q "Java_com_yunfie_illustia_data_JxlNative_nDecode"
+          # 静的リンクが効いていれば libjxl への共有依存 (DT_NEEDED) は無い。
+          if "$READELF" --dynamic "$SO" | grep -q "Shared library: \[libjxl"; then
+            echo "libjxl_jni.so still depends on a shared libjxl; static link failed." >&2
+            exit 1
+          fi
+
+      - name: Upload per-ABI artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: jni-${{ matrix.abi }}
+          path: out/${{ matrix.abi }}/*
+          retention-days: 14
+
+  publish:
+    name: Assemble jniLibs and open PR
+    needs: build
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download all ABI artifacts
+        uses: actions/download-artifact@v7
+        with:
+          pattern: jni-*
+          path: jni-downloads
+
+      - name: Lay out jniLibs/<abi>
+        shell: bash
+        run: |
+          set -euo pipefail
+          DEST="androidApp/src/main/jniLibs"
+          for abi in arm64-v8a armeabi-v7a x86_64; do
+            mkdir -p "$DEST/$abi"
+            cp jni-downloads/jni-"$abi"/* "$DEST/$abi/"
+          done
+          # README はリポジトリ管理の説明なので消さない。
+          echo "Staged libraries:"
+          find "$DEST" -name '*.so' -exec ls -l {} +
+
+      - name: Create Pull Request for native libraries
+        uses: peter-evans/create-pull-request@v8
+        with:
+          commit-message: "build(jxl): update prebuilt libjxl_jni native libraries"
+          title: "build(jxl): update prebuilt libjxl_jni native libraries"
+          body: |
+            ## Automated libjxl native libraries
+
+            This PR was generated by [build-jxl-native.yml](.github/workflows/build-jxl-native.yml).
+
+            It cross-compiles libjxl (${{ env.JXL_VERSION }}) for `arm64-v8a`, `armeabi-v7a`, and `x86_64`,
+            statically links it into the Coil JNI bridge `libjxl_jni.so`, and places the result under
+            `androidApp/src/main/jniLibs/<abi>/`.
+
+            The image proxy returns every image as JPEG XL, so these libraries must be present for
+            JXL decoding to work. Each `libjxl_jni.so` is self-contained (libjxl is linked statically),
+            so the APK ships a single native library per ABI.
+          branch: "build/jxl-native-libs"
+          base: "main"
+          delete-branch: true
+          labels: |
+            dependencies
