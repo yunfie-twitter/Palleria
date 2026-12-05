@@ -471,6 +471,9 @@ internal object PlatformCapabilities {
     @ChecksSdkIntAtLeast(api = Build.VERSION_CODES.P)
     fun supportsAnimatedImageDecoder(): Boolean = current().supportsAnimatedImageDecoder
 
+    /** libjxl_jni が同梱され読み込めたか。JXL プロキシのデコード可否に使う。 */
+    fun supportsJxlDecoder(): Boolean = com.yunfie.illustia.data.JxlNative.isAvailable
+
     @ChecksSdkIntAtLeast(api = Build.VERSION_CODES.P)
     fun supportsClipboardClear(): Boolean = current().supportsClipboardClear
 

@@ -47,6 +47,7 @@ fun rememberAndroidAppHostServices(
     }
 }
 
+@Suppress("TooManyFunctions")
 class AndroidAppHostServices(
     private val context: Context,
     private val requestPermission: (PermissionRationaleType) -> Unit,

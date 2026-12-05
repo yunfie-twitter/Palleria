@@ -8,8 +8,7 @@ data class PixivImageProxy(
     val baseUrl: String,
 )
 
-const val PALLERIA_IMAGE_PROXY_BASE_URL = "https://media.yunfi.f5.si/image.webp?url="
-private const val PALLERIA_WORKERS_HOST_PREFIX = "https://pximg.2wf6bfhvwk.workers.dev/"
+const val PALLERIA_IMAGE_PROXY_BASE_URL = "https://proxy.yunfie.date/pixiv/"
 
 val PixivImageProxyOptions =
     listOf(
@@ -28,13 +27,6 @@ fun proxyPixivImageUrl(
     val sourcePrefix = secureUrl.pixivImagePrefixOrNull() ?: return secureUrl
     val relativePath = secureUrl.removePrefix(sourcePrefix)
 
-    if (proxyBaseUrl == PALLERIA_IMAGE_PROXY_BASE_URL ||
-        proxyBaseUrl.startsWith("https://media.yunfi.f5.si/")
-    ) {
-        val workersUrl = PALLERIA_WORKERS_HOST_PREFIX + relativePath
-        return PALLERIA_IMAGE_PROXY_BASE_URL + formEncode(workersUrl)
-    }
-
     val proxy = proxyBaseUrl.trim().trimEnd('/')
     if (!proxy.startsWith("https://")) return secureUrl
 
@@ -42,10 +34,13 @@ fun proxyPixivImageUrl(
 }
 
 fun normalizePixivImageProxyBaseUrl(url: String): String =
-    when (url.trim()) {
-        "https://media.yunfi.f5.si/image.webp?url=",
-        "https://media.yunfi.f5.si/image.webp?url",
-        -> PALLERIA_IMAGE_PROXY_BASE_URL
+    when {
+        url.trim().startsWith("https://proxy.yunfie.date/pixiv") -> PALLERIA_IMAGE_PROXY_BASE_URL
+
+        // 旧 Palleria プロキシ（media.yunfi.f5.si / image.webp?url=）を新ホストへ寄せる。
+        url.trim() == "https://media.yunfi.f5.si/image.webp?url=" ||
+            url.trim() == "https://media.yunfi.f5.si/image.webp?url" ||
+            url.trim().startsWith("https://media.yunfi.f5.si/") -> PALLERIA_IMAGE_PROXY_BASE_URL
 
         else -> url.trim().replaceFirst("http://", "https://")
     }
@@ -56,39 +51,3 @@ private fun String.pixivImagePrefixOrNull(): String? =
         startsWith("https://i-f.pximg.net/") -> "https://i-f.pximg.net/"
         else -> null
     }
-
-/**
- * `java.net.URLEncoder.encode(value, "UTF-8")` と同じ出力。
- *
- * この値は既存プロキシ URL の一部として既に配布済みなので、置き換えは出力の互換が必須:
- * 空白は `+`、`A-Z a-z 0-9 . - * _` だけを素通しし、それ以外は UTF-8 バイトの `%XX`（大文字）。
- */
-private fun formEncode(value: String): String {
-    val builder = StringBuilder(value.length)
-    for (byte in value.encodeToByteArray()) {
-        val code = byte.toInt() and 0xFF
-        val char = code.toChar()
-        when {
-            char == ' ' -> {
-                builder.append('+')
-            }
-
-            char in 'a'..'z' || char in 'A'..'Z' || char in '0'..'9' -> {
-                builder.append(char)
-            }
-
-            char == '.' || char == '-' || char == '*' || char == '_' -> {
-                builder.append(char)
-            }
-
-            else -> {
-                builder.append('%')
-                builder.append(HEX_DIGITS[code shr 4])
-                builder.append(HEX_DIGITS[code and 0x0F])
-            }
-        }
-    }
-    return builder.toString()
-}
-
-private const val HEX_DIGITS = "0123456789ABCDEF"
