@@ -81,6 +81,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.channels.ClosedReceiveChannelException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -706,15 +707,28 @@ abstract class IllustiaViewModelFoundation(
 
     protected suspend fun persistSettingsUpdates() {
         val debounceMs = deviceProfile.dataStoreDebounceMs
+        // onCleared() が settingsPersistenceRequests を close() すると、待機中の receive() は
+        // ClosedReceiveChannelException("Channel was closed") を投げる。これはスコープ破棄時の
+        // 正常終了シグナルなので、ループを抜けて静かに終わらせる（未捕捉のままクラッシュさせない）。
         while (true) {
-            var request = settingsPersistenceRequests.receive()
+            val first =
+                try {
+                    settingsPersistenceRequests.receive()
+                } catch (_: ClosedReceiveChannelException) {
+                    return
+                }
+            var request = first
             val baseSettings = request.baseSettings
             var notifyLiveWallpaper = request.notifyLiveWallpaper
 
             while (true) {
                 val next =
-                    kotlinx.coroutines.withTimeoutOrNull<SettingsPersistenceRequest>(debounceMs) {
-                        settingsPersistenceRequests.receive()
+                    try {
+                        kotlinx.coroutines.withTimeoutOrNull<SettingsPersistenceRequest>(debounceMs) {
+                            settingsPersistenceRequests.receive()
+                        }
+                    } catch (_: ClosedReceiveChannelException) {
+                        null
                     } ?: break
                 notifyLiveWallpaper = notifyLiveWallpaper || next.notifyLiveWallpaper
                 request = next
