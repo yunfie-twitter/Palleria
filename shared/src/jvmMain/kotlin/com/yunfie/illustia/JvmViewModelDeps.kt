@@ -24,6 +24,7 @@ import com.yunfie.illustia.platform.JvmAppPaths
 import com.yunfie.illustia.platform.JvmAppServices
 import com.yunfie.illustia.platform.JvmAppUpdateService
 import com.yunfie.illustia.platform.JvmBackgroundWork
+import com.yunfie.illustia.platform.JvmBookmarkQueue
 import com.yunfie.illustia.platform.JvmConnectivity
 import com.yunfie.illustia.platform.JvmDeviceProfile
 import com.yunfie.illustia.platform.JvmDocumentIo
@@ -31,6 +32,7 @@ import com.yunfie.illustia.platform.JvmDownloadService
 import com.yunfie.illustia.platform.JvmFileSystem
 import com.yunfie.illustia.platform.JvmGallerySaver
 import com.yunfie.illustia.platform.JvmImageCache
+import com.yunfie.illustia.platform.JvmImageLoader
 import com.yunfie.illustia.platform.JvmMainThreadChecker
 import com.yunfie.illustia.platform.JvmMediaEncoder
 import com.yunfie.illustia.platform.JvmMonotonicClock
@@ -82,13 +84,17 @@ class JvmViewModelDeps(
     override val fileSystem: FileSystem get() = appFileSystem
     override val appServices: AppServices = JvmAppServices()
     override val appIconSwitcher: AppIconSwitcher = JvmAppIconSwitcher
-    override val mediaEncoder: MediaEncoder = JvmMediaEncoder
+    override val mediaEncoder: MediaEncoder = JvmMediaEncoder()
     override val imageStore: GallerySaver = JvmGallerySaver()
     override val appUpdateService: AppUpdateService = JvmAppUpdateService()
 
     override val settings: SettingsFacade = settingsStore
 
     override val repository: IllustiaRepositoryApi = repositoryImpl
+
+    init {
+        JvmBookmarkQueue.install(repositoryImpl)
+    }
 }
 
 /** JVM(デスクトップ) 側の ViewModel 実装。 */

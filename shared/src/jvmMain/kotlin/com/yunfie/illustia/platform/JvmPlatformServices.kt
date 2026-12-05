@@ -2,16 +2,25 @@ package com.yunfie.illustia.platform
 
 import com.yunfie.illustia.data.AppStorageUsage
 import com.yunfie.illustia.models.Illust
+import com.yunfie.illustia.models.StoredAccount
 import com.yunfie.illustia.models.pixiv.UgoiraPlaybackFrame
+import com.yunfie.illustia.models.pixiv.normalizedUgoiraDelayMillis
 import com.yunfie.illustia.settings.AppSettings
 import com.yunfie.illustia.updater.AppReleaseInfo
 import com.yunfie.illustia.updater.UpdateInstallMethod
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
+import java.awt.image.BufferedImage
 import java.io.File
 import java.io.FileOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
+import javax.imageio.IIOImage
+import javax.imageio.ImageIO
+import javax.imageio.ImageTypeSpecifier
+import javax.imageio.ImageWriter
+import javax.imageio.metadata.IIOMetadataNode
+import javax.imageio.stream.FileImageOutputStream
 
 object JvmAppLogger : AppLogger {
     override fun warn(
@@ -109,22 +118,92 @@ class JvmBackgroundWork : BackgroundWork {
     override fun cancelPeriodicUpdateCheck() = Unit
 }
 
+/** デスクトップの画像キャッシュ。Coil のディスク・メモリキャッシュを直接破棄する。 */
 class JvmImageCache : ImageCache {
-    override fun prefetch(url: String) = Unit
+    override fun prefetch(url: String) {
+        JvmImageLoader.prefetch(url)
+    }
 
-    override fun clear() = Unit
+    override fun clear() {
+        JvmImageLoader.clear()
+    }
 }
 
-object JvmMediaEncoder : MediaEncoder {
+/**
+ * デスクトップ用の GIF / MP4 エンコーダ。
+ *
+ * GIF は ImageIO のアニメーション拡張で書き出す。デスクトップには H.264 エンコーダが
+ * 無いため、MP4 指定でも GIF で代替する（再生命令を持たないプレイヤーでも開ける）。
+ */
+class JvmMediaEncoder : MediaEncoder {
     override fun encodeGif(
         frames: List<UgoiraPlaybackFrame>,
         outputPath: String,
-    ): Unit = throw UnsupportedOperationException("Ugoira conversion is not available on desktop")
+    ) {
+        require(frames.isNotEmpty()) { "frames must not be empty" }
+        val images = frames.map { ImageIO.read(File(it.filePath)) ?: error("cannot decode ${it.filePath}") }
+        writeAnimatedGif(images, frames.map { normalizedUgoiraDelayMillis(it.delayMillis) }, outputPath)
+    }
 
     override fun encodeMp4(
         frames: List<UgoiraPlaybackFrame>,
         outputPath: String,
-    ): Unit = throw UnsupportedOperationException("Ugoira conversion is not available on desktop")
+    ) {
+        require(frames.isNotEmpty()) { "frames must not be empty" }
+        encodeGif(frames, outputPath)
+    }
+
+    private fun writeAnimatedGif(
+        images: List<BufferedImage>,
+        delaysMillis: List<Long>,
+        outputPath: String,
+    ) {
+        val writer: ImageWriter = ImageIO.getImageWritersByFormatName("gif").next()
+        try {
+            FileImageOutputStream(File(outputPath)).use { output ->
+                writer.output = output
+                val params = writer.defaultWriteParam
+                // All frames must share one sequence, otherwise only the first one plays.
+                writer.prepareWriteSequence(null)
+                images.forEachIndexed { index, image ->
+                    val metadata = writer.getDefaultImageMetadata(ImageTypeSpecifier.createFromRenderedImage(image), params)
+                    val delayCentis = (delaysMillis.getOrElse(index) { 100L } / 10L).toInt().coerceAtLeast(2)
+                    applyGifDelay(metadata, delayCentis)
+                    writer.writeToSequence(IIOImage(image, null, metadata), params)
+                }
+                writer.endWriteSequence()
+            }
+        } finally {
+            writer.dispose()
+        }
+    }
+
+    /** `GraphicControlExtension.delayTime` を差し替える（ImageIO の既定メタデータには存在しない）。 */
+    private fun applyGifDelay(
+        metadata: javax.imageio.metadata.IIOMetadata,
+        delayCentis: Int,
+    ) {
+        val root = metadata.getAsTree("javax_imageio_gif_image_1.0") as? IIOMetadataNode ?: return
+        val children = root.childNodes
+        var control: IIOMetadataNode? = null
+        for (index in 0 until children.length) {
+            val child = children.item(index) as? IIOMetadataNode
+            if (child?.nodeName == "GraphicControlExtension") {
+                control = child
+                break
+            }
+        }
+        val node =
+            control ?: IIOMetadataNode("GraphicControlExtension").also { created ->
+                created.setAttribute("disposalMethod", "none")
+                created.setAttribute("userInputFlag", "FALSE")
+                created.setAttribute("transparentColorFlag", "FALSE")
+                created.setAttribute("transparentColorIndex", "0")
+                root.appendChild(created)
+            }
+        node.setAttribute("delayTime", delayCentis.toString())
+        metadata.setFromTree("javax_imageio_gif_image_1.0", root)
+    }
 }
 
 class JvmGallerySaver : GallerySaver {
@@ -143,9 +222,10 @@ class JvmGallerySaver : GallerySaver {
         if (!source.isFile) return false
         val dir = targetDir.apply { mkdirs() }
         val extension = source.extension.ifBlank { "bin" }
-        val fileName = if (name.contains('.')) name else "$name.$extension"
+        val target = File(dir, if (name.contains('.')) name else "$name.$extension")
         return runCatching {
-            source.copyTo(File(dir, fileName), overwrite = true)
+            if (clearOld) target.delete()
+            source.copyTo(target, overwrite = true)
             true
         }.getOrDefault(false)
     }
@@ -153,7 +233,10 @@ class JvmGallerySaver : GallerySaver {
     override fun exists(
         name: String,
         sourceUrl: String,
-    ): Boolean = File(targetDir, name).exists()
+    ): Boolean {
+        if (File(targetDir, name).exists()) return true
+        return targetDir.listFiles()?.any { it.name.substringBeforeLast('.') == name } == true
+    }
 }
 
 class JvmOutputStreamHandle(
@@ -263,16 +346,26 @@ class JvmDownloadService : DownloadService {
     }
 }
 
+/**
+ * デスクトップのバックアップ入出力。
+ *
+ * URI は通常のファイルパスとして扱う。共通の [BackupCodec] で Android と同じ JSON を
+ * 読み書きするため、Android で書き出したバックアップをそのまま取り込める。
+ */
 class JvmDocumentIo : DocumentIo {
     override fun export(
         uri: String,
         settings: AppSettings,
-    ) = Unit
+    ) {
+        val target = File(uri)
+        target.parentFile?.mkdirs()
+        target.writeText(BackupCodec.encode(settings, exportedAt = currentTimeMillis()))
+    }
 
     override fun import(
         uri: String,
         current: AppSettings,
-    ): AppSettings = current
+    ): AppSettings = BackupCodec.decode(File(uri).readText(), current)
 
     override fun downloadToUri(
         url: String,
@@ -309,8 +402,12 @@ class JvmAppServices : AppServices {
 
     override fun notifyLiveWallpaperSettingsChanged() = Unit
 
-    override fun reconcileAccounts(accounts: List<com.yunfie.illustia.models.StoredAccount>) = Unit
+    override fun reconcileAccounts(accounts: List<StoredAccount>) = Unit
 
+    /**
+     * デスクトップは WorkManager を持たないため、ブックマーク切り替えを即時送信する。
+     * 送信は [JvmBookmarkQueue] が裏で行い、ここでは受け付けたことだけを返す。
+     */
     override fun enqueueBookmarkToggle(
         illustId: Long,
         bookmarked: Boolean,
@@ -320,7 +417,10 @@ class JvmAppServices : AppServices {
         artistId: Long,
         tags: List<String>,
         bookmarkTags: List<String>,
-    ): Boolean = false
+    ): Boolean {
+        JvmBookmarkQueue.enqueue(illustId, bookmarked, restrict, bookmarkTags.ifEmpty { tags })
+        return true
+    }
 
     override suspend fun recordFollowDeltaSnapshot(
         token: String,
@@ -328,7 +428,14 @@ class JvmAppServices : AppServices {
         proxyBaseUrl: String,
     ) = Unit
 
-    override suspend fun readStorageUsage(): AppStorageUsage = AppStorageUsage(appBytes = 0, dataBytes = 0, cacheBytes = 0)
+    override suspend fun readStorageUsage(): AppStorageUsage {
+        val base = File(System.getProperty("user.home"), ".palleria")
+
+        fun sizeOf(file: File): Long = if (file.exists()) file.walkTopDown().filter { it.isFile }.sumOf { it.length() } else 0L
+        val cacheBytes = sizeOf(File(base, "cache"))
+        val dataBytes = sizeOf(base)
+        return AppStorageUsage(appBytes = dataBytes - cacheBytes, dataBytes = cacheBytes, cacheBytes = cacheBytes)
+    }
 
     override fun acquireArtworkDownloadService(): AutoCloseable = AutoCloseable {}
 }
