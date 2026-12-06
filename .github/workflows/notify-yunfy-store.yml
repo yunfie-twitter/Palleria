@@ -19,7 +19,7 @@ jobs:
 
     steps:
       - name: Dispatch store update
-        uses: peter-evans/repository-dispatch@v3
+        uses: peter-evans/repository-dispatch@v4
         with:
           token: ${{ secrets.YUNFY_STORE_DISPATCH_TOKEN }}
           repository: yunfie-twitter/yunfy-store
