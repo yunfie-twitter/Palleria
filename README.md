@@ -11,7 +11,7 @@
 </p>
 
 <h3 align="center">
-  A modern, high-performance, and open-source Pixiv client for Android
+  A modern, high-performance, and open-source Pixiv client for Multiplatform
 </h3>
 
 <p align="center">
