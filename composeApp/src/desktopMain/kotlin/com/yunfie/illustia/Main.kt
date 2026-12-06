@@ -91,7 +91,9 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.theme.ThemeController
 import java.io.File
 
-fun main() =
+fun main() {
+    // Linux では AWT/Swing の GUI が必須。ヘッドレス環境で起動されても描画できるよう明示する。
+    System.setProperty("java.awt.headless", "false")
     application {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
         val strings = ComposeStringProvider()
@@ -115,6 +117,7 @@ fun main() =
             App(viewModel, deps)
         }
     }
+}
 
 @Composable
 fun App(

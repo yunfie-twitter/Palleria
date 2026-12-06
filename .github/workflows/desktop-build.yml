@@ -1,0 +1,61 @@
+name: Desktop Build (Linux)
+
+on:
+  pull_request:
+    paths:
+      - "composeApp/src/desktopMain/**"
+      - "shared/src/jvmMain/**"
+      - "composeApp/build.gradle"
+      - "shared/build.gradle"
+      - "gradle/libs.versions.toml"
+      - ".github/workflows/desktop-build.yml"
+  push:
+    branches: [main]
+    paths:
+      - "composeApp/src/desktopMain/**"
+      - "shared/src/jvmMain/**"
+      - "composeApp/build.gradle"
+      - "shared/build.gradle"
+      - "gradle/libs.versions.toml"
+      - ".github/workflows/desktop-build.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v6
+        with:
+          java-version: "21"
+          distribution: temurin
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Install packaging tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends fakeroot rpm
+
+      - name: Compile desktop target
+        run: ./gradlew :composeApp:compileKotlinDesktop --no-configuration-cache
+
+      # deb/rpm の生成まで通し、jpackage 設定の回帰を検出する。
+      - name: Package Linux installers
+        run: ./gradlew :composeApp:packageDeb :composeApp:packageRpm --no-configuration-cache
+
+      - name: Verify installers
+        run: |
+          set -euo pipefail
+          ls -l composeApp/build/compose/binaries/main/deb/*.deb composeApp/build/compose/binaries/main/rpm/*.rpm
