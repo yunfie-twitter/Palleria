@@ -1,0 +1,31 @@
+name: Notify Yunfy Store
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Dispatch store update
+        uses: peter-evans/repository-dispatch@v3
+        with:
+          token: ${{ secrets.YUNFY_STORE_DISPATCH_TOKEN }}
+          repository: yunfie-twitter/yunfy-store
+          event-type: palleria-release
+          client-payload: |
+            {
+              "repository": "${{ github.repository }}",
+              "tag": "${{ github.event.inputs.tag || github.event.release.tag_name }}"
+            }
