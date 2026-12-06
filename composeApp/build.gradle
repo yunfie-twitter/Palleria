@@ -144,10 +144,12 @@ compose.desktop {
     application {
         mainClass = "com.yunfie.illustia.MainKt"
 
-        // インストーラーのビルドは `./gradlew :composeApp:packageMsi`（Windows）で行う。
-        // ネイティブ配布物（README の curl 等）を同梱し、インストール後に起動できるようにする。
+        // インストーラーのビルドは各 OS のホストで行う:
+        //   Windows: `./gradlew :composeApp:packageMsi`
+        //   Linux:   `./gradlew :composeApp:packageDeb` / `packageRpm`
+        // jpackage はホスト OS 向けの形式しか作れないため、targetFormats は
+        // 現在の OS に合うものだけを選ぶ。
         nativeDistributions {
-            targetFormats(TargetFormat.Msi)
             packageName = "Palleria"
             packageVersion = desktopPackageVersion
             description = "Palleria"
@@ -155,14 +157,34 @@ compose.desktop {
             copyright = "GPL-3.0-only"
             // jpackage が使う追加モジュール（不要なら指定しない）。
             modules("java.naming", "java.sql", "jdk.crypto.ec")
-            windows {
-                // 既定でスタートメニュー/デスクトップにショートカットを作る。
-                menu = true
-                shortcut = true
-                dirChooser = true
-                perUserInstall = true
-                // MSI の ProductCode をバージョンごとに安定させる必要はない（既定の UUID）。
-                upgradeUuid = "b4ecbd2e-36db-4c68-8fbb-0f2d3f7a9a10"
+
+            def osName = System.getProperty("os.name").toLowerCase()
+            if (osName.contains("windows")) {
+                targetFormats(TargetFormat.Msi)
+                windows {
+                    // 既定でスタートメニュー/デスクトップにショートカットを作る。
+                    menu = true
+                    shortcut = true
+                    dirChooser = true
+                    perUserInstall = true
+                    // MSI の ProductCode をバージョンごとに安定させる必要はない（既定の UUID）。
+                    upgradeUuid = "b4ecbd2e-36db-4c68-8fbb-0f2d3f7a9a10"
+                }
+            } else if (osName.contains("linux")) {
+                targetFormats(TargetFormat.Deb, TargetFormat.Rpm, TargetFormat.AppImage)
+                linux {
+                    // .desktop エントリとアイコンを作る。アプリメニューの分類は画像ビューア。
+                    shortcut = true
+                    menuGroup = "Graphics"
+                    appCategory = "Graphics"
+                    appRelease = desktopVersionCode.toString()
+                    debMaintainer = "yunfie <me@yunfie.date>"
+                    rpmLicenseType = "GPL-3.0-only"
+                    // パッケージ名に大文字を含めない（deb/rpm の作法）。
+                    packageName = "palleria"
+                }
+            } else {
+                targetFormats(TargetFormat.Dmg)
             }
         }
     }

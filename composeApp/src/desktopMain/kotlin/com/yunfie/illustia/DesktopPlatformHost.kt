@@ -315,11 +315,29 @@ private class DesktopClipboard : ClipboardServices {
 
 private object DesktopBrowser {
     fun open(url: String) {
-        runCatching {
-            val desktop = Desktop.getDesktop()
-            if (desktop.isSupported(Desktop.Action.BROWSE)) desktop.browse(URI(url))
-        }
+        if (openWithAwt(url)) return
+        // AWT の Desktop が使えない最小構成の Linux では xdg-open に委譲する。
+        if (openWithCommand("xdg-open", url)) return
+        openWithCommand("gio", "open", url)
     }
+
+    private fun openWithAwt(url: String): Boolean =
+        runCatching {
+            if (!Desktop.isDesktopSupported()) return false
+            val desktop = Desktop.getDesktop()
+            if (!desktop.isSupported(Desktop.Action.BROWSE)) return false
+            desktop.browse(URI(url))
+            true
+        }.getOrDefault(false)
+
+    private fun openWithCommand(
+        command: String,
+        vararg args: String,
+    ): Boolean =
+        runCatching {
+            ProcessBuilder(command, *args).start()
+            true
+        }.getOrDefault(false)
 }
 
 /** Coil を使った画像描画。Pixiv の Referer は共有の ImageLoader 側で付く。 */
