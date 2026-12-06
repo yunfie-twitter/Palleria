@@ -42,6 +42,7 @@ import com.yunfie.illustia.settings.AppSettings
 import com.yunfie.illustia.ui.app.AppHostServices
 import com.yunfie.illustia.ui.app.AppPlatformScreens
 import com.yunfie.illustia.ui.app.AppRoute
+import com.yunfie.illustia.ui.app.AppTab
 import com.yunfie.illustia.ui.app.DetailEntrySnapshot
 import com.yunfie.illustia.ui.app.IllustiaAppStateBundle
 import com.yunfie.illustia.ui.app.LocalAppHostServices
@@ -173,6 +174,15 @@ fun App(
         val tab = tabs.getOrNull(pagerState.settledPage) ?: tabs.firstOrNull() ?: initialTab
         selectedTab = tab
         tabUiState.activeTab = tab
+    }
+
+    // ショートフィードのタブに入るたびに並びを作り直す（Android 版と同じ）。
+    var previousTab by remember { mutableStateOf<AppTab?>(null) }
+    LaunchedEffect(selectedTab) {
+        if (selectedTab == AppTab.ShortsFeed && previousTab != AppTab.ShortsFeed) {
+            viewModel.refreshShortsFeed()
+        }
+        previousTab = selectedTab
     }
 
     // Web ログインはブラウザを開き、戻ってきたコールバック URL を貼り付けて完了する。
