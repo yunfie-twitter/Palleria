@@ -15,11 +15,13 @@
     "--pretty"
   ],
   "disabled": [],
-  "endTimestamp": 1796515343937,
+  "endTimestamp": 1796527578074,
   "failedBuilds": {},
   "jarsigner": "/opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/21.0.13-2/x64/bin/jarsigner",
   "keytool": "/opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/21.0.13-2/x64/bin/keytool",
-  "needsUpdate": [],
+  "needsUpdate": [
+    "com.yunfie.illustia"
+  ],
   "noPackages": [
     "com.yunfie.illustia"
   ],
@@ -27,14 +29,14 @@
     "com.yunfie.illustia"
   ],
   "stages": {
-    "delete_disabled_builds": 1796515319646,
-    "index.make repo": 1796515340326,
-    "prepare_apps repo": 1796515332575,
-    "process_apks": 1796515319646,
-    "read_added_date_from_all_apks": 1796515332575,
-    "remove_apks": 1796515332535,
-    "scan_repo_files": 1796515332535
+    "delete_disabled_builds": 1796527554500,
+    "index.make repo": 1796527574576,
+    "prepare_apps repo": 1796527567046,
+    "process_apks": 1796527554506,
+    "read_added_date_from_all_apks": 1796527567045,
+    "remove_apks": 1796527567014,
+    "scan_repo_files": 1796527567013
   },
-  "startTimestamp": 1796515318000,
+  "startTimestamp": 1796527554000,
   "subcommand": "update"
 }
