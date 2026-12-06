@@ -15,6 +15,7 @@ import java.io.File
 import java.io.FileOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.Properties
 import javax.imageio.IIOImage
 import javax.imageio.ImageIO
 import javax.imageio.ImageTypeSpecifier
@@ -47,12 +48,26 @@ class JvmAppPaths : AppPaths {
     override fun cacheDir(): String = File(base, "cache").apply { mkdirs() }.absolutePath
 }
 
+/**
+ * デスクトップのアプリ情報。
+ *
+ * versionName/versionCode はビルド時に生成される `desktop-version.properties`
+ * （androidApp/build.gradle と同じ値）から読む。読めない場合だけ "desktop" にフォールバックする。
+ */
 class JvmAppInfo : AppInfo {
+    private val version: Properties by lazy {
+        Properties().apply {
+            runCatching {
+                JvmAppInfo::class.java.getResourceAsStream("/desktop-version.properties")?.use { load(it) }
+            }
+        }
+    }
+
     override fun packageName(): String = "com.yunfie.illustia"
 
-    override fun versionCode(): Int? = null
+    override fun versionCode(): Int? = version.getProperty("versionCode")?.toIntOrNull()
 
-    override fun versionName(): String? = "desktop"
+    override fun versionName(): String? = version.getProperty("versionName")?.takeIf { it.isNotBlank() }
 
     override fun supportsSelfUpdate(): Boolean = false
 }
@@ -441,7 +456,7 @@ class JvmAppServices : AppServices {
 }
 
 class JvmAppUpdateService : com.yunfie.illustia.updater.AppUpdateService {
-    override fun getCurrentVersionName(): String = "desktop"
+    override fun getCurrentVersionName(): String = JvmAppInfo().versionName() ?: "desktop"
 
     override fun cleanUpdateApks() = Unit
 

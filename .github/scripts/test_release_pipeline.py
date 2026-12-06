@@ -191,7 +191,10 @@ class PipelineTest(unittest.TestCase):
             return ""
         with patch.dict(os.environ, GITHUB_REF="refs/tags/v2.0"), patch.object(pipeline.Path, "read_text", return_value='versionName = "2.0"\nversionCode = 20'), patch.object(pipeline, "guard"), patch.object(pipeline, "run", side_effect=git):
             pipeline.prepare()
-        self.assertEqual(self.outputs.read_text(), "tag=v2.0\nprerelease=false\n")
+        self.assertEqual(
+            self.outputs.read_text(),
+            "tag=v2.0\nversion_name=2.0\nversion_code=20\nprerelease=false\n",
+        )
 
     def test_prepare_rejects_version_tag_mismatch(self):
         with patch.dict(os.environ, GITHUB_REF="refs/tags/v1.0"), patch.object(pipeline.Path, "read_text", return_value='versionName = "2.0"\nversionCode = 20'), patch.object(pipeline, "guard") as guard:

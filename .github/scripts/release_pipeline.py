@@ -85,6 +85,8 @@ def prepare():
         run("git", "tag", tag)
         run("git", "push", "origin", f"refs/tags/{tag}")
     output("tag", tag)
+    output("version_name", name)
+    output("version_code", str(code))
     output("prerelease", str(bool(PRERELEASE.search(name))).lower())
 
 
