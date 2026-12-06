@@ -55,11 +55,24 @@ Palleria-v<versionName>-release-x86_64.apk
 ## GitHub ReleaseとF-Droid
 
 - `release-apk.yml`: mainの `app/build.gradle` 更新、`v*` タグpush、手動実行でビルドします。成功時はDraft Releaseを作成し、ビルド失敗時もタグを保持します。
-- `fdroid.yml`: Releaseの公開・削除イベントで起動します。公開時は添付APKを取得・検証し、削除時は対応するAPKを取り除いてインデックスを更新します。
+- `release-apk.yml` の `desktop` ジョブ: 同じ Draft Release へ Windows インストーラー（MSI）を添付します（下記「デスクトップ版」参照）。
+- `fdroid.yml`: Releaseの公開・削除イベントで起動します。公開時は添付APKを取得・検証し、削除時は対応するAPKを取り除いてインデックスを更新します。MSI は APK ではないため対象外です。
 - `docs.yml`: ドキュメントをビルドして同じ `gh-pages` へ公開します。F-Droid更新と共通のキューで直列化し、互いの成果物を保持します。
 - `kotlin-quality.yml`: ktlint・detekt・Android Lint を1ジョブで実行します。Gradleキャッシュはmainで更新し、PRからは読み取り専用で利用します。
 
 `release-apk.yml` と `nightly.yml` は Gradle のバージョンをCI側で固定せず、Wrapperの定義に従います。
+
+## デスクトップ版
+
+Compose Multiplatform のデスクトップ（Windows/macOS/Linux の JVM）ターゲットを含みます。デスクトップの `versionName` / `versionCode` は `androidApp/build.gradle` の値を唯一の出所とし、ビルド時に `desktop-version.properties` として生成してアプリが読みます。CI では `BUILD_VERSION_NAME` / `BUILD_VERSION_CODE` で同じ値を渡すため、APK と MSI のバージョンは常に一致します。
+
+Windows インストーラー（MSI）のビルド:
+
+```sh
+./gradlew :composeApp:packageMsi
+```
+
+出力は `composeApp/build/compose/binaries/main/msi/Palleria-<major.minor.patch>.msi` です。MSI の `packageVersion` は数値の major.minor.patch しか使えないため、`-beta.3` などの接尾辞は自動的に落とします。`release-apk.yml` の `desktop` ジョブは `windows-latest` 上で MSI を作り、同じ Draft Release に添付します。
 
 公開・復旧の詳しい手順は[RELEASING.md](https://github.com/yunfie-twitter/Palleria/blob/main/.github/RELEASING.md)を参照してください。
 

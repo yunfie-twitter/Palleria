@@ -1,3 +1,5 @@
+import org.jetbrains.compose.desktop.application.dsl.TargetFormat
+
 plugins {
     alias(libs.plugins.kotlin.multiplatform)
     alias(libs.plugins.android.kmp.library)
@@ -5,6 +7,52 @@ plugins {
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.ktlint)
 }
+
+// デスクトップ版は Android と同じバージョンを共有する。androidApp/build.gradle の
+// versionName/versionCode（CI の BUILD_VERSION_* 上書きを含む）を唯一の出所とする。
+// release_pipeline.py と同じく、env 上書きのラッパーを剥がしてから素の値を読む。
+def androidAppGradle = rootProject.file("androidApp/build.gradle").text
+def versionSource =
+    androidAppGradle
+        .replaceAll(~/\(?\s*System\.getenv\([^)]*\)\s*\?:\s*/, "")
+        .replaceAll(/\)\.toInteger\(\)/, "")
+def desktopVersionName =
+    (System.getenv("BUILD_VERSION_NAME")
+        ?: (versionSource =~ /(?m)^\s*versionName\s*=?\s*"([^"]+)"/).with { it.find() ? it.group(1) : "0.0.0" })
+def desktopVersionCode =
+    (System.getenv("BUILD_VERSION_CODE")
+        ?: (versionSource =~ /(?m)^\s*versionCode\s*=?\s*"?(\d+)"?/).with { it.find() ? it.group(1) : "0" }).toInteger()
+// jpackage の packageVersion は数値の major.minor.patch（各 0..255）しか受け付けない。
+// "7.6.0-beta.3" は 7.6.0 に、"26w49a" のような日付版は versionCode から作った
+// 一意な値にして、毎回の nightly でも MSI が上書きされないようにする。
+def desktopPackageVersion =
+    (desktopVersionName =~ /^(\d+)\.(\d+)\.(\d+)/).with { m ->
+        if (m.find()) {
+            "${m.group(1)}.${m.group(2)}.${m.group(3)}"
+        } else {
+            def code = desktopVersionCode
+            "${(code / 65536).toInteger() % 255}.${(code / 256).toInteger() % 255}.${code % 256}"
+        }
+    }
+
+def desktopVersionDir = layout.buildDirectory.dir("generated/desktopVersion")
+def generateDesktopVersion =
+    tasks.register("generateDesktopVersion") {
+        def outputDir = desktopVersionDir
+        def versionName = desktopVersionName
+        def versionCode = desktopVersionCode
+        inputs.property("versionName", versionName)
+        inputs.property("versionCode", versionCode)
+        outputs.dir(outputDir)
+        doLast {
+            def properties = new Properties()
+            properties.setProperty("versionName", versionName)
+            properties.setProperty("versionCode", versionCode.toString())
+            def file = outputDir.get().file("desktop-version.properties").asFile
+            file.parentFile.mkdirs()
+            file.withOutputStream { properties.store(it, null) }
+        }
+    }
 
 ktlint {
     version = "1.8.0"
@@ -36,7 +84,12 @@ kotlin {
     iosSimulatorArm64 { binaries.framework { baseName = "ComposeApp"; isStatic = true } }
 
     // Compose Multiplatform デスクトップ（Windows/macOS/Linux の JVM）。
-    jvm("desktop")
+    jvm("desktop") {
+        // バージョン情報をクラスパス資源として読む（JvmAppInfo が参照する）。
+        compilations.named("main") {
+            defaultSourceSet.resources.srcDir(desktopVersionDir)
+        }
+    }
 
     sourceSets {
         commonMain.dependencies {
@@ -90,7 +143,39 @@ kotlin {
 compose.desktop {
     application {
         mainClass = "com.yunfie.illustia.MainKt"
+
+        // インストーラーのビルドは `./gradlew :composeApp:packageMsi`（Windows）で行う。
+        // ネイティブ配布物（README の curl 等）を同梱し、インストール後に起動できるようにする。
+        nativeDistributions {
+            targetFormats(TargetFormat.Msi)
+            packageName = "Palleria"
+            packageVersion = desktopPackageVersion
+            description = "Palleria"
+            vendor = "yunfie"
+            copyright = "GPL-3.0-only"
+            // jpackage が使う追加モジュール（不要なら指定しない）。
+            modules("java.naming", "java.sql", "jdk.crypto.ec")
+            windows {
+                // 既定でスタートメニュー/デスクトップにショートカットを作る。
+                menu = true
+                shortcut = true
+                dirChooser = true
+                perUserInstall = true
+                // MSI の ProductCode をバージョンごとに安定させる必要はない（既定の UUID）。
+                upgradeUuid = "b4ecbd2e-36db-4c68-8fbb-0f2d3f7a9a10"
+            }
+        }
     }
+}
+
+tasks.matching {
+    it.name == "packageMsi" ||
+        it.name.startsWith("package") ||
+        it.name.startsWith("createDistributable") ||
+        it.name == "desktopProcessResources" ||
+        it.name == "run"
+}.configureEach {
+    dependsOn(generateDesktopVersion)
 }
 
 // デスクトップ起動時の標準出力・エラーをファイルへ残す（原因調査用）。

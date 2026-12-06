@@ -117,3 +117,67 @@ jobs:
       - name: Remove signing key
         if: always()
         run: rm -f release.keystore
+
+  # デスクトップ版の Windows インストーラー（MSI）をビルドし、Android と同じ Draft Release に
+  # 添付する。jpackage はホスト OS のインストーラーしか作れないため windows-latest で実行する。
+  desktop:
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          ref: ${{ github.sha }}
+
+      - name: Resolve version
+        id: version
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python .github/scripts/release_pipeline.py prepare
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v6
+        with:
+          java-version: "21"
+          distribution: temurin
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      # Android と同じバージョンコードをデスクトップにも埋める。
+      - name: Build Windows installer (MSI)
+        shell: bash
+        run: |
+          set -o pipefail
+          ./gradlew :composeApp:packageMsi --no-configuration-cache 2>&1 | tee gradle-desktop-build.log
+        env:
+          BUILD_VERSION_NAME: ${{ steps.version.outputs.version_name }}
+          BUILD_VERSION_CODE: ${{ steps.version.outputs.version_code }}
+
+      - name: Verify MSI
+        shell: bash
+        run: |
+          set -euo pipefail
+          MSIS=(composeApp/build/compose/binaries/main/msi/*.msi)
+          if [ ${#MSIS[@]} -ne 1 ]; then
+            echo "Expected exactly one MSI, found ${#MSIS[@]}."
+            ls -1 composeApp/build/compose/binaries/main/msi/ || true
+            exit 1
+          fi
+          echo "Built ${MSIS[0]}"
+
+      - name: Upload installer to the draft release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          set -euo pipefail
+          # ビルド中に公開された場合はスキップする（Draft のみ差し替え）。
+          if gh release view "$RELEASE_TAG" --json isDraft --jq '.isDraft' 2>/dev/null | grep -qx true; then
+            gh release upload "$RELEASE_TAG" composeApp/build/compose/binaries/main/msi/*.msi --clobber
+          else
+            echo "Release $RELEASE_TAG is not a draft; skipping installer upload."
+          fi
