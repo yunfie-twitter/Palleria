@@ -14,13 +14,16 @@
 4. ビルド完了後にGitHubのUIで添付APKを確認し、Draftを手動で公開します。
    DraftのままではF-Droidには追加されません。
 
-## デスクトップ（Windows インストーラー）
+## デスクトップ（Windows インストーラー / Linux パッケージ）
 
-`release-apk.yml` は APK ビルドの後に `desktop` ジョブを実行し、Android と同じ
-`versionName` / `versionCode` で Windows 用 MSI を作って**同じ Draft Release** に添付します
-（`gh release upload --clobber`）。Draft が既に公開済みの場合はアップロードをスキップします。
-MSI は APK ではないため `fdroid.yml` の対象外で、F-Droid の推奨バージョン計算には影響しません。
+`release-apk.yml` は APK ビルドの後に `desktop-windows` と `desktop-linux` ジョブを実行し、
+Android と同じ `versionName` / `versionCode` で Windows 用 MSI と Linux 用 deb / rpm を作って
+**同じ Draft Release** に添付します（`gh release upload --clobber`）。Draft が既に公開済みの
+場合はアップロードをスキップします。各インストーラーは APK ではないため `fdroid.yml` の対象外で、
+F-Droid の推奨バージョン計算には影響しません。
 バージョンの出所は `androidApp/build.gradle` のみで、デスクトップ用に別の値を管理する必要はありません。
+jpackage はホスト OS の形式しか作れないため、Windows は `windows-latest`、Linux は `ubuntu-latest` で
+それぞれ実行します（Linux 側は `fakeroot` と `rpm` を導入してからパッケージします）。
 
 ## F-Droidへの反映
 
