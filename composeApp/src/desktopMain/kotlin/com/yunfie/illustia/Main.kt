@@ -26,9 +26,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.ColorPainter
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
+import androidx.compose.ui.window.rememberWindowState
 import androidx.navigation3.runtime.NavKey
 import com.yunfie.illustia.data.pixivLoginCodeOrNull
 import com.yunfie.illustia.models.LoadState
@@ -89,35 +90,61 @@ import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.theme.ColorSchemeMode
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.theme.ThemeController
+import top.yukonga.miuix.kmp.window.MiuixWindow
+import top.yukonga.miuix.kmp.window.MiuixWindowProperties
+import top.yukonga.miuix.kmp.window.WindowDraggableArea
 import java.io.File
 
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 fun main() {
     // Linux では AWT/Swing の GUI が必須。ヘッドレス環境で起動されても描画できるよう明示する。
     System.setProperty("java.awt.headless", "false")
     application {
-        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
-        val strings = ComposeStringProvider()
-        com.yunfie.illustia.platform.AppStrings
-            .install(strings)
-        com.yunfie.illustia.data.RequestErrorStrings
-            .install(strings)
-        scope.launch { strings.preload() }
-        com.yunfie.illustia.platform.JvmImageLoader
-            .install()
-        val deps = JvmViewModelDeps(applicationScope = scope, strings = strings)
-        val viewModel = JvmIllustiaViewModel(deps)
-        Window(
-            onCloseRequest = {
-                viewModel.dispose()
-                scope.cancel()
-                exitApplication()
-            },
-            title = "Palleria",
-        ) {
-            App(viewModel, deps)
+        // application {} の本文は再コンポーズされ得るため、ViewModel とスコープは remember で保持する。
+        val env =
+            remember {
+                val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+                val strings = ComposeStringProvider()
+                com.yunfie.illustia.platform.AppStrings
+                    .install(strings)
+                com.yunfie.illustia.data.RequestErrorStrings
+                    .install(strings)
+                scope.launch { strings.preload() }
+                com.yunfie.illustia.platform.JvmImageLoader
+                    .install()
+                val deps = JvmViewModelDeps(applicationScope = scope, strings = strings)
+                DesktopAppEnv(scope, deps, JvmIllustiaViewModel(deps))
+            }
+        // ウィンドウ装飾（キャプションバー・角丸）が miuix テーマの色を使うため、
+        // ウィンドウ自体をテーマで包む。
+        val state by env.viewModel.uiState.collectAsState()
+        DesktopTheme(state.settings) {
+            MiuixWindow(
+                onCloseRequest = {
+                    env.viewModel.dispose()
+                    env.scope.cancel()
+                    exitApplication()
+                },
+                title = "Palleria",
+                state = rememberWindowState(width = 1280.dp, height = 860.dp),
+                properties = MiuixWindowProperties.default(minSize = DpSize(480.dp, 360.dp)),
+            ) {
+                Column(Modifier.fillMaxSize()) {
+                    // キャプションバーのドラッグ領域。アプリ上部がウィンドウ操作ボタンと重ならないよう、
+                    // この 32dp 分だけコンテンツを下げる。
+                    WindowDraggableArea()
+                    Box(Modifier.weight(1f)) { App(env.viewModel, env.deps) }
+                }
+            }
         }
     }
 }
+
+private class DesktopAppEnv(
+    val scope: CoroutineScope,
+    val deps: JvmViewModelDeps,
+    val viewModel: JvmIllustiaViewModel,
+)
 
 @Composable
 fun App(
@@ -287,79 +314,77 @@ fun App(
 
     SnackbarMessageEffect(viewModel, snackbarHostState, backStack.lastOrNull())
 
-    DesktopTheme(settings) {
-        CompositionLocalProvider(
-            LocalAppHostServices provides hostServices,
-            LocalTabUiState provides tabUiState,
+    CompositionLocalProvider(
+        LocalAppHostServices provides hostServices,
+        LocalTabUiState provides tabUiState,
+    ) {
+        ProvideDesktopPlatform(
+            viewModel = viewModel,
+            proxyBaseUrl = settings.pixivImageProxyBaseUrl,
+            strings = deps.strings,
         ) {
-            ProvideDesktopPlatform(
+            RootScaffold(
+                appState = appState,
                 viewModel = viewModel,
-                proxyBaseUrl = settings.pixivImageProxyBaseUrl,
-                strings = deps.strings,
-            ) {
-                RootScaffold(
-                    appState = appState,
-                    viewModel = viewModel,
-                    repository = viewModel.repositoryForUi,
-                    platformScreens = platformScreens,
-                    backStack = backStack,
-                    detailSnapshots = detailSnapshots,
-                    searchSnapshots = searchSnapshots,
-                    tabs = tabs,
-                    visibleTabs = visibleTabs,
-                    selectedTab = selectedTab,
-                    pagerState = pagerState,
-                    visitedTabs = visitedTabs.value,
-                    onTabPageVisited = { page -> if (page !in visitedTabs.value) visitedTabs.value = visitedTabs.value + page },
-                    homeScrollBehavior = homeScrollBehavior,
-                    artworkPopSettling = false,
-                    artworkEnterSettling = false,
-                    showTokenLogin = showTokenLogin,
-                    onShowTokenLoginChange = { showTokenLogin = it },
-                    selectedWatchlistSeriesId = selectedWatchlistSeriesIds.lastOrNull(),
-                    onSelectedWatchlistSeriesIdChange = { seriesId ->
-                        if (seriesId == null) {
-                            if (selectedWatchlistSeriesIds.isNotEmpty()) {
-                                selectedWatchlistSeriesIds.removeAt(selectedWatchlistSeriesIds.lastIndex)
-                            }
-                        } else {
-                            selectedWatchlistSeriesIds.add(seriesId)
+                repository = viewModel.repositoryForUi,
+                platformScreens = platformScreens,
+                backStack = backStack,
+                detailSnapshots = detailSnapshots,
+                searchSnapshots = searchSnapshots,
+                tabs = tabs,
+                visibleTabs = visibleTabs,
+                selectedTab = selectedTab,
+                pagerState = pagerState,
+                visitedTabs = visitedTabs.value,
+                onTabPageVisited = { page -> if (page !in visitedTabs.value) visitedTabs.value = visitedTabs.value + page },
+                homeScrollBehavior = homeScrollBehavior,
+                artworkPopSettling = false,
+                artworkEnterSettling = false,
+                showTokenLogin = showTokenLogin,
+                onShowTokenLoginChange = { showTokenLogin = it },
+                selectedWatchlistSeriesId = selectedWatchlistSeriesIds.lastOrNull(),
+                onSelectedWatchlistSeriesIdChange = { seriesId ->
+                    if (seriesId == null) {
+                        if (selectedWatchlistSeriesIds.isNotEmpty()) {
+                            selectedWatchlistSeriesIds.removeAt(selectedWatchlistSeriesIds.lastIndex)
                         }
-                    },
-                    selectedCommentTarget = selectedCommentTarget,
-                    onSelectedCommentTargetChange = { selectedCommentTarget = it },
-                    searchFocusRequest = 0,
-                    onSearchFocusHandled = {},
-                    viewerRefreshRequest = 0,
-                    snackbarHostState = snackbarHostState,
-                    isDesktopDevice = true,
-                    onNavigate = { route -> backStack.add(route) },
-                    onPopRoute = { if (backStack.size > 1) backStack.removeAt(backStack.lastIndex) },
-                    onSearchTag = { word -> backStack.add(AppRoute.TagSearch(word)) },
-                    onTabSelected = { index, tab ->
-                        selectedTab = tab
-                        if (index !in visitedTabs.value) visitedTabs.value = visitedTabs.value + index
-                        coroutineScope.launch { pagerState.animateScrollToPage(index) }
-                    },
-                    onNavigateRailTab = { tab, index ->
-                        if (backStack.lastOrNull() != AppRoute.Main) {
-                            backStack.clear()
-                            backStack.add(AppRoute.Main)
-                            selectedWatchlistSeriesIds.clear()
-                        }
-                        selectedTab = tab
-                        if (index !in visitedTabs.value) visitedTabs.value = visitedTabs.value + index
-                        coroutineScope.launch { pagerState.animateScrollToPage(index) }
-                    },
-                )
-            }
-            CenteredErrorMessageEffect(viewModel)
-            if (state.webLoginRequest != null) {
-                DesktopWebLoginDialog(
-                    onDismiss = viewModel::closeWebLogin,
-                    onComplete = { code -> viewModel.completeWebLogin(code) },
-                )
-            }
+                    } else {
+                        selectedWatchlistSeriesIds.add(seriesId)
+                    }
+                },
+                selectedCommentTarget = selectedCommentTarget,
+                onSelectedCommentTargetChange = { selectedCommentTarget = it },
+                searchFocusRequest = 0,
+                onSearchFocusHandled = {},
+                viewerRefreshRequest = 0,
+                snackbarHostState = snackbarHostState,
+                isDesktopDevice = true,
+                onNavigate = { route -> backStack.add(route) },
+                onPopRoute = { if (backStack.size > 1) backStack.removeAt(backStack.lastIndex) },
+                onSearchTag = { word -> backStack.add(AppRoute.TagSearch(word)) },
+                onTabSelected = { index, tab ->
+                    selectedTab = tab
+                    if (index !in visitedTabs.value) visitedTabs.value = visitedTabs.value + index
+                    coroutineScope.launch { pagerState.animateScrollToPage(index) }
+                },
+                onNavigateRailTab = { tab, index ->
+                    if (backStack.lastOrNull() != AppRoute.Main) {
+                        backStack.clear()
+                        backStack.add(AppRoute.Main)
+                        selectedWatchlistSeriesIds.clear()
+                    }
+                    selectedTab = tab
+                    if (index !in visitedTabs.value) visitedTabs.value = visitedTabs.value + index
+                    coroutineScope.launch { pagerState.animateScrollToPage(index) }
+                },
+            )
+        }
+        CenteredErrorMessageEffect(viewModel)
+        if (state.webLoginRequest != null) {
+            DesktopWebLoginDialog(
+                onDismiss = viewModel::closeWebLogin,
+                onComplete = { code -> viewModel.completeWebLogin(code) },
+            )
         }
     }
 }

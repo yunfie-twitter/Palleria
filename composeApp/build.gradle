@@ -130,8 +130,8 @@ kotlin {
             implementation libs.coil.compose
             implementation libs.coil.network.okhttp
             implementation("org.jetbrains.kotlinx:kotlinx-coroutines-swing:1.11.0")
-            // Compose Desktop 1.12 系の skiko に合わせ、squircle だけ新しい版を使う。
-            implementation("top.yukonga.miuix.kmp:miuix-squircle:0.9.5-beta01")
+            // miuix 風のカスタムウィンドウ枠（キャプションバー・角丸・リサイズ・ウィンドウメニュー）。
+            implementation libs.miuix.window
         }
 
         commonTest.dependencies {
