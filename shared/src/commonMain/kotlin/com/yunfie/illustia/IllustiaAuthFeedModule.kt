@@ -29,6 +29,7 @@ import kotlinx.coroutines.withContext
 private const val TARGET_INITIAL_SEARCH_COUNT = 30
 private const val MAX_SEARCH_PAGES_ACCUMULATION = 20
 private const val STARTUP_HOME_BACKGROUND_REFRESH_DELAY_MS = 1200L
+private const val RELATED_SEED_COUNT = 3
 
 /** Authentication, native intents, search, feeds, timelines, and managed-data transfer. */
 @Suppress("LargeClass", "TooManyFunctions")
@@ -1167,28 +1168,48 @@ abstract class IllustiaAuthFeedModule(
         }
     }
 
+    /** ショートフィードの並び替えに使う興味・既読の文脈を作る。 */
+    private fun shortsFeedContext(state: IllustiaUiState): ShortsFeedContext {
+        val settings = state.settings
+        val likedArtists =
+            settings.viewHistory
+                .filter { it.isBookmarked }
+                .mapTo(HashSet()) { it.artistId }
+        return ShortsFeedContext(
+            favoriteTags = settings.favoriteTags.mapTo(HashSet()) { it.lowercase() },
+            likedArtistIds = likedArtists,
+            seenIds = (settings.seenFeedIllusts + state.shortsFeedItems.map { it.id }).toHashSet(),
+            historyIds = settings.viewHistory.mapTo(HashSet()) { it.id },
+        )
+    }
+
     fun refreshShortsFeed(forceRefresh: Boolean = false) {
         runLoading {
             val settings = _uiState.value.settings
             val homePage = repository.loadHome(HomeFeedKind.Recommended, forceRefresh = forceRefresh)
             val followingPage = repository.followingIllusts(settings.followRestrict, forceRefresh = forceRefresh)
-            // 先頭作品を種にして関連作品を取得し、履歴とあわせて並びに混ぜる。
+            // 人気作も候補に加え、トップ作品を種にした関連作品で興味を掘り下げる。
+            // 失敗しても主要2フィードは残るので握りつぶす。
+            val rankingPage =
+                runCatching { repository.loadRanking("day", forceRefresh = forceRefresh) }.getOrNull()
             val related =
                 homePage.items
-                    .firstOrNull()
-                    ?.let { illust -> runCatching { repository.relatedIllusts(illust.id).items }.getOrNull() }
-                    .orEmpty()
-            val history = settings.viewHistory
+                    .take(RELATED_SEED_COUNT)
+                    .flatMap { illust -> runCatching { repository.relatedIllusts(illust.id).items }.getOrNull().orEmpty() }
             _uiState.update { state ->
-                val home = homePage.items.visibleWithSettings(state.settings)
-                val following = followingPage.items.visibleWithSettings(state.settings)
+                val seeds =
+                    interleaveIllusts(
+                        homePage.items.visibleWithSettings(state.settings),
+                        followingPage.items.visibleWithSettings(state.settings),
+                    )
+                val pool =
+                    buildList {
+                        addAll(seeds)
+                        addAll(rankingPage?.items.orEmpty().visibleWithSettings(state.settings))
+                        addAll(related.visibleWithSettings(state.settings))
+                    }
                 state.copy(
-                    shortsFeedItems =
-                        blendShortsFeed(
-                            base = interleaveIllusts(home, following),
-                            related = related.visibleWithSettings(state.settings),
-                            history = history.visibleWithSettings(state.settings),
-                        ),
+                    shortsFeedItems = buildShortsFeed(pool, shortsFeedContext(state)),
                     shortsFeedHomeNextUrl = homePage.nextUrl,
                     shortsFeedFollowingNextUrl = followingPage.nextUrl,
                 )
@@ -1215,8 +1236,9 @@ abstract class IllustiaAuthFeedModule(
                         homePage?.items.orEmpty().visibleWithSettings(current.settings),
                         followingPage?.items.orEmpty().visibleWithSettings(current.settings),
                     )
+                val ranked = rankShortsFeedAdditions(additions, current.shortsFeedItems, shortsFeedContext(current))
                 current.copy(
-                    shortsFeedItems = current.shortsFeedItems.appendIllusts(additions),
+                    shortsFeedItems = current.shortsFeedItems.appendIllusts(ranked),
                     shortsFeedHomeNextUrl = homePage?.nextUrl,
                     shortsFeedFollowingNextUrl = followingPage?.nextUrl,
                 )
@@ -1240,8 +1262,11 @@ abstract class IllustiaAuthFeedModule(
                 val currentIndex = items.indexOfFirst { it.id == illust.id }
                 val insertAt = if (currentIndex >= 0) currentIndex + 1 else items.size
                 val existingIds = items.mapTo(HashSet()) { it.id }
-                val toInsert = visible.filter { existingIds.add(it.id) }.take(6)
-                if (toInsert.isEmpty()) return@update state
+                val fresh = visible.filter { existingIds.add(it.id) }
+                if (fresh.isEmpty()) return@update state
+                // 既にいいねした作家なので、直前の並びとの衝突だけ避けて並べる。
+                val tail = items.subList(insertAt.coerceIn(0, items.size), items.size)
+                val toInsert = rankShortsFeedAdditions(fresh.take(6), tail.reversed(), shortsFeedContext(state))
                 val merged = items.toMutableList().apply { addAll(insertAt.coerceIn(0, size), toInsert) }
                 state.copy(shortsFeedItems = merged)
             }
