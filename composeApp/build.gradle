@@ -73,7 +73,12 @@ compose.resources {
 kotlin {
     androidLibrary {
         namespace = "com.yunfie.illustia.compose"
-        compileSdk = 37
+        // miuix 0.9.5-beta01 の AAR が API 37.2 以上でのコンパイルを要求する。
+        compileSdk {
+            version = release(37) {
+                minorApiLevel = 2
+            }
+        }
         minSdk = 24
     }
 
