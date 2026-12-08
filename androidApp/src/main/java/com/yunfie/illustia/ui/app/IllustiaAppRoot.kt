@@ -211,6 +211,14 @@ internal fun IllustiaAppRoot(viewModel: IllustiaViewModel) {
     DisposableEffect(viewModel) {
         onDispose { viewModel.detailNavigator = null }
     }
+    // The fullscreen viewer goes through the same synchronous hook. The state watcher below still
+    // owns closing, but pushing here keeps the route inside the tap frame so its slide plays.
+    SideEffect {
+        viewModel.imageViewerNavigator = { navigate(AppRoute.ImageViewer) }
+    }
+    DisposableEffect(viewModel) {
+        onDispose { viewModel.imageViewerNavigator = null }
+    }
 
     fun popRoute() {
         if (selectedCommentTarget != null) {

@@ -179,7 +179,7 @@ fun ProvideDesktopPlatform(
             },
         LocalClipboardServices provides clipboard,
         LocalUrlOpener provides { url -> DesktopBrowser.open(url) },
-        LocalTextSharing provides { text -> clipboard.copyText("Palleria", text) },
+        LocalTextSharing provides { text -> DesktopShare.share(text) },
         LocalBackHandler provides backHandler,
         LocalTransientBackHandler provides backHandler,
         LocalAppHapticEffect provides haptic,
@@ -241,6 +241,29 @@ fun rememberDesktopUserProfilePlatform(): UserProfilePlatform =
                 onTap = onTap,
                 modifier = modifier,
             )
+
+            override fun readerPageDirection(
+                keyEvent: Any,
+                volumeKeysEnabled: Boolean,
+            ): Int {
+                val event = keyEvent as? java.awt.event.KeyEvent ?: return 0
+                if (event.isControlDown || event.isAltDown || event.isMetaDown) return 0
+                return when (event.keyCode) {
+                    java.awt.event.KeyEvent.VK_RIGHT,
+                    java.awt.event.KeyEvent.VK_PAGE_DOWN,
+                    -> 1
+
+                    java.awt.event.KeyEvent.VK_LEFT,
+                    java.awt.event.KeyEvent.VK_PAGE_UP,
+                    -> -1
+
+                    java.awt.event.KeyEvent.VK_SPACE -> if (event.isShiftDown) -1 else 1
+
+                    else -> 0
+                }
+            }
+
+            override fun isKeyAutoRepeat(keyEvent: Any): Boolean = false
         }
     }
 
@@ -311,6 +334,75 @@ private class DesktopClipboard : ClipboardServices {
                 clipboard.getData(DataFlavor.stringFlavor) as? String
             }
         }.getOrNull()
+}
+
+/**
+ * デスクトップの共有。共有テキストをそのまま渡す先が OS にないため、
+ * 小さなダイアログで「URL を開く」「クリップボードにコピー」「メールで送る」を提供する。
+ * [share] は EDT 上で同期的にダイアログを出す（呼び出し側は Compose のクリックハンドラ）。
+ */
+private object DesktopShare {
+    fun share(text: String) {
+        runCatching { showDialogOnEdt(text) }
+    }
+
+    private fun showDialogOnEdt(text: String) {
+        val task =
+            Runnable {
+                val url = extractUrl(text)
+                val options = mutableListOf<String>()
+                val actions = mutableListOf<() -> Unit>()
+                if (url != null) {
+                    options += "URL を開く"
+                    actions += { DesktopBrowser.open(url) }
+                }
+                options += "クリップボードにコピー"
+                actions += {
+                    Toolkit
+                        .getDefaultToolkit()
+                        .systemClipboard
+                        .setContents(StringSelection(text), null)
+                }
+                val supportsMail =
+                    runCatching {
+                        Desktop.isDesktopSupported() &&
+                            Desktop.getDesktop().isSupported(
+                                Desktop.Action.MAIL,
+                            )
+                    }.getOrDefault(false)
+                if (supportsMail) {
+                    options += "メールで送る"
+                    actions += {
+                        runCatching { Desktop.getDesktop().mail(URI("mailto:?body=${encodeMailBody(text)}")) }
+                    }
+                }
+                val choice =
+                    javax.swing.JOptionPane.showOptionDialog(
+                        null,
+                        text,
+                        "共有",
+                        javax.swing.JOptionPane.DEFAULT_OPTION,
+                        javax.swing.JOptionPane.PLAIN_MESSAGE,
+                        null,
+                        options.toTypedArray(),
+                        options.first(),
+                    )
+                actions.getOrNull(choice)?.invoke()
+            }
+        if (javax.swing.SwingUtilities.isEventDispatchThread()) {
+            task.run()
+        } else {
+            javax.swing.SwingUtilities.invokeLater(task)
+        }
+    }
+
+    private fun extractUrl(text: String): String? =
+        text
+            .lineSequence()
+            .map { it.trim() }
+            .firstOrNull { it.startsWith("http://") || it.startsWith("https://") }
+
+    private fun encodeMailBody(text: String): String = java.net.URLEncoder.encode(text, "UTF-8")
 }
 
 private object DesktopBrowser {

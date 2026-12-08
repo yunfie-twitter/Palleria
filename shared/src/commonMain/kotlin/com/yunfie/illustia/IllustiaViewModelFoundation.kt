@@ -344,6 +344,21 @@ abstract class IllustiaViewModelFoundation(
         }
     }
 
+    /**
+     * Synchronous navigation hook installed by the UI for the fullscreen viewer. Pushing from a
+     * state-round-trip [kotlinx.coroutines.flow.Flow] made NavDisplay compose the viewer after the
+     * back stack had already settled, so its slide transition was skipped. Pushing in the tap
+     * callback keeps the entry within the same animation frame, matching the detail page.
+     */
+    var imageViewerNavigator: (() -> Unit)? = null
+
+    protected fun requestImageViewerNavigation() {
+        val navigator = imageViewerNavigator
+        if (navigator != null && mainThread.isMainThread()) {
+            navigator()
+        }
+    }
+
     fun currentSelectedIllust(): Illust? = _uiState.value.selectedIllust
 
     @Suppress("VariableNaming")
