@@ -140,18 +140,20 @@ kotlin {
 
             // PC 版の Pixiv ログインは JavaFX の WebView（SwingPanel 経由）で行う。
             // OpenJFX は Gradle メタデータでプラットフォーム variant を公開しておらず、
-            // classifier 付き jar を自分で選ぶ必要がある。CI は JDK 21 なので 21 系に合わせる。
+            // classifier 付き jar を自分で選ぶ必要がある。linux も classifier なしでは
+            // jar が存在しない（os-x86_64 / os-aarch64）ため、必ず classifier を付ける。
+            // CI は JDK 21 なので 21 系に合わせる。
             def javafxVersion = "21.0.13.1"
             def javafxOs = System.getProperty("os.name").toLowerCase()
-            def javafxPlatform =
+            def javafxArch = System.getProperty("os.arch").toLowerCase()
+            def javafxClassifier =
                 javafxOs.contains("windows") ? "win"
                     : javafxOs.contains("mac") ? "mac"
-                        : "linux"
-            def javafxClassifier = javafxPlatform == "linux" ? "" : javafxPlatform
+                        : (javafxArch.contains("aarch64") || javafxArch.contains("arm"))
+                            ? "linux-aarch64"
+                            : "linux"
             def javafxJar = { String module ->
-                javafxClassifier.isEmpty()
-                    ? "org.openjfx:${module}:${javafxVersion}"
-                    : "org.openjfx:${module}:${javafxVersion}:${javafxClassifier}"
+                "org.openjfx:${module}:${javafxVersion}:${javafxClassifier}"
             }
             implementation javafxJar("javafx-base")
             implementation javafxJar("javafx-graphics")
