@@ -361,6 +361,7 @@ abstract class IllustiaDetailProfileModule(
     ) {
         val page = startPage.coerceAtLeast(0)
         _uiState.update { it.copy(imageViewerIllust = illust, imageViewerStartPage = page, imageViewerCurrentPage = page) }
+        requestImageViewerNavigation()
     }
 
     fun updateImageViewerPage(page: Int) {

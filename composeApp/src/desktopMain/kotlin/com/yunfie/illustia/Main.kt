@@ -234,6 +234,15 @@ fun App(
     androidx.compose.runtime.DisposableEffect(viewModel) {
         onDispose { viewModel.detailNavigator = null }
     }
+    // Same synchronous hook for the fullscreen viewer so its slide plays on the tap frame.
+    androidx.compose.runtime.SideEffect {
+        viewModel.imageViewerNavigator = {
+            if (backStack.lastOrNull() != AppRoute.ImageViewer) backStack.add(AppRoute.ImageViewer)
+        }
+    }
+    androidx.compose.runtime.DisposableEffect(viewModel) {
+        onDispose { viewModel.imageViewerNavigator = null }
+    }
     LaunchedEffect(viewModel) {
         viewModel.detailNavigationRequests.collect { illustId -> backStack.add(AppRoute.Detail(illustId)) }
     }

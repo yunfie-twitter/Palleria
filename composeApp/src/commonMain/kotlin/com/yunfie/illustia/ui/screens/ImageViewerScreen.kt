@@ -112,6 +112,8 @@ import top.yukonga.miuix.kmp.basic.ToolbarPosition
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Back
 import top.yukonga.miuix.kmp.icon.extended.Background
+import top.yukonga.miuix.kmp.icon.extended.ChevronBackward
+import top.yukonga.miuix.kmp.icon.extended.ChevronForward
 import top.yukonga.miuix.kmp.icon.extended.Close
 import top.yukonga.miuix.kmp.icon.extended.Copy
 import top.yukonga.miuix.kmp.icon.extended.Favorites
@@ -469,6 +471,32 @@ fun ImageViewerScreen(
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
+                            if (imageUrls.size > 1) {
+                                val hasPrevious = currentPageState.value > 0
+                                Box(
+                                    modifier =
+                                        Modifier
+                                            .size(46.dp)
+                                            .clip(RoundedCornerShape(16.dp))
+                                            .background(MiuixTheme.colorScheme.surfaceContainerHighest)
+                                            .clickable(enabled = hasPrevious) {
+                                                performHaptic(AppHapticEffect.Click)
+                                                movePage(-1)
+                                            },
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(
+                                        imageVector = MiuixIcons.ChevronBackward,
+                                        contentDescription = "Previous image",
+                                        tint =
+                                            if (hasPrevious) {
+                                                MiuixTheme.colorScheme.primary
+                                            } else {
+                                                MiuixTheme.colorScheme.primary.copy(alpha = 0.3f)
+                                            },
+                                    )
+                                }
+                            }
                             Box(
                                 modifier =
                                     Modifier
@@ -498,6 +526,32 @@ fun ImageViewerScreen(
                                         text = "${currentPageState.value + 1} / ${imageUrls.size}",
                                         color = MiuixTheme.colorScheme.onSurface,
                                         style = MiuixTheme.textStyles.title4,
+                                    )
+                                }
+                            }
+                            if (imageUrls.size > 1) {
+                                val hasNext = currentPageState.value < imageUrls.lastIndex
+                                Box(
+                                    modifier =
+                                        Modifier
+                                            .size(46.dp)
+                                            .clip(RoundedCornerShape(16.dp))
+                                            .background(MiuixTheme.colorScheme.surfaceContainerHighest)
+                                            .clickable(enabled = hasNext) {
+                                                performHaptic(AppHapticEffect.Click)
+                                                movePage(1)
+                                            },
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(
+                                        imageVector = MiuixIcons.ChevronForward,
+                                        contentDescription = "Next image",
+                                        tint =
+                                            if (hasNext) {
+                                                MiuixTheme.colorScheme.primary
+                                            } else {
+                                                MiuixTheme.colorScheme.primary.copy(alpha = 0.3f)
+                                            },
                                     )
                                 }
                             }
