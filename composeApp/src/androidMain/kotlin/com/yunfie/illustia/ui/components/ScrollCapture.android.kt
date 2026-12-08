@@ -37,6 +37,10 @@ actual fun Modifier.scrollCaptureEnabled(): Modifier {
     }
 }
 
+/** Android はホイール入力を使わないため加速度スクロールは適用しない。 */
+@Composable
+actual fun Modifier.wheelAcceleration(): Modifier = this
+
 @RequiresApi(Build.VERSION_CODES.S)
 private class ScrollCaptureElement(
     private val view: View,

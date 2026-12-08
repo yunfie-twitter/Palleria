@@ -1,19 +1,14 @@
 package com.yunfie.illustia
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -26,17 +21,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.ColorPainter
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import androidx.navigation3.runtime.NavKey
-import com.yunfie.illustia.data.pixivLoginCodeOrNull
 import com.yunfie.illustia.models.LoadState
 import com.yunfie.illustia.models.NovelPreview
 import com.yunfie.illustia.models.NovelTextContent
@@ -44,6 +36,7 @@ import com.yunfie.illustia.platform.AppInfo
 import com.yunfie.illustia.platform.AppServices
 import com.yunfie.illustia.platform.ComposeStringProvider
 import com.yunfie.illustia.platform.DocumentIo
+import com.yunfie.illustia.platform.JvmGallerySaver
 import com.yunfie.illustia.settings.AppSettings
 import com.yunfie.illustia.ui.app.AppHostServices
 import com.yunfie.illustia.ui.app.AppPlatformScreens
@@ -61,7 +54,6 @@ import com.yunfie.illustia.ui.app.TabUiState
 import com.yunfie.illustia.ui.app.mainTabs
 import com.yunfie.illustia.ui.app.startupTabFor
 import com.yunfie.illustia.ui.app.visibleTabs
-import com.yunfie.illustia.ui.components.AppDialog
 import com.yunfie.illustia.ui.screens.AboutActions
 import com.yunfie.illustia.ui.screens.AboutScreen
 import com.yunfie.illustia.ui.screens.AppLockSetupScreen
@@ -78,6 +70,7 @@ import com.yunfie.illustia.ui.screens.asLoginActions
 import com.yunfie.illustia.ui.screens.discord.DiscordRpcPlatform
 import com.yunfie.illustia.ui.screens.discord.DiscordSettingsScreen
 import com.yunfie.illustia.ui.screens.novel.reader.NovelReaderScreen
+import com.yunfie.illustia.ui.screens.showDesktopWebLoginWindow
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -89,18 +82,13 @@ import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
-import top.yukonga.miuix.kmp.basic.NavigationRailDefaults
 import top.yukonga.miuix.kmp.basic.SnackbarHostState
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextField
-import top.yukonga.miuix.kmp.basic.VerticalDivider
 import top.yukonga.miuix.kmp.theme.ColorSchemeMode
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.theme.ThemeController
 import top.yukonga.miuix.kmp.window.MiuixWindow
 import top.yukonga.miuix.kmp.window.MiuixWindowProperties
-import top.yukonga.miuix.kmp.window.WindowDraggableArea
-import top.yukonga.miuix.kmp.window.defaultCaptionBarHeight
 import java.io.File
 
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
@@ -137,14 +125,7 @@ fun main() {
                 state = rememberWindowState(width = 1280.dp, height = 860.dp),
                 properties = MiuixWindowProperties.default(minSize = DpSize(480.dp, 360.dp)),
             ) {
-                Column(Modifier.fillMaxSize()) {
-                    // キャプションバー。ナビゲーションレールがあるときは、その真上を
-                    // レールと同じ色で塗ってウィンドウバーと一体に見せる。
-                    WindowCaptionStrip(
-                        showNavigationRail = state.settingsLoaded && state.settings.refreshToken.isNotBlank(),
-                    )
-                    Box(Modifier.weight(1f)) { App(env.viewModel, env.deps) }
-                }
+                App(env.viewModel, env.deps)
             }
         }
     }
@@ -155,34 +136,6 @@ private class DesktopAppEnv(
     val deps: JvmViewModelDeps,
     val viewModel: JvmIllustiaViewModel,
 )
-
-/**
- * miuix-window のキャプションバー。ナビゲーションレールが表示されているときは、
- * レール幅ぶんだけ左側をレールと同じ色で塗り、ウィンドウバーとレールを連続して見せる。
- */
-@Composable
-private fun WindowCaptionStrip(showNavigationRail: Boolean) {
-    Box(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .height(defaultCaptionBarHeight()),
-    ) {
-        if (showNavigationRail) {
-            Box(
-                modifier =
-                    Modifier
-                        .fillMaxHeight()
-                        .width(NavigationRailDefaults.MinWidth),
-            ) {
-                Box(Modifier.fillMaxSize().background(MiuixTheme.colorScheme.surfaceContainer))
-                VerticalDivider(modifier = Modifier.align(Alignment.CenterEnd))
-            }
-        }
-        // キャプションバー全体をドラッグ領域にする（ボタン類は miuix-window 側が優先）。
-        WindowDraggableArea(modifier = Modifier.fillMaxSize())
-    }
-}
 
 @Composable
 fun App(
@@ -251,12 +204,6 @@ fun App(
             viewModel.refreshShortsFeed()
         }
         previousTab = selectedTab
-    }
-
-    // Web ログインはブラウザを開き、戻ってきたコールバック URL を貼り付けて完了する。
-    LaunchedEffect(state.webLoginRequest) {
-        val request = state.webLoginRequest ?: return@LaunchedEffect
-        openInBrowser(request.authorizationUrl)
     }
 
     // カードのタップはコールバック内で直接プッシュし、状態の往復を待たない。
@@ -418,20 +365,14 @@ fun App(
             )
         }
         CenteredErrorMessageEffect(viewModel)
-        if (state.webLoginRequest != null) {
-            DesktopWebLoginDialog(
-                onDismiss = viewModel::closeWebLogin,
+        val webLoginRequest = state.webLoginRequest
+        LaunchedEffect(webLoginRequest) {
+            val request = webLoginRequest ?: return@LaunchedEffect
+            showDesktopWebLoginWindow(
+                authorizationUrl = request.authorizationUrl,
+                onDismiss = { viewModel.closeWebLogin() },
                 onComplete = { code -> viewModel.completeWebLogin(code) },
             )
-        }
-    }
-}
-
-private fun openInBrowser(url: String) {
-    runCatching {
-        val desktop = java.awt.Desktop.getDesktop()
-        if (desktop.isSupported(java.awt.Desktop.Action.BROWSE)) {
-            desktop.browse(java.net.URI(url))
         }
     }
 }
@@ -463,63 +404,6 @@ private fun CenteredErrorMessageEffect(viewModel: JvmIllustiaViewModel) {
         message = centeredError,
         onDismiss = viewModel::clearCenteredError,
     )
-}
-
-/**
- * デスクトップの Web ログイン。
- *
- * Custom Tabs が無いため、ブラウザで開いたのち、リダイレクト先 URL に含まれる `code=` を
- * 貼り付けて完了する。コールバック URL 全体を貼れば [pixivLoginCodeOrNull] で抽出する。
- */
-@Composable
-private fun DesktopWebLoginDialog(
-    onDismiss: () -> Unit,
-    onComplete: (String) -> Unit,
-) {
-    var input by remember { mutableStateOf("") }
-    val clipboard =
-        java.awt.Toolkit
-            .getDefaultToolkit()
-            .systemClipboard
-    AppDialog(
-        show = true,
-        title = "Pixiv ログイン",
-        summary = "ブラウザでログインし、リダイレクト先 URL を貼り付けてください。",
-        onDismissRequest = onDismiss,
-    ) {
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            TextField(
-                value = input,
-                onValueChange = { input = it },
-                label = "コールバック URL または code",
-                useLabelAsPlaceholder = true,
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-                keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Uri),
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Button(
-                    onClick = {
-                        runCatching {
-                            if (clipboard.isDataFlavorAvailable(java.awt.datatransfer.DataFlavor.stringFlavor)) {
-                                input = clipboard.getData(java.awt.datatransfer.DataFlavor.stringFlavor) as? String ?: ""
-                            }
-                        }
-                    },
-                ) { Text("貼り付け") }
-                Button(
-                    onClick = {
-                        val code = pixivLoginCodeOrNull(input.trim()) ?: input.trim()
-                        if (code.isNotBlank()) {
-                            onComplete(code)
-                            onDismiss()
-                        }
-                    },
-                    colors = ButtonDefaults.buttonColorsPrimary(),
-                ) { Text("ログイン") }
-            }
-        }
-    }
 }
 
 /** デスクトップのテーマ。設定のライト / ダーク / システムに追従する Miuix テーマ。 */
@@ -630,13 +514,30 @@ fun rememberDesktopAppPlatformScreens(deps: JvmViewModelDeps): AppPlatformScreen
                 settings: AppSettings,
                 viewModel: IllustiaViewModelCore,
                 onBack: () -> Unit,
-            ) = DownloadSettingsScreen(
-                settings = settings,
-                viewModel = viewModel.asDownloadSettingsActions(),
-                onBack = onBack,
-                saveLocation = File(System.getProperty("user.home"), "Palleria/Downloads").absolutePath,
-                onPickSaveLocation = {},
-            )
+            ) {
+                val imageStore = deps.imageStore as JvmGallerySaver
+                var saveLocation by remember { mutableStateOf(imageStore.ensureTargetDir()) }
+                val onPickSaveLocation = {
+                    val chooser =
+                        javax.swing.JFileChooser(saveLocation).apply {
+                            fileSelectionMode = javax.swing.JFileChooser.DIRECTORIES_ONLY
+                            dialogTitle = "保存先フォルダを選択"
+                        }
+                    if (chooser.showOpenDialog(null) == javax.swing.JFileChooser.APPROVE_OPTION) {
+                        chooser.selectedFile?.let { dir ->
+                            imageStore.setTargetDir(dir)
+                            saveLocation = dir.absolutePath
+                        }
+                    }
+                }
+                DownloadSettingsScreen(
+                    settings = settings,
+                    viewModel = viewModel.asDownloadSettingsActions(),
+                    onBack = onBack,
+                    saveLocation = saveLocation,
+                    onPickSaveLocation = onPickSaveLocation,
+                )
+            }
 
             @Composable
             override fun Onboarding(

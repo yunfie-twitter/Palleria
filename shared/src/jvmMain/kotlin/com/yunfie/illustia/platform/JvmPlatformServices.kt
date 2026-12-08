@@ -221,8 +221,35 @@ class JvmMediaEncoder : MediaEncoder {
     }
 }
 
+/**
+ * デスクトップの保存先フォルダ。
+ *
+ * 既定は `~/Palleria/Downloads`。選び直したら `~/.palleria/download-dir.txt` に
+ * 絶対パスを書き残し、次回起動でもそこへ保存する。
+ */
+object JvmDownloadFolder {
+    private val base: File by lazy { File(System.getProperty("user.home"), ".palleria") }
+    private val configFile: File by lazy { File(base, "download-dir.txt") }
+
+    fun path(): String {
+        val saved = runCatching { configFile.takeIf { it.isFile }?.readText()?.trim() }.getOrNull()
+        return saved?.takeIf { it.isNotBlank() } ?: File(System.getProperty("user.home"), "Palleria/Downloads").absolutePath
+    }
+
+    fun set(dir: File) {
+        base.mkdirs()
+        configFile.writeText(dir.absolutePath)
+    }
+}
+
 class JvmGallerySaver : GallerySaver {
-    private val targetDir: File = File(System.getProperty("user.home"), "Palleria/Downloads")
+    private val targetDir: File get() = File(JvmDownloadFolder.path())
+
+    /** フォルダ未作成なら作ってから絶対パスを返す。 */
+    fun ensureTargetDir(): String = targetDir.apply { mkdirs() }.absolutePath
+
+    /** 保存先を切り替える。次の保存から [dir] に書き込む。 */
+    fun setTargetDir(dir: File) = JvmDownloadFolder.set(dir)
 
     override fun saveFromFile(
         sourcePath: String,

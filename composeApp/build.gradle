@@ -137,6 +137,28 @@ kotlin {
             implementation("org.jetbrains.kotlinx:kotlinx-coroutines-swing:1.11.0")
             // miuix 風のカスタムウィンドウ枠（キャプションバー・角丸・リサイズ・ウィンドウメニュー）。
             implementation libs.miuix.window
+
+            // PC 版の Pixiv ログインは JavaFX の WebView（SwingPanel 経由）で行う。
+            // OpenJFX は Gradle メタデータでプラットフォーム variant を公開しておらず、
+            // classifier 付き jar を自分で選ぶ必要がある。CI は JDK 21 なので 21 系に合わせる。
+            def javafxVersion = "21.0.13.1"
+            def javafxOs = System.getProperty("os.name").toLowerCase()
+            def javafxPlatform =
+                javafxOs.contains("windows") ? "win"
+                    : javafxOs.contains("mac") ? "mac"
+                        : "linux"
+            def javafxClassifier = javafxPlatform == "linux" ? "" : javafxPlatform
+            def javafxJar = { String module ->
+                javafxClassifier.isEmpty()
+                    ? "org.openjfx:${module}:${javafxVersion}"
+                    : "org.openjfx:${module}:${javafxVersion}:${javafxClassifier}"
+            }
+            implementation javafxJar("javafx-base")
+            implementation javafxJar("javafx-graphics")
+            implementation javafxJar("javafx-controls")
+            implementation javafxJar("javafx-media")
+            implementation javafxJar("javafx-web")
+            implementation javafxJar("javafx-swing")
         }
 
         commonTest.dependencies {
