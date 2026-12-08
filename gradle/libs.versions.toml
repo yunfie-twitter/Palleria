@@ -29,8 +29,12 @@ serialization = "1.13.0"
 datetime = "0.8.0"
 navigation3 = "1.1.4"
 biometric = "1.4.0-beta01"
-miuix = "0.9.3"
-miuix-blur = "0.9.4"
+# miuix は Compose 1.12.2 / Kotlin 2.4.21 に一致する 0.9.5-beta01 系に揃える。
+# miuix-window は 0.9.5-beta01 以降にしか存在せず、miuix-ui 0.9.5-beta01 を要求するため。
+miuix = "0.9.5-beta01"
+# navigation3-ui は 0.9.5 系を公開していないため 0.9.3 のまま。
+miuix-navigation3 = "0.9.3"
+miuix-blur = "0.9.5-beta01"
 # miuix-glass は廃止（miuix-ui 0.9.5-beta01 を引き込み、0.9.3 系と ABI 不整合になるため）。
 shizuku = "13.1.5"
 kotest = "6.2.7"
@@ -95,7 +99,8 @@ miuix-preference = { module = "top.yukonga.miuix.kmp:miuix-preference", version.
 miuix-icons = { module = "top.yukonga.miuix.kmp:miuix-icons", version.ref = "miuix" }
 miuix-squircle = { module = "top.yukonga.miuix.kmp:miuix-squircle", version.ref = "miuix" }
 miuix-blur = { module = "top.yukonga.miuix.kmp:miuix-blur", version.ref = "miuix-blur" }
-miuix-navigation3-ui = { module = "top.yukonga.miuix.kmp:miuix-navigation3-ui", version.ref = "miuix" }
+miuix-navigation3-ui = { module = "top.yukonga.miuix.kmp:miuix-navigation3-ui", version.ref = "miuix-navigation3" }
+miuix-window = { module = "top.yukonga.miuix.kmp:miuix-window", version.ref = "miuix" }
 shizuku-api = { module = "dev.rikka.shizuku:api", version.ref = "shizuku" }
 shizuku-provider = { module = "dev.rikka.shizuku:provider", version.ref = "shizuku" }
 kotest-runner = { module = "io.kotest:kotest-runner-junit5", version.ref = "kotest" }

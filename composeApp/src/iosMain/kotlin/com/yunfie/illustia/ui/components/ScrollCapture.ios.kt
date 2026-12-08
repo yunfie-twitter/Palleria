@@ -9,3 +9,7 @@ import androidx.compose.ui.Modifier
  */
 @Composable
 actual fun Modifier.scrollCaptureEnabled(): Modifier = this
+
+/** iOS はマウスホイール入力を使わないため加速度スクロールは適用しない。 */
+@Composable
+actual fun Modifier.wheelAcceleration(): Modifier = this

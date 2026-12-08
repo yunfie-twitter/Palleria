@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -25,12 +24,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.ColorPainter
-import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
+import androidx.compose.ui.window.rememberWindowState
 import androidx.navigation3.runtime.NavKey
-import com.yunfie.illustia.data.pixivLoginCodeOrNull
 import com.yunfie.illustia.models.LoadState
 import com.yunfie.illustia.models.NovelPreview
 import com.yunfie.illustia.models.NovelTextContent
@@ -38,6 +36,7 @@ import com.yunfie.illustia.platform.AppInfo
 import com.yunfie.illustia.platform.AppServices
 import com.yunfie.illustia.platform.ComposeStringProvider
 import com.yunfie.illustia.platform.DocumentIo
+import com.yunfie.illustia.platform.JvmGallerySaver
 import com.yunfie.illustia.settings.AppSettings
 import com.yunfie.illustia.ui.app.AppHostServices
 import com.yunfie.illustia.ui.app.AppPlatformScreens
@@ -55,7 +54,6 @@ import com.yunfie.illustia.ui.app.TabUiState
 import com.yunfie.illustia.ui.app.mainTabs
 import com.yunfie.illustia.ui.app.startupTabFor
 import com.yunfie.illustia.ui.app.visibleTabs
-import com.yunfie.illustia.ui.components.AppDialog
 import com.yunfie.illustia.ui.screens.AboutActions
 import com.yunfie.illustia.ui.screens.AboutScreen
 import com.yunfie.illustia.ui.screens.AppLockSetupScreen
@@ -72,6 +70,7 @@ import com.yunfie.illustia.ui.screens.asLoginActions
 import com.yunfie.illustia.ui.screens.discord.DiscordRpcPlatform
 import com.yunfie.illustia.ui.screens.discord.DiscordSettingsScreen
 import com.yunfie.illustia.ui.screens.novel.reader.NovelReaderScreen
+import com.yunfie.illustia.ui.screens.showDesktopWebLoginWindow
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -85,39 +84,58 @@ import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.SnackbarHostState
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.theme.ColorSchemeMode
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.theme.ThemeController
+import top.yukonga.miuix.kmp.window.MiuixWindow
+import top.yukonga.miuix.kmp.window.MiuixWindowProperties
 import java.io.File
 
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 fun main() {
     // Linux では AWT/Swing の GUI が必須。ヘッドレス環境で起動されても描画できるよう明示する。
     System.setProperty("java.awt.headless", "false")
     application {
-        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
-        val strings = ComposeStringProvider()
-        com.yunfie.illustia.platform.AppStrings
-            .install(strings)
-        com.yunfie.illustia.data.RequestErrorStrings
-            .install(strings)
-        scope.launch { strings.preload() }
-        com.yunfie.illustia.platform.JvmImageLoader
-            .install()
-        val deps = JvmViewModelDeps(applicationScope = scope, strings = strings)
-        val viewModel = JvmIllustiaViewModel(deps)
-        Window(
-            onCloseRequest = {
-                viewModel.dispose()
-                scope.cancel()
-                exitApplication()
-            },
-            title = "Palleria",
-        ) {
-            App(viewModel, deps)
+        // application {} の本文は再コンポーズされ得るため、ViewModel とスコープは remember で保持する。
+        val env =
+            remember {
+                val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+                val strings = ComposeStringProvider()
+                com.yunfie.illustia.platform.AppStrings
+                    .install(strings)
+                com.yunfie.illustia.data.RequestErrorStrings
+                    .install(strings)
+                scope.launch { strings.preload() }
+                com.yunfie.illustia.platform.JvmImageLoader
+                    .install()
+                val deps = JvmViewModelDeps(applicationScope = scope, strings = strings)
+                DesktopAppEnv(scope, deps, JvmIllustiaViewModel(deps))
+            }
+        // ウィンドウ装飾（キャプションバー・角丸）が miuix テーマの色を使うため、
+        // ウィンドウ自体をテーマで包む。
+        val state by env.viewModel.uiState.collectAsState()
+        DesktopTheme(state.settings) {
+            MiuixWindow(
+                onCloseRequest = {
+                    env.viewModel.dispose()
+                    env.scope.cancel()
+                    exitApplication()
+                },
+                title = "Palleria",
+                state = rememberWindowState(width = 1280.dp, height = 860.dp),
+                properties = MiuixWindowProperties.default(minSize = DpSize(480.dp, 360.dp)),
+            ) {
+                App(env.viewModel, env.deps)
+            }
         }
     }
 }
+
+private class DesktopAppEnv(
+    val scope: CoroutineScope,
+    val deps: JvmViewModelDeps,
+    val viewModel: JvmIllustiaViewModel,
+)
 
 @Composable
 fun App(
@@ -186,12 +204,6 @@ fun App(
             viewModel.refreshShortsFeed()
         }
         previousTab = selectedTab
-    }
-
-    // Web ログインはブラウザを開き、戻ってきたコールバック URL を貼り付けて完了する。
-    LaunchedEffect(state.webLoginRequest) {
-        val request = state.webLoginRequest ?: return@LaunchedEffect
-        openInBrowser(request.authorizationUrl)
     }
 
     // カードのタップはコールバック内で直接プッシュし、状態の往復を待たない。
@@ -287,88 +299,80 @@ fun App(
 
     SnackbarMessageEffect(viewModel, snackbarHostState, backStack.lastOrNull())
 
-    DesktopTheme(settings) {
-        CompositionLocalProvider(
-            LocalAppHostServices provides hostServices,
-            LocalTabUiState provides tabUiState,
+    CompositionLocalProvider(
+        LocalAppHostServices provides hostServices,
+        LocalTabUiState provides tabUiState,
+    ) {
+        ProvideDesktopPlatform(
+            viewModel = viewModel,
+            proxyBaseUrl = settings.pixivImageProxyBaseUrl,
+            strings = deps.strings,
         ) {
-            ProvideDesktopPlatform(
+            RootScaffold(
+                appState = appState,
                 viewModel = viewModel,
-                proxyBaseUrl = settings.pixivImageProxyBaseUrl,
-                strings = deps.strings,
-            ) {
-                RootScaffold(
-                    appState = appState,
-                    viewModel = viewModel,
-                    repository = viewModel.repositoryForUi,
-                    platformScreens = platformScreens,
-                    backStack = backStack,
-                    detailSnapshots = detailSnapshots,
-                    searchSnapshots = searchSnapshots,
-                    tabs = tabs,
-                    visibleTabs = visibleTabs,
-                    selectedTab = selectedTab,
-                    pagerState = pagerState,
-                    visitedTabs = visitedTabs.value,
-                    onTabPageVisited = { page -> if (page !in visitedTabs.value) visitedTabs.value = visitedTabs.value + page },
-                    homeScrollBehavior = homeScrollBehavior,
-                    artworkPopSettling = false,
-                    artworkEnterSettling = false,
-                    showTokenLogin = showTokenLogin,
-                    onShowTokenLoginChange = { showTokenLogin = it },
-                    selectedWatchlistSeriesId = selectedWatchlistSeriesIds.lastOrNull(),
-                    onSelectedWatchlistSeriesIdChange = { seriesId ->
-                        if (seriesId == null) {
-                            if (selectedWatchlistSeriesIds.isNotEmpty()) {
-                                selectedWatchlistSeriesIds.removeAt(selectedWatchlistSeriesIds.lastIndex)
-                            }
-                        } else {
-                            selectedWatchlistSeriesIds.add(seriesId)
+                repository = viewModel.repositoryForUi,
+                platformScreens = platformScreens,
+                backStack = backStack,
+                detailSnapshots = detailSnapshots,
+                searchSnapshots = searchSnapshots,
+                tabs = tabs,
+                visibleTabs = visibleTabs,
+                selectedTab = selectedTab,
+                pagerState = pagerState,
+                visitedTabs = visitedTabs.value,
+                onTabPageVisited = { page -> if (page !in visitedTabs.value) visitedTabs.value = visitedTabs.value + page },
+                homeScrollBehavior = homeScrollBehavior,
+                artworkPopSettling = false,
+                artworkEnterSettling = false,
+                showTokenLogin = showTokenLogin,
+                onShowTokenLoginChange = { showTokenLogin = it },
+                selectedWatchlistSeriesId = selectedWatchlistSeriesIds.lastOrNull(),
+                onSelectedWatchlistSeriesIdChange = { seriesId ->
+                    if (seriesId == null) {
+                        if (selectedWatchlistSeriesIds.isNotEmpty()) {
+                            selectedWatchlistSeriesIds.removeAt(selectedWatchlistSeriesIds.lastIndex)
                         }
-                    },
-                    selectedCommentTarget = selectedCommentTarget,
-                    onSelectedCommentTargetChange = { selectedCommentTarget = it },
-                    searchFocusRequest = 0,
-                    onSearchFocusHandled = {},
-                    viewerRefreshRequest = 0,
-                    snackbarHostState = snackbarHostState,
-                    isDesktopDevice = true,
-                    onNavigate = { route -> backStack.add(route) },
-                    onPopRoute = { if (backStack.size > 1) backStack.removeAt(backStack.lastIndex) },
-                    onSearchTag = { word -> backStack.add(AppRoute.TagSearch(word)) },
-                    onTabSelected = { index, tab ->
-                        selectedTab = tab
-                        if (index !in visitedTabs.value) visitedTabs.value = visitedTabs.value + index
-                        coroutineScope.launch { pagerState.animateScrollToPage(index) }
-                    },
-                    onNavigateRailTab = { tab, index ->
-                        if (backStack.lastOrNull() != AppRoute.Main) {
-                            backStack.clear()
-                            backStack.add(AppRoute.Main)
-                            selectedWatchlistSeriesIds.clear()
-                        }
-                        selectedTab = tab
-                        if (index !in visitedTabs.value) visitedTabs.value = visitedTabs.value + index
-                        coroutineScope.launch { pagerState.animateScrollToPage(index) }
-                    },
-                )
-            }
-            CenteredErrorMessageEffect(viewModel)
-            if (state.webLoginRequest != null) {
-                DesktopWebLoginDialog(
-                    onDismiss = viewModel::closeWebLogin,
-                    onComplete = { code -> viewModel.completeWebLogin(code) },
-                )
-            }
+                    } else {
+                        selectedWatchlistSeriesIds.add(seriesId)
+                    }
+                },
+                selectedCommentTarget = selectedCommentTarget,
+                onSelectedCommentTargetChange = { selectedCommentTarget = it },
+                searchFocusRequest = 0,
+                onSearchFocusHandled = {},
+                viewerRefreshRequest = 0,
+                snackbarHostState = snackbarHostState,
+                isDesktopDevice = true,
+                onNavigate = { route -> backStack.add(route) },
+                onPopRoute = { if (backStack.size > 1) backStack.removeAt(backStack.lastIndex) },
+                onSearchTag = { word -> backStack.add(AppRoute.TagSearch(word)) },
+                onTabSelected = { index, tab ->
+                    selectedTab = tab
+                    if (index !in visitedTabs.value) visitedTabs.value = visitedTabs.value + index
+                    coroutineScope.launch { pagerState.animateScrollToPage(index) }
+                },
+                onNavigateRailTab = { tab, index ->
+                    if (backStack.lastOrNull() != AppRoute.Main) {
+                        backStack.clear()
+                        backStack.add(AppRoute.Main)
+                        selectedWatchlistSeriesIds.clear()
+                    }
+                    selectedTab = tab
+                    if (index !in visitedTabs.value) visitedTabs.value = visitedTabs.value + index
+                    coroutineScope.launch { pagerState.animateScrollToPage(index) }
+                },
+            )
         }
-    }
-}
-
-private fun openInBrowser(url: String) {
-    runCatching {
-        val desktop = java.awt.Desktop.getDesktop()
-        if (desktop.isSupported(java.awt.Desktop.Action.BROWSE)) {
-            desktop.browse(java.net.URI(url))
+        CenteredErrorMessageEffect(viewModel)
+        val webLoginRequest = state.webLoginRequest
+        LaunchedEffect(webLoginRequest) {
+            val request = webLoginRequest ?: return@LaunchedEffect
+            showDesktopWebLoginWindow(
+                authorizationUrl = request.authorizationUrl,
+                onDismiss = { viewModel.closeWebLogin() },
+                onComplete = { code -> viewModel.completeWebLogin(code) },
+            )
         }
     }
 }
@@ -400,63 +404,6 @@ private fun CenteredErrorMessageEffect(viewModel: JvmIllustiaViewModel) {
         message = centeredError,
         onDismiss = viewModel::clearCenteredError,
     )
-}
-
-/**
- * デスクトップの Web ログイン。
- *
- * Custom Tabs が無いため、ブラウザで開いたのち、リダイレクト先 URL に含まれる `code=` を
- * 貼り付けて完了する。コールバック URL 全体を貼れば [pixivLoginCodeOrNull] で抽出する。
- */
-@Composable
-private fun DesktopWebLoginDialog(
-    onDismiss: () -> Unit,
-    onComplete: (String) -> Unit,
-) {
-    var input by remember { mutableStateOf("") }
-    val clipboard =
-        java.awt.Toolkit
-            .getDefaultToolkit()
-            .systemClipboard
-    AppDialog(
-        show = true,
-        title = "Pixiv ログイン",
-        summary = "ブラウザでログインし、リダイレクト先 URL を貼り付けてください。",
-        onDismissRequest = onDismiss,
-    ) {
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            TextField(
-                value = input,
-                onValueChange = { input = it },
-                label = "コールバック URL または code",
-                useLabelAsPlaceholder = true,
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-                keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Uri),
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Button(
-                    onClick = {
-                        runCatching {
-                            if (clipboard.isDataFlavorAvailable(java.awt.datatransfer.DataFlavor.stringFlavor)) {
-                                input = clipboard.getData(java.awt.datatransfer.DataFlavor.stringFlavor) as? String ?: ""
-                            }
-                        }
-                    },
-                ) { Text("貼り付け") }
-                Button(
-                    onClick = {
-                        val code = pixivLoginCodeOrNull(input.trim()) ?: input.trim()
-                        if (code.isNotBlank()) {
-                            onComplete(code)
-                            onDismiss()
-                        }
-                    },
-                    colors = ButtonDefaults.buttonColorsPrimary(),
-                ) { Text("ログイン") }
-            }
-        }
-    }
 }
 
 /** デスクトップのテーマ。設定のライト / ダーク / システムに追従する Miuix テーマ。 */
@@ -567,13 +514,30 @@ fun rememberDesktopAppPlatformScreens(deps: JvmViewModelDeps): AppPlatformScreen
                 settings: AppSettings,
                 viewModel: IllustiaViewModelCore,
                 onBack: () -> Unit,
-            ) = DownloadSettingsScreen(
-                settings = settings,
-                viewModel = viewModel.asDownloadSettingsActions(),
-                onBack = onBack,
-                saveLocation = File(System.getProperty("user.home"), "Palleria/Downloads").absolutePath,
-                onPickSaveLocation = {},
-            )
+            ) {
+                val imageStore = deps.imageStore as JvmGallerySaver
+                var saveLocation by remember { mutableStateOf(imageStore.ensureTargetDir()) }
+                val onPickSaveLocation = {
+                    val chooser =
+                        javax.swing.JFileChooser(saveLocation).apply {
+                            fileSelectionMode = javax.swing.JFileChooser.DIRECTORIES_ONLY
+                            dialogTitle = "保存先フォルダを選択"
+                        }
+                    if (chooser.showOpenDialog(null) == javax.swing.JFileChooser.APPROVE_OPTION) {
+                        chooser.selectedFile?.let { dir ->
+                            imageStore.setTargetDir(dir)
+                            saveLocation = dir.absolutePath
+                        }
+                    }
+                }
+                DownloadSettingsScreen(
+                    settings = settings,
+                    viewModel = viewModel.asDownloadSettingsActions(),
+                    onBack = onBack,
+                    saveLocation = saveLocation,
+                    onPickSaveLocation = onPickSaveLocation,
+                )
+            }
 
             @Composable
             override fun Onboarding(

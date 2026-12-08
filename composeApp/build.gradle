@@ -73,7 +73,12 @@ compose.resources {
 kotlin {
     androidLibrary {
         namespace = "com.yunfie.illustia.compose"
-        compileSdk = 37
+        // miuix 0.9.5-beta01 の AAR が API 37.2 以上でのコンパイルを要求する。
+        compileSdk {
+            version = release(37) {
+                minorApiLevel = 2
+            }
+        }
         minSdk = 24
     }
 
@@ -130,8 +135,32 @@ kotlin {
             implementation libs.coil.compose
             implementation libs.coil.network.okhttp
             implementation("org.jetbrains.kotlinx:kotlinx-coroutines-swing:1.11.0")
-            // Compose Desktop 1.12 系の skiko に合わせ、squircle だけ新しい版を使う。
-            implementation("top.yukonga.miuix.kmp:miuix-squircle:0.9.5-beta01")
+            // miuix 風のカスタムウィンドウ枠（キャプションバー・角丸・リサイズ・ウィンドウメニュー）。
+            implementation libs.miuix.window
+
+            // PC 版の Pixiv ログインは JavaFX の WebView（SwingPanel 経由）で行う。
+            // OpenJFX は Gradle メタデータでプラットフォーム variant を公開しておらず、
+            // classifier 付き jar を自分で選ぶ必要がある。linux も classifier なしでは
+            // jar が存在しない（os-x86_64 / os-aarch64）ため、必ず classifier を付ける。
+            // CI は JDK 21 なので 21 系に合わせる。
+            def javafxVersion = "21.0.13.1"
+            def javafxOs = System.getProperty("os.name").toLowerCase()
+            def javafxArch = System.getProperty("os.arch").toLowerCase()
+            def javafxClassifier =
+                javafxOs.contains("windows") ? "win"
+                    : javafxOs.contains("mac") ? "mac"
+                        : (javafxArch.contains("aarch64") || javafxArch.contains("arm"))
+                            ? "linux-aarch64"
+                            : "linux"
+            def javafxJar = { String module ->
+                "org.openjfx:${module}:${javafxVersion}:${javafxClassifier}"
+            }
+            implementation javafxJar("javafx-base")
+            implementation javafxJar("javafx-graphics")
+            implementation javafxJar("javafx-controls")
+            implementation javafxJar("javafx-media")
+            implementation javafxJar("javafx-web")
+            implementation javafxJar("javafx-swing")
         }
 
         commonTest.dependencies {
