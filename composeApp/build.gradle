@@ -188,9 +188,13 @@ compose.desktop {
             modules("java.naming", "java.sql", "jdk.crypto.ec")
 
             def osName = System.getProperty("os.name").toLowerCase()
+            // インストーラーとアプリメニューのアイコンは Palleria のロゴにする。
+            // iconFile は各 OS のブロックに設定する（Windows: .ico, macOS: .icns, Linux: .png）。
+            def desktopIcons = layout.projectDirectory.dir("src/desktopMain/resources")
             if (osName.contains("windows")) {
                 targetFormats(TargetFormat.Msi)
                 windows {
+                    iconFile.set(desktopIcons.file("palleria.ico"))
                     // 既定でスタートメニュー/デスクトップにショートカットを作る。
                     menu = true
                     shortcut = true
@@ -202,6 +206,7 @@ compose.desktop {
             } else if (osName.contains("linux")) {
                 targetFormats(TargetFormat.Deb, TargetFormat.Rpm, TargetFormat.AppImage)
                 linux {
+                    iconFile.set(desktopIcons.file("palleria.png"))
                     // .desktop エントリとアイコンを作る。アプリメニューの分類は画像ビューア。
                     shortcut = true
                     menuGroup = "Graphics"
@@ -214,6 +219,9 @@ compose.desktop {
                 }
             } else {
                 targetFormats(TargetFormat.Dmg)
+                macOS {
+                    iconFile.set(desktopIcons.file("palleria.icns"))
+                }
             }
         }
     }

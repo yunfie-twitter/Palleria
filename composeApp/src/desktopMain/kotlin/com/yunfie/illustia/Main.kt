@@ -23,7 +23,10 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.graphics.painter.ColorPainter
+import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.application
@@ -79,6 +82,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import org.jetbrains.skia.Image
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
@@ -122,6 +126,7 @@ fun main() {
                     exitApplication()
                 },
                 title = "Palleria",
+                icon = palleriaWindowIcon(),
                 state = rememberWindowState(width = 1280.dp, height = 860.dp),
                 properties = MiuixWindowProperties.default(minSize = DpSize(480.dp, 360.dp)),
             ) {
@@ -130,6 +135,22 @@ fun main() {
         }
     }
 }
+
+/**
+ * ウィンドウ（タスクバー/タイトルバー）に表示するアイコン。
+ * `desktopMain/resources/palleria.png` をバンドルし、起動時に読み込む。
+ * 読み込めない場合は null を返し、OS 既定のアイコンにフォールバックする。
+ */
+@Composable
+private fun palleriaWindowIcon(): Painter? =
+    remember {
+        runCatching {
+            val resource = object {}.javaClass.getResourceAsStream("/palleria.png")!!
+            val bytes = resource.use { it.readBytes() }
+            val image = Image.makeFromEncoded(bytes)
+            BitmapPainter(image.toComposeImageBitmap())
+        }.getOrNull()
+    }
 
 private class DesktopAppEnv(
     val scope: CoroutineScope,
@@ -302,6 +323,7 @@ fun App(
     CompositionLocalProvider(
         LocalAppHostServices provides hostServices,
         LocalTabUiState provides tabUiState,
+        LocalAppIconPainter provides palleriaWindowIcon(),
     ) {
         ProvideDesktopPlatform(
             viewModel = viewModel,
