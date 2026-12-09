@@ -123,16 +123,22 @@ fun AppNavHost(
     onTabSelected: (Int, AppTab) -> Unit,
 ) {
     val hostServices = LocalAppHostServices.current
-    val effectiveSmoothTransitions =
-        appState.settings.smoothTransitions && hostServices.supportsRichAnimations()
+    // ページ遷移のスライドは軽量（単なる平行移動）なので、端末性能ではなくユーザー設定だけで
+    // 有効/無効を決める。以前はここに supportsRichAnimations() を AND していたため、
+    // MEDIUM_LOW 以下の端末では作品ページ・検索結果の遷移が tween(0) になり
+    // 「パッと切り替わる」状態になっていた。重い共有要素/ブラーだけを性能ゲートに残す。
+    val effectiveSmoothTransitions = appState.settings.smoothTransitions
     val artworkMetadata =
         remember(effectiveSmoothTransitions) {
             artworkPageTransitionMetadata(effectiveSmoothTransitions)
         }
     // Off by default. The experimental shared-element path also needs rich animations, so a device
     // that cannot animate does not pay for the extra lookahead pass.
+    val richAnimationsSupported = hostServices.supportsRichAnimations()
     val sharedArtworkTransitionsEnabled =
-        appState.settings.isFeatureEnabled(FeatureFlag.SharedElementTransitions) && effectiveSmoothTransitions
+        appState.settings.isFeatureEnabled(FeatureFlag.SharedElementTransitions) &&
+            effectiveSmoothTransitions &&
+            richAnimationsSupported
     val entryProvider =
         entryProvider<NavKey> {
             entry(AppRoute.Main) {
