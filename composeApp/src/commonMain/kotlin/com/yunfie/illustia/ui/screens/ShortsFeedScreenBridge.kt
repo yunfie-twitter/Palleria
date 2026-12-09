@@ -23,7 +23,12 @@ fun ShortsFeedScreen(
 
                 override fun loadMoreShortsFeed() = viewModel.loadMoreShortsFeed()
 
-                override fun updateShortsFeedCurrentIllust(illustId: Long) = viewModel.updateShortsFeedCurrentIllust(illustId)
+                override fun updateShortsFeedCurrentIllust(
+                    illustId: Long,
+                    dwellMs: Long,
+                    swipeSpeed: Double,
+                    bookmarked: Boolean,
+                ) = viewModel.updateShortsFeedCurrentIllust(illustId, dwellMs, swipeSpeed, bookmarked)
 
                 override fun openIllust(illust: Illust) = viewModel.openIllust(illust)
 
@@ -33,6 +38,7 @@ fun ShortsFeedScreen(
                     viewModel.toggleBookmark(illust)
                     // まだブックマークしていない（＝これからいいねする）なら関連作品を混ぜる。
                     if (!illust.isBookmarked) {
+                        viewModel.recordShortsFeedBookmark(illust)
                         viewModel.mixRelatedIntoShortsFeed(illust)
                     }
                 }

@@ -1175,11 +1175,16 @@ abstract class IllustiaAuthFeedModule(
             settings.viewHistory
                 .filter { it.isBookmarked }
                 .mapTo(HashSet()) { it.artistId }
+        val now =
+            com.yunfie.illustia.platform
+                .currentTimeMillis()
         return ShortsFeedContext(
             favoriteTags = settings.favoriteTags.mapTo(HashSet()) { it.lowercase() },
             likedArtistIds = likedArtists,
             seenIds = (settings.seenFeedIllusts + state.shortsFeedItems.map { it.id }).toHashSet(),
             historyIds = settings.viewHistory.mapTo(HashSet()) { it.id },
+            nowEpochDay = (now / 86_400_000L),
+            tasteSignals = feedTasteSignals(),
         )
     }
 
@@ -1218,8 +1223,17 @@ abstract class IllustiaAuthFeedModule(
         }
     }
 
-    fun updateShortsFeedCurrentIllust(illustId: Long) {
+    fun updateShortsFeedCurrentIllust(
+        illustId: Long,
+        dwellMs: Long = 0L,
+        swipeSpeed: Double = 0.0,
+        bookmarked: Boolean = false,
+    ) {
+        val illust = _uiState.value.shortsFeedItems.firstOrNull { it.id == illustId }
         _uiState.update { it.copy(shortsFeedCurrentIllustId = illustId) }
+        if (illust != null) {
+            observeFeedSignal(illust, dwellMs, swipeSpeed, bookmarked)
+        }
     }
 
     fun loadMoreShortsFeed() {
@@ -1245,6 +1259,12 @@ abstract class IllustiaAuthFeedModule(
             }
             warmSmartCache(_uiState.value.shortsFeedItems.takeLast(_uiState.value.settings.smartCacheItemCount))
         }
+    }
+
+    /** ショートフィードでいいねした作品を、セッションと長期プロファイルに強い好みとして記録する。 */
+    fun recordShortsFeedBookmark(illust: Illust) {
+        feedSession.recordBookmark(illust)
+        observeFeedSignal(illust, dwellMs = 0L, swipeSpeed = 0.0, bookmarked = true)
     }
 
     /** いいね（ブックマーク）した作品の関連作品を、現在位置の直後からフィードに混ぜる。 */

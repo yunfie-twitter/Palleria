@@ -1,6 +1,7 @@
 package com.yunfie.illustia
 
 import com.yunfie.illustia.models.Illust
+import kotlin.math.exp
 import kotlin.math.ln
 import kotlin.random.Random
 
@@ -17,11 +18,13 @@ fun interleaveIllusts(
     }
 
 /**
- * ショートフィードの並び替えに使う興味シグナル。
+ * フィードの並び替えに使う興味シグナル。
  *
  * [favoriteTags] は小文字化済みのタグ、[likedArtistIds] はブックマーク済み作品の作家、
  * [seenIds] は既に一度でもフィードに出した作品、[historyIds] は閲覧履歴の作品。
  * すべて既存の設定・状態から作れるため、追加の通信は要らない。
+ *
+ * [nowEpochDay] を渡すと作品の新しさ（createDate）で加点・減点する。null なら無効。
  */
 class ShortsFeedContext(
     val favoriteTags: Set<String>,
@@ -32,39 +35,109 @@ class ShortsFeedContext(
     val maxPerArtist: Int = 3,
     /** この件数以内に同じ作家・タグが再登場すると減点する。 */
     val diversityWindow: Int = 5,
+    /** 新しさ評価の基準日（1970-01-01 からの日数）。null なら新しさを使わない。 */
+    val nowEpochDay: Long? = null,
+    /** 長期プロファイル＋セッション文脈。null なら従来のシグナルだけで並べる。 */
+    val tasteSignals: com.yunfie.illustia.feed.FeedTasteSignals? = null,
 )
 
 private const val W_FAVORITE_TAG = 1.6
+private const val W_ARTIST_MATCH = 2.2
 private const val W_LIKED_ARTIST = 2.2
 private const val W_POPULARITY = 1.1
+private const val W_COMMENTS = 0.35
+private const val W_BOOKMARK_BOOST = 1.4
+private const val W_RECENCY = 2.0
 private const val W_HISTORY = 0.9
 private const val W_SEEN_PENALTY = 1.6
 private const val W_ARTIST_REPEAT = 4.0
 private const val W_TAG_REPEAT = 1.6
 private const val W_JITTER = 0.7
 
+/** 長期プロファイル・セッション文脈の重み。 */
+private const val W_TASTE_TAG = 1.2
+private const val W_TASTE_ARTIST = 1.0
+private const val W_TIME_SLOT = 0.5
+private const val W_MODE = 0.9
+private const val W_MODE_RECENCY = 0.6
+private const val W_R18 = 0.7
+
 /** 直近すぎる同一作家への追加ペナルティ（直前ほど強い）。 */
 private const val W_ARTIST_ADJACENT = 3.0
 
+/** 新しさの減衰の速さ（1 日あたり）。小さいほど長く評価される。 */
+private const val RECENCY_HALF_LIFE_DAYS = 10.0
+
 /** 人気度は対数で頭打ちにして、桁違いのバズ作品が並びを独占しないようにする。 */
 private fun Illust.popularityScore(): Double = ln(1.0 + totalBookmarks.coerceAtLeast(0))
+
+private fun Illust.commentScore(): Double = totalComments?.let { ln(1.0 + it.coerceAtLeast(0)) } ?: 0.0
+
+/**
+ * "2024-01-02T03:04:05+09:00" のような Pixiv の createDate から
+ * 「1970-01-01 からの経過日数」を厳密に計算せず近似で返す（暦計算の重みを避ける）。
+ * 解析できなければ null。
+ */
+private fun Illust.createdEpochDayApprox(): Long? {
+    if (createDate.length < 10) return null
+    val year = createDate.substring(0, 4).toIntOrNull() ?: return null
+    val month = createDate.substring(5, 7).toIntOrNull() ?: return null
+    val day = createDate.substring(8, 10).toIntOrNull() ?: return null
+    if (month !in 1..12 || day !in 1..31) return null
+    // 年月日を 365.2425 日/年で近似した通日。順序比較にのみ使うので十分。
+    val monthDays = longArrayOf(0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334)
+    val leapDays = if (month > 2 && isLeapYear(year)) 1 else 0
+    val daysFromEpochYears = (year - 1970) * 365L + (year - 1969) / 4 - (year - 1901) / 100 + (year - 1601) / 400
+    return daysFromEpochYears + monthDays[month - 1] + (day - 1) + leapDays
+}
+
+private fun isLeapYear(year: Int): Boolean = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0)
+
+/** 新しい作品ほど大きな値（0..[W_RECENCY]）。[nowEpochDay] が無ければ 0。 */
+private fun Illust.recencyScore(nowEpochDay: Long?): Double {
+    if (nowEpochDay == null) return 0.0
+    val created = createdEpochDayApprox() ?: return 0.0
+    val ageDays = (nowEpochDay - created).coerceAtLeast(0)
+    return W_RECENCY * exp(-ageDays / RECENCY_HALF_LIFE_DAYS)
+}
 
 private fun Illust.score(context: ShortsFeedContext): Double {
     var score = 0.0
     if (tags.any { it.lowercase() in context.favoriteTags }) score += W_FAVORITE_TAG
     if (artistId in context.likedArtistIds) score += W_LIKED_ARTIST
     score += W_POPULARITY * popularityScore()
+    score += W_COMMENTS * commentScore()
+    if (isBookmarked) score += W_BOOKMARK_BOOST
+    score += recencyScore(context.nowEpochDay)
     if (id in context.historyIds) {
         // 履歴は「また見たい」シグナル。既読でも再登場させるため seen 減点は付けない。
         score += W_HISTORY
     } else if (id in context.seenIds) {
         score -= W_SEEN_PENALTY
     }
+    context.tasteSignals?.let { signals ->
+        // 長期プロファイル（タグ・作者・時間帯）とセッション文脈（探索/濃いモード）を加味する。
+        score += W_TASTE_TAG * signals.tagAffinity(this)
+        score += W_TASTE_ARTIST * signals.artistAffinity(this)
+        score += W_TIME_SLOT * signals.timeSlotAffinity()
+        val mode = signals.modeWeight()
+        if (mode != 0.0) {
+            // 探索モード(-1)では未閲覧・新作を、濃いモード(+1)では好み一致を重くする。
+            if (id !in context.seenIds) score += W_MODE * mode
+            score += W_MODE_RECENCY * mode * (recencyScore(context.nowEpochDay) / W_RECENCY)
+        }
+        // R-18 好み: プロファイルの傾向と作品の一致度。
+        val r18 = signals.profile.r18Affinity
+        if (r18 != 0.0) score += W_R18 * (if (isR18) r18 else -r18 * 0.3)
+    }
     return score
 }
 
 /** 先頭タグ（無ければ null）を多様性のキーにする。 */
 private fun Illust.primaryTag(): String? = tags.firstOrNull()?.lowercase()
+
+/** 作品の全タグ（小文字）を多様性判定用に返す。 */
+private fun Illust.tagSet(): Set<String> = tags.mapTo(HashSet(tags.size)) { it.lowercase() }
 
 /**
  * 候補を興味シグナルで並べ替える。

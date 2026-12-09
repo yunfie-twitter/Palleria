@@ -68,3 +68,23 @@ subprojects {
         }
     }
 }
+
+// 1 コマンドで全ターゲットのコンパイルと静的解析を通す検証タスク。
+// `gradlew verify` は起動・設定キャッシュ解決を 1 回で済ませ、CI と同じ観点を
+// ローカルで素早く確認できる（個別に gradlew を何度も叩くより速い）。
+// Compose Desktop のパッケージングや署名は含めない（純粋なコンパイル＋lint）。
+tasks.register("verify") {
+    group = "verification"
+    description = "全ターゲット（Android / Desktop / Shared）のコンパイルと ktlint をまとめて実行する。"
+    // mayRunAfter で順序を固定しつつ、設定キャッシュで各モジュールのタスクパスを解決する。
+    dependsOn(
+        ":androidApp:compileDebugKotlin",
+        ":composeApp:compileKotlinDesktop",
+        ":shared:compileKotlinJvm",
+        ":shared:jvmTest",
+        ":shared:ktlintCheck",
+        ":composeApp:ktlintCheck",
+        ":androidApp:ktlintCheck",
+    )
+}
+

@@ -94,15 +94,23 @@ fun ShortsFeedScreen(
 
     LaunchedEffect(pagerState, items) {
         var isFirstCollection = true
+        var lastChangeNanos = 0L
+        var lastPage = pagerState.currentPage
         snapshotFlow { pagerState.currentPage }
             .distinctUntilChanged()
             .collect { page ->
+                val nowNanos = System.nanoTime()
+                val dwellMs = if (lastChangeNanos == 0L) 0L else (nowNanos - lastChangeNanos) / 1_000_000L
+                val pageDelta = kotlin.math.abs(page - lastPage)
+                val swipeSpeed = if (dwellMs > 0L) pageDelta * 1000.0 / dwellMs else 0.0
+                lastChangeNanos = nowNanos
+                lastPage = page
                 if (!isFirstCollection) {
                     performHaptic(AppHapticEffect.Toggle)
                 }
                 isFirstCollection = false
                 items.getOrNull(page)?.let {
-                    actions.updateShortsFeedCurrentIllust(it.id)
+                    actions.updateShortsFeedCurrentIllust(it.id, dwellMs, swipeSpeed)
                 }
             }
     }
