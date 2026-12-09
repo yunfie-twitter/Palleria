@@ -8,7 +8,12 @@ interface ShortsFeedActions {
 
     fun loadMoreShortsFeed()
 
-    fun updateShortsFeedCurrentIllust(illustId: Long)
+    fun updateShortsFeedCurrentIllust(
+        illustId: Long,
+        dwellMs: Long = 0L,
+        swipeSpeed: Double = 0.0,
+        bookmarked: Boolean = false,
+    )
 
     fun openIllust(illust: Illust)
 

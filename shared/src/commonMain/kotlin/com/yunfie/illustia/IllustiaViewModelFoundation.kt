@@ -5,6 +5,7 @@ import com.yunfie.illustia.data.IllustiaRepositoryApi
 import com.yunfie.illustia.data.PixivApiException
 import com.yunfie.illustia.data.isPixivRateLimited
 import com.yunfie.illustia.data.proxyPixivImageUrl
+import com.yunfie.illustia.feed.observe
 import com.yunfie.illustia.models.HomeFeedKind
 import com.yunfie.illustia.models.Illust
 import com.yunfie.illustia.models.LoadState
@@ -246,6 +247,23 @@ abstract class IllustiaViewModelFoundation(
     protected var pendingNativeIntentEvent: NativeIntentEvent? = null
     private val settingsUpdateLock = SynchronizedObject()
     private val settingsPersistenceRequests = Channel<SettingsPersistenceRequest>(Channel.UNLIMITED)
+
+    /** ショートフィード推薦の長期プロファイル（専用ストアに永続化）。 */
+    protected val feedProfileStore: com.yunfie.illustia.feed.FeedProfileStore by lazy {
+        com.yunfie.illustia.feed
+            .FeedProfileStore(fileSystem, "${appPaths.cacheDir()}/feed-profile") {
+                com.yunfie.illustia.platform
+                    .currentTimeMillis()
+            }
+    }
+
+    @Volatile
+    protected var feedProfile: com.yunfie.illustia.feed.FeedProfile? = null
+
+    /** ショートフィードのセッション文脈（プロセス内のみ）。 */
+    protected val feedSession =
+        com.yunfie.illustia.feed
+            .FeedSessionState()
 
     protected companion object {
         val RECOMMENDED_TAG_CACHE_TTL_MILLIS = 30L * 60L * 1000L
@@ -553,6 +571,60 @@ abstract class IllustiaViewModelFoundation(
     protected suspend fun List<Illust>.preferUnseenFeedItems(settings: AppSettings): List<Illust> {
         val seen = settings.seenFeedIllusts.toHashSet()
         return if (seen.isEmpty()) this else sortedBy { it.id in seen }
+    }
+
+    /** 長期プロファイルを読み込む（未ロードならディスクから、無ければ空から作る）。 */
+    @Synchronized
+    protected fun ensureFeedProfile(): com.yunfie.illustia.feed.FeedProfile {
+        feedProfile?.let { return it }
+        val now =
+            com.yunfie.illustia.platform
+                .currentTimeMillis()
+        val loaded =
+            feedProfileStore.read() ?: com.yunfie.illustia.feed.FeedProfile
+                .empty(now)
+        feedProfile = loaded
+        return loaded
+    }
+
+    /**
+     * 1 作品ぶんの嗜好観測を長期プロファイルへ畳み込み、永続化を予約する。
+     * [dwellMs] と [swipeSpeed] はセッション状態にも反映する。
+     */
+    protected fun observeFeedSignal(
+        illust: Illust?,
+        dwellMs: Long,
+        swipeSpeed: Double,
+        bookmarked: Boolean,
+    ) {
+        val now =
+            com.yunfie.illustia.platform
+                .currentTimeMillis()
+        val skipped = illust != null && !bookmarked && dwellMs < com.yunfie.illustia.feed.FeedSessionState.SKIP_DWELL_MS
+        feedSession.recordView(illust, dwellMs, swipeSpeed, bookmarked)
+        if (illust != null) {
+            synchronized(settingsUpdateLock) {
+                val current = ensureFeedProfile()
+                feedProfile = current.observe(illust, now, dwellMs, bookmarked = bookmarked, skipped = skipped)
+            }
+            viewModelScope.launch(Dispatchers.Default) {
+                runCatching { feedProfileStore.write(ensureFeedProfile()) }
+            }
+        }
+    }
+
+    /** ランカー向けに、現在の長期プロファイル＋セッション文脈を束ねる。 */
+    protected fun feedTasteSignals(): com.yunfie.illustia.feed.FeedTasteSignals {
+        val now =
+            com.yunfie.illustia.platform
+                .currentTimeMillis()
+        return com.yunfie.illustia.feed.FeedTasteSignals(
+            profile = ensureFeedProfile(),
+            session = feedSession,
+            timeBucket =
+                com.yunfie.illustia.feed
+                    .timeBucketIndex(now),
+        )
     }
 
     protected fun queueSettingsPersistence(
