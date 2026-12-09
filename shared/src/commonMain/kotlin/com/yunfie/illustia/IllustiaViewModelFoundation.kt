@@ -98,6 +98,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withContext
+import kotlin.concurrent.Volatile
 
 private const val MIN_SMART_CACHE_PREFETCH = 4
 private const val MAX_SMART_CACHE_PREFETCH = 16
@@ -574,18 +575,18 @@ abstract class IllustiaViewModelFoundation(
     }
 
     /** 長期プロファイルを読み込む（未ロードならディスクから、無ければ空から作る）。 */
-    @Synchronized
-    protected fun ensureFeedProfile(): com.yunfie.illustia.feed.FeedProfile {
-        feedProfile?.let { return it }
-        val now =
-            com.yunfie.illustia.platform
-                .currentTimeMillis()
-        val loaded =
-            feedProfileStore.read() ?: com.yunfie.illustia.feed.FeedProfile
-                .empty(now)
-        feedProfile = loaded
-        return loaded
-    }
+    protected fun ensureFeedProfile(): com.yunfie.illustia.feed.FeedProfile =
+        synchronized(settingsUpdateLock) {
+            feedProfile?.let { return it }
+            val now =
+                com.yunfie.illustia.platform
+                    .currentTimeMillis()
+            val loaded =
+                feedProfileStore.read() ?: com.yunfie.illustia.feed.FeedProfile
+                    .empty(now)
+            feedProfile = loaded
+            loaded
+        }
 
     /**
      * 1 作品ぶんの嗜好観測を長期プロファイルへ畳み込み、永続化を予約する。
