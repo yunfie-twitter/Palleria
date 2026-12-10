@@ -101,6 +101,7 @@ import com.yunfie.illustia.resources.user_tab_info
 import com.yunfie.illustia.resources.user_tab_related
 import com.yunfie.illustia.resources.user_tab_works
 import com.yunfie.illustia.settings.AppSettings
+import com.yunfie.illustia.ui.components.AppSegmentedTabRow
 import com.yunfie.illustia.ui.components.AutoLoadMoreEffect
 import com.yunfie.illustia.ui.components.AvatarImage
 import com.yunfie.illustia.ui.components.CenteredErrorState
@@ -135,7 +136,6 @@ import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.DropdownEntry
 import top.yukonga.miuix.kmp.basic.DropdownItem
 import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.TabRowWithContour
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.blur.LayerBackdrop
 import top.yukonga.miuix.kmp.icon.MiuixIcons
@@ -799,7 +799,7 @@ internal fun UserProfileTabs(
             stringResource(Res.string.user_tab_info),
         )
     val currentSelectedTab = selectedTabProvider?.invoke() ?: selectedTab
-    TabRowWithContour(
+    AppSegmentedTabRow(
         modifier = modifier.fillMaxWidth(),
         tabs = tabs,
         selectedTabIndex = currentSelectedTab,
