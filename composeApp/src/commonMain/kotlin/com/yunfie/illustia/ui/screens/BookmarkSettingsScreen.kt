@@ -32,6 +32,7 @@ import com.yunfie.illustia.resources.bookmark_skip_confirm_on_detail
 import com.yunfie.illustia.resources.bookmark_skip_confirm_on_detail_desc
 import com.yunfie.illustia.resources.follow_visibility
 import com.yunfie.illustia.settings.AppSettings
+import com.yunfie.illustia.ui.components.AppTopAppBar
 import com.yunfie.illustia.ui.components.BackNavigationHandler
 import com.yunfie.illustia.ui.components.DividerLine
 import com.yunfie.illustia.ui.components.ElevatedPanel
@@ -43,7 +44,6 @@ import com.yunfie.illustia.ui.screens.bookmark.BookmarkSettingsActions
 import org.jetbrains.compose.resources.stringResource
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
-import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Back
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -59,7 +59,7 @@ fun BookmarkSettingsScreen(
     Scaffold(
         containerColor = MiuixTheme.colorScheme.surface,
         topBar = {
-            TopAppBar(
+            AppTopAppBar(
                 title = stringResource(Res.string.bookmark_settings_title),
                 largeTitle = stringResource(Res.string.bookmark_settings_title),
                 scrollBehavior = scrollBehavior,

@@ -1,6 +1,8 @@
 package com.yunfie.illustia.ui.components
 
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
+import top.yukonga.miuix.kmp.blur.Backdrop
 
 /**
  * アプリウィンドウが SystemUI / キーボードに覆われているか。
@@ -16,3 +18,26 @@ val LocalTabPageActive = compositionLocalOf<() -> Boolean> { { true } }
 
 /** 端末がハードウェアぼかしをサポートするか。 */
 val LocalHardwareBlurSupported = compositionLocalOf<Boolean> { false }
+
+/**
+ * 実験的機能フラグ「Miuix Glass」がユーザーによって有効化されているか。
+ *
+ * true のとき主要 UI を miuix-glass のガラス調コンポーネントへ切り替える。
+ * 実際にガラスを描くには [LocalHardwareBlurSupported] も true である必要があり、
+ * 非対応端末では各コンポーネント側で通常の Miuix 表示へフォールバックする。
+ */
+val LocalMiuixGlassEnabled = compositionLocalOf<Boolean> { false }
+
+/**
+ * アプリ全体で Miuix Glass を描画してよいか（フラグ ON かつハードウェアブラー対応）。
+ */
+val LocalMiuixGlassActive: Boolean
+    @Composable get() = LocalMiuixGlassEnabled.current && LocalHardwareBlurSupported.current
+
+/**
+ * ガラス UI がサンプリングするアプリ背面のバックドロップ。
+ *
+ * ルートの [AppBackdropHost] がページ本体を録画したものを提供する。null のときガラス UI は
+ * 各コンポーネント既定の不透明フォールバック色で描画される（ブラー無し）。
+ */
+val LocalAppBackdrop = compositionLocalOf<Backdrop?> { null }

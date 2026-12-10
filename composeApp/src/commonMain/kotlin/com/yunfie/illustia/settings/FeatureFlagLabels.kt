@@ -29,6 +29,8 @@ import com.yunfie.illustia.resources.flag_liquid_glass_follow_button_desc
 import com.yunfie.illustia.resources.flag_liquid_glass_follow_button_title
 import com.yunfie.illustia.resources.flag_manga_adaptive_preload_desc
 import com.yunfie.illustia.resources.flag_manga_adaptive_preload_title
+import com.yunfie.illustia.resources.flag_miuix_glass_desc
+import com.yunfie.illustia.resources.flag_miuix_glass_title
 import com.yunfie.illustia.resources.flag_miuix_quick_peek_desc
 import com.yunfie.illustia.resources.flag_miuix_quick_peek_title
 import com.yunfie.illustia.resources.flag_navigation_customization_desc
@@ -106,6 +108,7 @@ val FeatureFlag.titleRes: StringResource
             FeatureFlag.MiuixQuickPeek -> Res.string.flag_miuix_quick_peek_title
             FeatureFlag.TagMenuRedesign -> Res.string.flag_tag_menu_redesign_title
             FeatureFlag.HideEmptyCommentSendButton -> Res.string.flag_hide_empty_comment_send_button_title
+            FeatureFlag.MiuixGlass -> Res.string.flag_miuix_glass_title
         }
 
 val FeatureFlag.descRes: StringResource
@@ -144,4 +147,5 @@ val FeatureFlag.descRes: StringResource
             FeatureFlag.MiuixQuickPeek -> Res.string.flag_miuix_quick_peek_desc
             FeatureFlag.TagMenuRedesign -> Res.string.flag_tag_menu_redesign_desc
             FeatureFlag.HideEmptyCommentSendButton -> Res.string.flag_hide_empty_comment_send_button_desc
+            FeatureFlag.MiuixGlass -> Res.string.flag_miuix_glass_desc
         }

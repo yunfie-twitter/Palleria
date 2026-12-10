@@ -65,6 +65,7 @@ import com.yunfie.illustia.resources.data_view_history
 import com.yunfie.illustia.resources.data_view_history_badge
 import com.yunfie.illustia.resources.data_watchlist_tags
 import com.yunfie.illustia.resources.data_watchlist_tags_badge
+import com.yunfie.illustia.ui.components.AppTopAppBar
 import com.yunfie.illustia.ui.components.BackNavigationHandler
 import com.yunfie.illustia.ui.components.DividerLine
 import com.yunfie.illustia.ui.components.ElevatedPanel
@@ -80,7 +81,6 @@ import org.jetbrains.compose.resources.stringResource
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Back
 import top.yukonga.miuix.kmp.icon.extended.Background
@@ -142,7 +142,7 @@ fun AppDataScreen(
         modifier = Modifier.semantics { paneTitle = pageTitle },
         containerColor = MiuixTheme.colorScheme.surface,
         topBar = {
-            TopAppBar(
+            AppTopAppBar(
                 title = pageTitle,
                 largeTitle = pageTitle,
                 scrollBehavior = scrollBehavior,

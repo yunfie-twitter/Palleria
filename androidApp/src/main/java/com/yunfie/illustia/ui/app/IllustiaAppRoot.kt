@@ -869,6 +869,8 @@ internal fun IllustiaAppRoot(viewModel: IllustiaViewModel) {
         LocalAppHapticMode provides effectiveHapticMode,
         com.yunfie.illustia.ui.components.LocalHardwareBlurSupported provides
             (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S),
+        com.yunfie.illustia.ui.components.LocalMiuixGlassEnabled provides
+            settings.isFeatureEnabled(FeatureFlag.MiuixGlass),
         com.yunfie.illustia.ui.components.LocalAppHapticEffect provides
             rememberPlatformHapticAction(),
         com.yunfie.illustia.ui.components.LocalHapticsSupported provides hapticsSupported,
@@ -995,104 +997,108 @@ internal fun IllustiaAppRoot(viewModel: IllustiaViewModel) {
                 platformHapticFeedback
             },
     ) {
-        Box(
-            modifier =
-                Modifier
-                    .fillMaxSize()
-                    .appNavigationScrim()
-                    .nestedScroll(scrollRenderingConnection)
-                    .then(
-                        if (effectiveHapticMode == AppHapticMode.Off) Modifier else Modifier.scrollEndHaptic(),
-                    ),
+        com.yunfie.illustia.ui.components.AppBackdropHost(
+            enabled = com.yunfie.illustia.ui.components.LocalMiuixGlassActive,
         ) {
-            if (showCommandPalette && paletteAvailable) {
-                CommandPalette(
-                    onDismiss = { showCommandPalette = false },
-                    onAction = handlePaletteAction,
-                )
-            }
-            if (!state.privacyLocked || state.isTransitioningToIllustia) {
-                RootScaffold(
-                    appState = appState,
-                    viewModel = viewModel,
-                    repository = viewModel.repositoryForUi,
-                    platformScreens = appPlatformScreens,
-                    backStack = backStack,
-                    detailSnapshots = detailSnapshots,
-                    searchSnapshots = searchSnapshots,
-                    tabs = tabs,
-                    visibleTabs = rootVisibleTabs,
-                    selectedTab = selectedTab,
-                    pagerState = pagerState,
-                    visitedTabs = visitedTabs.value,
-                    onTabPageVisited = { page -> if (page !in visitedTabs.value) visitedTabs.value = visitedTabs.value + page },
-                    homeScrollBehavior = homeScrollBehavior,
-                    artworkPopSettling = artworkPopSettling,
-                    artworkEnterSettling = artworkEnterSettling,
-                    showTokenLogin = showTokenLogin,
-                    onShowTokenLoginChange = { showTokenLogin = it },
-                    selectedWatchlistSeriesId = selectedWatchlistSeriesIds.lastOrNull(),
-                    onSelectedWatchlistSeriesIdChange = { seriesId ->
-                        if (seriesId == null) {
-                            if (selectedWatchlistSeriesIds.isNotEmpty()) {
-                                selectedWatchlistSeriesIds.removeAt(selectedWatchlistSeriesIds.lastIndex)
+            Box(
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .appNavigationScrim()
+                        .nestedScroll(scrollRenderingConnection)
+                        .then(
+                            if (effectiveHapticMode == AppHapticMode.Off) Modifier else Modifier.scrollEndHaptic(),
+                        ),
+            ) {
+                if (showCommandPalette && paletteAvailable) {
+                    CommandPalette(
+                        onDismiss = { showCommandPalette = false },
+                        onAction = handlePaletteAction,
+                    )
+                }
+                if (!state.privacyLocked || state.isTransitioningToIllustia) {
+                    RootScaffold(
+                        appState = appState,
+                        viewModel = viewModel,
+                        repository = viewModel.repositoryForUi,
+                        platformScreens = appPlatformScreens,
+                        backStack = backStack,
+                        detailSnapshots = detailSnapshots,
+                        searchSnapshots = searchSnapshots,
+                        tabs = tabs,
+                        visibleTabs = rootVisibleTabs,
+                        selectedTab = selectedTab,
+                        pagerState = pagerState,
+                        visitedTabs = visitedTabs.value,
+                        onTabPageVisited = { page -> if (page !in visitedTabs.value) visitedTabs.value = visitedTabs.value + page },
+                        homeScrollBehavior = homeScrollBehavior,
+                        artworkPopSettling = artworkPopSettling,
+                        artworkEnterSettling = artworkEnterSettling,
+                        showTokenLogin = showTokenLogin,
+                        onShowTokenLoginChange = { showTokenLogin = it },
+                        selectedWatchlistSeriesId = selectedWatchlistSeriesIds.lastOrNull(),
+                        onSelectedWatchlistSeriesIdChange = { seriesId ->
+                            if (seriesId == null) {
+                                if (selectedWatchlistSeriesIds.isNotEmpty()) {
+                                    selectedWatchlistSeriesIds.removeAt(selectedWatchlistSeriesIds.lastIndex)
+                                }
+                            } else {
+                                selectedWatchlistSeriesIds.add(seriesId)
                             }
-                        } else {
-                            selectedWatchlistSeriesIds.add(seriesId)
-                        }
-                    },
-                    selectedCommentTarget = selectedCommentTarget,
-                    onSelectedCommentTargetChange = { selectedCommentTarget = it },
-                    searchFocusRequest = searchFocusRequest,
-                    onSearchFocusHandled = { searchFocusRequest = 0 },
-                    viewerRefreshRequest = viewerRefreshRequest,
-                    snackbarHostState = snackbarHostState,
-                    isDesktopDevice = isDesktopDevice,
-                    onNavigate = ::navigate,
-                    onPopRoute = ::popRoute,
-                    onSearchTag = ::searchFromDetail,
-                    onTabSelected = { index, tab ->
-                        if (selectedTab == tab && pagerState.currentPage == index) {
-                            tabUiState.requestScrollToTop(tab)
-                        } else {
-                            selectedTab = tab
-                            coroutineScope.launch {
-                                pagerState.animateScrollToPage(index, animationSpec = tabScrollAnimationSpec)
+                        },
+                        selectedCommentTarget = selectedCommentTarget,
+                        onSelectedCommentTargetChange = { selectedCommentTarget = it },
+                        searchFocusRequest = searchFocusRequest,
+                        onSearchFocusHandled = { searchFocusRequest = 0 },
+                        viewerRefreshRequest = viewerRefreshRequest,
+                        snackbarHostState = snackbarHostState,
+                        isDesktopDevice = isDesktopDevice,
+                        onNavigate = ::navigate,
+                        onPopRoute = ::popRoute,
+                        onSearchTag = ::searchFromDetail,
+                        onTabSelected = { index, tab ->
+                            if (selectedTab == tab && pagerState.currentPage == index) {
+                                tabUiState.requestScrollToTop(tab)
+                            } else {
+                                selectedTab = tab
+                                coroutineScope.launch {
+                                    pagerState.animateScrollToPage(index, animationSpec = tabScrollAnimationSpec)
+                                }
+                                if (tab == AppTab.Bookmarks) viewModel.refreshBookmarks()
                             }
-                            if (tab == AppTab.Bookmarks) viewModel.refreshBookmarks()
-                        }
-                    },
-                    onNavigateRailTab = { tab, pageIndex ->
-                        viewModel.closeAccountSwitcher()
-                        val wasOnMain = backStack.lastOrNull() == AppRoute.Main
-                        if (!wasOnMain) {
-                            backStack.clear()
-                            backStack.add(AppRoute.Main)
-                            selectedWatchlistSeriesIds.clear()
-                        }
-                        if (wasOnMain && selectedTab == tab && pagerState.currentPage == pageIndex) {
-                            tabUiState.requestScrollToTop(tab)
-                        } else {
-                            selectedTab = tab
-                            coroutineScope.launch {
-                                pagerState.animateScrollToPage(pageIndex, animationSpec = tabScrollAnimationSpec)
+                        },
+                        onNavigateRailTab = { tab, pageIndex ->
+                            viewModel.closeAccountSwitcher()
+                            val wasOnMain = backStack.lastOrNull() == AppRoute.Main
+                            if (!wasOnMain) {
+                                backStack.clear()
+                                backStack.add(AppRoute.Main)
+                                selectedWatchlistSeriesIds.clear()
                             }
-                            if (tab == AppTab.Bookmarks) viewModel.refreshBookmarks()
-                        }
-                    },
-                )
-            } else {
-                CalculatorScreen(
-                    viewModel = viewModel,
-                    isTransitioning = false,
-                )
-            }
+                            if (wasOnMain && selectedTab == tab && pagerState.currentPage == pageIndex) {
+                                tabUiState.requestScrollToTop(tab)
+                            } else {
+                                selectedTab = tab
+                                coroutineScope.launch {
+                                    pagerState.animateScrollToPage(pageIndex, animationSpec = tabScrollAnimationSpec)
+                                }
+                                if (tab == AppTab.Bookmarks) viewModel.refreshBookmarks()
+                            }
+                        },
+                    )
+                } else {
+                    CalculatorScreen(
+                        viewModel = viewModel,
+                        isTransitioning = false,
+                    )
+                }
 
-            GlobalDownloadProgressBar(
-                viewModel = viewModel,
-                modifier = Modifier.align(Alignment.TopCenter),
-            )
-            CenteredErrorMessageEffect(viewModel = viewModel)
+                GlobalDownloadProgressBar(
+                    viewModel = viewModel,
+                    modifier = Modifier.align(Alignment.TopCenter),
+                )
+                CenteredErrorMessageEffect(viewModel = viewModel)
+            }
         }
     }
 }

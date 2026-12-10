@@ -214,6 +214,27 @@ fun HeaderIcon(
     contentDescription: String? = null,
 ) {
     val performHaptic = rememberHapticFeedbackAction()
+    if (LocalMiuixGlassActive) {
+        top.yukonga.miuix.kmp.glass.GlassIconButton(
+            onClick = {
+                if (onClick != null) {
+                    performHaptic(AppHapticEffect.Click)
+                    onClick()
+                }
+            },
+            backdrop = LocalAppBackdrop.current,
+            inheritTopBarMaterial = true,
+            modifier = modifier.then(if (onClick != null) Modifier.pointerHoverIcon(PointerIcon.Hand) else Modifier),
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = contentDescription,
+                tint = MiuixTheme.colorScheme.onBackground,
+                modifier = Modifier.size(24.dp),
+            )
+        }
+        return
+    }
     IconButton(
         onClick = {
             if (onClick != null) {

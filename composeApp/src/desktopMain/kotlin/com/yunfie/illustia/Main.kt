@@ -41,6 +41,8 @@ import com.yunfie.illustia.platform.ComposeStringProvider
 import com.yunfie.illustia.platform.DocumentIo
 import com.yunfie.illustia.platform.JvmGallerySaver
 import com.yunfie.illustia.settings.AppSettings
+import com.yunfie.illustia.settings.FeatureFlag
+import com.yunfie.illustia.settings.isFeatureEnabled
 import com.yunfie.illustia.ui.app.AppHostServices
 import com.yunfie.illustia.ui.app.AppPlatformScreens
 import com.yunfie.illustia.ui.app.AppRoute
@@ -333,6 +335,8 @@ fun App(
         LocalAppHostServices provides hostServices,
         LocalTabUiState provides tabUiState,
         LocalAppIconPainter provides palleriaWindowIcon(),
+        com.yunfie.illustia.ui.components.LocalMiuixGlassEnabled provides
+            settings.isFeatureEnabled(FeatureFlag.MiuixGlass),
     ) {
         ProvideDesktopPlatform(
             viewModel = viewModel,

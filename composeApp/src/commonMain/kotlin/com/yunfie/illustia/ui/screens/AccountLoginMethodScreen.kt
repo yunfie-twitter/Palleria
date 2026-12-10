@@ -26,6 +26,7 @@ import com.yunfie.illustia.resources.account_add_token_description
 import com.yunfie.illustia.resources.account_add_web_description
 import com.yunfie.illustia.resources.account_token_login
 import com.yunfie.illustia.resources.account_web_login
+import com.yunfie.illustia.ui.components.AppTopAppBar
 import com.yunfie.illustia.ui.components.BackNavigationHandler
 import com.yunfie.illustia.ui.components.HeaderIcon
 import com.yunfie.illustia.ui.components.miuixClickable
@@ -34,7 +35,6 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Back
 import top.yukonga.miuix.kmp.icon.extended.ChevronForward
@@ -55,7 +55,7 @@ fun AccountLoginMethodScreen(
     Scaffold(
         containerColor = MiuixTheme.colorScheme.surface,
         topBar = {
-            TopAppBar(
+            AppTopAppBar(
                 title = stringResource(Res.string.account_add_title),
                 largeTitle = stringResource(Res.string.account_add_title),
                 scrollBehavior = scrollBehavior,

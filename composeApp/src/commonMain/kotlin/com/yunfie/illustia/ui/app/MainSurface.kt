@@ -164,13 +164,15 @@ fun MainSurface(
         val isBlurEnabled = appState.settings.isFeatureEnabled(FeatureFlag.TopScrollBlur)
         val supportsBlur = hostServices.supportsBackgroundBlur()
         val navBackdrop = rememberLayerBackdrop()
+        val miuixGlassActive = com.yunfie.illustia.ui.components.LocalMiuixGlassActive
+        val appBackdrop = com.yunfie.illustia.ui.components.LocalAppBackdrop.current
 
         Scaffold(
             modifier = Modifier.nestedScroll(navigationScrollConnection),
             containerColor = MiuixTheme.colorScheme.surface,
             contentWindowInsets = WindowInsets(0),
             bottomBar = {
-                if (!useNavigationRail && appState.settings.navigationStyle == "standard" && !isBlurEnabled) {
+                if (!useNavigationRail && !miuixGlassActive && appState.settings.navigationStyle == "standard" && !isBlurEnabled) {
                     // NavigationBar 自身が surfaceContainer を塗るため、外側に背景 Box を重ねると
                     // 画面遷移中にバーの背後へ不透明な色が残る。追加の背景は持たせない。
                     AppNavigationBar(settings = appState.settings) {
@@ -192,10 +194,11 @@ fun MainSurface(
                 }
             },
         ) { paddingValues ->
-            // グラス調バー、または標準バーでのブラー有効時は、バーがコンテンツに重なるため
+            // ガラス調バー、または標準バーでのブラー有効時は、バーがコンテンツに重なるため
             // 下部パディングを 0 にして本文をバーの下まで伸ばす。
             val overlaysBottomBar =
-                (isBlurEnabled && !useNavigationRail && appState.settings.navigationStyle == "standard")
+                (isBlurEnabled && !useNavigationRail && appState.settings.navigationStyle == "standard") ||
+                    (miuixGlassActive && !useNavigationRail)
             Box(
                 modifier =
                     Modifier
@@ -365,7 +368,7 @@ fun MainSurface(
                     }
                 }
 
-                if (!useNavigationRail && appState.settings.navigationStyle == "standard" && isBlurEnabled) {
+                if (!useNavigationRail && !miuixGlassActive && appState.settings.navigationStyle == "standard" && isBlurEnabled) {
                     val surfaceContainer = MiuixTheme.colorScheme.surfaceContainer
                     val outline = MiuixTheme.colorScheme.outline
                     // `enabled` must not depend on SystemUiCovered here: at launch the window has no
@@ -425,7 +428,7 @@ fun MainSurface(
                     }
                 }
 
-                if (!useNavigationRail && appState.settings.navigationStyle in setOf("floating", "auto")) {
+                if (!useNavigationRail && !miuixGlassActive && appState.settings.navigationStyle in setOf("floating", "auto")) {
                     AnimatedVisibility(
                         visible = appState.settings.navigationStyle != "auto" || navigationVisible,
                         enter = fadeIn() + slideInVertically { it / 2 },
@@ -460,6 +463,32 @@ fun MainSurface(
                             }
                         }
                     }
+                }
+                if (!useNavigationRail && miuixGlassActive) {
+                    val glassItems =
+                        navigationTabs.map { tab ->
+                            top.yukonga.miuix.kmp.glass.GlassNavigationItem(
+                                icon = tab.icon,
+                                label = stringResource(tab.labelResId),
+                                contentDescription = stringResource(tab.labelResId),
+                            )
+                        }
+                    val selectedIndex = navigationTabs.indexOf(selectedTab).coerceAtLeast(0)
+                    top.yukonga.miuix.kmp.glass.GlassNavigationBar(
+                        items = glassItems,
+                        selectedIndex = selectedIndex,
+                        onSelect = { index ->
+                            val tab = navigationTabs.getOrNull(index) ?: return@GlassNavigationBar
+                            val pageIndex = tabs.indexOf(tab)
+                            performHaptic(com.yunfie.illustia.ui.components.AppHapticEffect.Click)
+                            navigationVisible = true
+                            viewModel.closeAccountSwitcher()
+                            onTabSelected(pageIndex, tab)
+                        },
+                        backdrop = appBackdrop,
+                        modifier = Modifier.align(Alignment.BottomCenter),
+                        visible = appState.settings.navigationStyle != "auto" || navigationVisible,
+                    )
                 }
             }
         }
