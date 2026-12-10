@@ -27,7 +27,7 @@ android {
         // CI overrides these for nightly builds. The literals below stay the source of
         // truth for releases: .github/scripts/release_pipeline.py parses them.
         versionCode = (System.getenv("BUILD_VERSION_CODE") ?: "234").toInteger()
-        versionName = System.getenv("BUILD_VERSION_NAME") ?: "7.7.0-beta.1"
+        versionName = System.getenv("BUILD_VERSION_NAME") ?: "7.7.0-beta.2"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
