@@ -37,7 +37,7 @@ val LocalMiuixGlassActive: Boolean
 /**
  * ガラス UI がサンプリングするアプリ背面のバックドロップ。
  *
- * ルートの [AppBackdropHost] がページ本体を録画したものを提供する。null のときガラス UI は
- * 各コンポーネント既定の不透明フォールバック色で描画される（ブラー無し）。
+ * [com.yunfie.illustia.ui.app.MainSurface] がタブ画面のページ本体を唯一の録画レイヤーとして
+ * 提供する。null のときガラス UI は各コンポーネント既定の不透明フォールバック色で描画される（ブラー無し）。
  */
 val LocalAppBackdrop = compositionLocalOf<Backdrop?> { null }

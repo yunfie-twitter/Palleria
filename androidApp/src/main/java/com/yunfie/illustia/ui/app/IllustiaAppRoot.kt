@@ -997,108 +997,104 @@ internal fun IllustiaAppRoot(viewModel: IllustiaViewModel) {
                 platformHapticFeedback
             },
     ) {
-        com.yunfie.illustia.ui.components.AppBackdropHost(
-            enabled = com.yunfie.illustia.ui.components.LocalMiuixGlassActive,
+        Box(
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .appNavigationScrim()
+                    .nestedScroll(scrollRenderingConnection)
+                    .then(
+                        if (effectiveHapticMode == AppHapticMode.Off) Modifier else Modifier.scrollEndHaptic(),
+                    ),
         ) {
-            Box(
-                modifier =
-                    Modifier
-                        .fillMaxSize()
-                        .appNavigationScrim()
-                        .nestedScroll(scrollRenderingConnection)
-                        .then(
-                            if (effectiveHapticMode == AppHapticMode.Off) Modifier else Modifier.scrollEndHaptic(),
-                        ),
-            ) {
-                if (showCommandPalette && paletteAvailable) {
-                    CommandPalette(
-                        onDismiss = { showCommandPalette = false },
-                        onAction = handlePaletteAction,
-                    )
-                }
-                if (!state.privacyLocked || state.isTransitioningToIllustia) {
-                    RootScaffold(
-                        appState = appState,
-                        viewModel = viewModel,
-                        repository = viewModel.repositoryForUi,
-                        platformScreens = appPlatformScreens,
-                        backStack = backStack,
-                        detailSnapshots = detailSnapshots,
-                        searchSnapshots = searchSnapshots,
-                        tabs = tabs,
-                        visibleTabs = rootVisibleTabs,
-                        selectedTab = selectedTab,
-                        pagerState = pagerState,
-                        visitedTabs = visitedTabs.value,
-                        onTabPageVisited = { page -> if (page !in visitedTabs.value) visitedTabs.value = visitedTabs.value + page },
-                        homeScrollBehavior = homeScrollBehavior,
-                        artworkPopSettling = artworkPopSettling,
-                        artworkEnterSettling = artworkEnterSettling,
-                        showTokenLogin = showTokenLogin,
-                        onShowTokenLoginChange = { showTokenLogin = it },
-                        selectedWatchlistSeriesId = selectedWatchlistSeriesIds.lastOrNull(),
-                        onSelectedWatchlistSeriesIdChange = { seriesId ->
-                            if (seriesId == null) {
-                                if (selectedWatchlistSeriesIds.isNotEmpty()) {
-                                    selectedWatchlistSeriesIds.removeAt(selectedWatchlistSeriesIds.lastIndex)
-                                }
-                            } else {
-                                selectedWatchlistSeriesIds.add(seriesId)
-                            }
-                        },
-                        selectedCommentTarget = selectedCommentTarget,
-                        onSelectedCommentTargetChange = { selectedCommentTarget = it },
-                        searchFocusRequest = searchFocusRequest,
-                        onSearchFocusHandled = { searchFocusRequest = 0 },
-                        viewerRefreshRequest = viewerRefreshRequest,
-                        snackbarHostState = snackbarHostState,
-                        isDesktopDevice = isDesktopDevice,
-                        onNavigate = ::navigate,
-                        onPopRoute = ::popRoute,
-                        onSearchTag = ::searchFromDetail,
-                        onTabSelected = { index, tab ->
-                            if (selectedTab == tab && pagerState.currentPage == index) {
-                                tabUiState.requestScrollToTop(tab)
-                            } else {
-                                selectedTab = tab
-                                coroutineScope.launch {
-                                    pagerState.animateScrollToPage(index, animationSpec = tabScrollAnimationSpec)
-                                }
-                                if (tab == AppTab.Bookmarks) viewModel.refreshBookmarks()
-                            }
-                        },
-                        onNavigateRailTab = { tab, pageIndex ->
-                            viewModel.closeAccountSwitcher()
-                            val wasOnMain = backStack.lastOrNull() == AppRoute.Main
-                            if (!wasOnMain) {
-                                backStack.clear()
-                                backStack.add(AppRoute.Main)
-                                selectedWatchlistSeriesIds.clear()
-                            }
-                            if (wasOnMain && selectedTab == tab && pagerState.currentPage == pageIndex) {
-                                tabUiState.requestScrollToTop(tab)
-                            } else {
-                                selectedTab = tab
-                                coroutineScope.launch {
-                                    pagerState.animateScrollToPage(pageIndex, animationSpec = tabScrollAnimationSpec)
-                                }
-                                if (tab == AppTab.Bookmarks) viewModel.refreshBookmarks()
-                            }
-                        },
-                    )
-                } else {
-                    CalculatorScreen(
-                        viewModel = viewModel,
-                        isTransitioning = false,
-                    )
-                }
-
-                GlobalDownloadProgressBar(
-                    viewModel = viewModel,
-                    modifier = Modifier.align(Alignment.TopCenter),
+            if (showCommandPalette && paletteAvailable) {
+                CommandPalette(
+                    onDismiss = { showCommandPalette = false },
+                    onAction = handlePaletteAction,
                 )
-                CenteredErrorMessageEffect(viewModel = viewModel)
             }
+            if (!state.privacyLocked || state.isTransitioningToIllustia) {
+                RootScaffold(
+                    appState = appState,
+                    viewModel = viewModel,
+                    repository = viewModel.repositoryForUi,
+                    platformScreens = appPlatformScreens,
+                    backStack = backStack,
+                    detailSnapshots = detailSnapshots,
+                    searchSnapshots = searchSnapshots,
+                    tabs = tabs,
+                    visibleTabs = rootVisibleTabs,
+                    selectedTab = selectedTab,
+                    pagerState = pagerState,
+                    visitedTabs = visitedTabs.value,
+                    onTabPageVisited = { page -> if (page !in visitedTabs.value) visitedTabs.value = visitedTabs.value + page },
+                    homeScrollBehavior = homeScrollBehavior,
+                    artworkPopSettling = artworkPopSettling,
+                    artworkEnterSettling = artworkEnterSettling,
+                    showTokenLogin = showTokenLogin,
+                    onShowTokenLoginChange = { showTokenLogin = it },
+                    selectedWatchlistSeriesId = selectedWatchlistSeriesIds.lastOrNull(),
+                    onSelectedWatchlistSeriesIdChange = { seriesId ->
+                        if (seriesId == null) {
+                            if (selectedWatchlistSeriesIds.isNotEmpty()) {
+                                selectedWatchlistSeriesIds.removeAt(selectedWatchlistSeriesIds.lastIndex)
+                            }
+                        } else {
+                            selectedWatchlistSeriesIds.add(seriesId)
+                        }
+                    },
+                    selectedCommentTarget = selectedCommentTarget,
+                    onSelectedCommentTargetChange = { selectedCommentTarget = it },
+                    searchFocusRequest = searchFocusRequest,
+                    onSearchFocusHandled = { searchFocusRequest = 0 },
+                    viewerRefreshRequest = viewerRefreshRequest,
+                    snackbarHostState = snackbarHostState,
+                    isDesktopDevice = isDesktopDevice,
+                    onNavigate = ::navigate,
+                    onPopRoute = ::popRoute,
+                    onSearchTag = ::searchFromDetail,
+                    onTabSelected = { index, tab ->
+                        if (selectedTab == tab && pagerState.currentPage == index) {
+                            tabUiState.requestScrollToTop(tab)
+                        } else {
+                            selectedTab = tab
+                            coroutineScope.launch {
+                                pagerState.animateScrollToPage(index, animationSpec = tabScrollAnimationSpec)
+                            }
+                            if (tab == AppTab.Bookmarks) viewModel.refreshBookmarks()
+                        }
+                    },
+                    onNavigateRailTab = { tab, pageIndex ->
+                        viewModel.closeAccountSwitcher()
+                        val wasOnMain = backStack.lastOrNull() == AppRoute.Main
+                        if (!wasOnMain) {
+                            backStack.clear()
+                            backStack.add(AppRoute.Main)
+                            selectedWatchlistSeriesIds.clear()
+                        }
+                        if (wasOnMain && selectedTab == tab && pagerState.currentPage == pageIndex) {
+                            tabUiState.requestScrollToTop(tab)
+                        } else {
+                            selectedTab = tab
+                            coroutineScope.launch {
+                                pagerState.animateScrollToPage(pageIndex, animationSpec = tabScrollAnimationSpec)
+                            }
+                            if (tab == AppTab.Bookmarks) viewModel.refreshBookmarks()
+                        }
+                    },
+                )
+            } else {
+                CalculatorScreen(
+                    viewModel = viewModel,
+                    isTransitioning = false,
+                )
+            }
+
+            GlobalDownloadProgressBar(
+                viewModel = viewModel,
+                modifier = Modifier.align(Alignment.TopCenter),
+            )
+            CenteredErrorMessageEffect(viewModel = viewModel)
         }
     }
 }
