@@ -46,11 +46,11 @@ import com.yunfie.illustia.resources.bookmark_tag_picker_tag_count
 import com.yunfie.illustia.resources.bookmark_tag_picker_work_tag
 import com.yunfie.illustia.resources.bookmark_tag_picker_work_tag_with_count
 import com.yunfie.illustia.ui.components.AppBottomSheet
-import com.yunfie.illustia.ui.components.AppSegmentedTabRow
 import org.jetbrains.compose.resources.stringResource
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
+import top.yukonga.miuix.kmp.basic.TabRowWithContour
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.icon.MiuixIcons
@@ -117,7 +117,7 @@ fun BookmarkTagPickerBottomSheet(
                     .padding(bottom = 12.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            AppSegmentedTabRow(
+            TabRowWithContour(
                 tabs =
                     listOf(
                         stringResource(Res.string.bookmark_tag_picker_public_tab),

@@ -284,6 +284,13 @@ class SettingsStore internal constructor(
         }
     }
 
+    /**
+     * 起動直後に同期的に読める画像キャッシュサイズ (MB)。
+     * Coil のシングルトンは最初の get より前に setSafe する必要があるため、
+     * コルーチンに頼らず onCreate 内で同期的に初期化するために使う。
+     */
+    internal fun readStartupImageCacheSizeMb(): Int = legacyPreferences.getInt(KEY_IMAGE_CACHE_SIZE_MB, 300)
+
     suspend fun readStartupWithRecentHistory(limit: Int = STARTUP_VIEW_HISTORY_LIMIT): AppSettings {
         ensureMigrated()
         return readAppSettingsImpl(dataStore, sensitivePreferences, dao, limit)

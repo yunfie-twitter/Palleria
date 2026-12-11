@@ -12,10 +12,10 @@ import androidx.compose.ui.unit.dp
 import com.yunfie.illustia.resources.Res
 import com.yunfie.illustia.resources.home_tab_feed
 import com.yunfie.illustia.resources.home_tab_following
-import com.yunfie.illustia.ui.components.AppSegmentedTabRow
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import top.yukonga.miuix.kmp.basic.TabRowDefaults
+import top.yukonga.miuix.kmp.basic.TabRowWithContour
 import top.yukonga.miuix.kmp.squircle.squircleBorder
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -76,7 +76,7 @@ fun HomeTabRow(
         } else {
             Modifier
         }
-    AppSegmentedTabRow(
+    TabRowWithContour(
         tabs = tabs,
         selectedTabIndex = selectedTabIndex,
         onTabSelected = onTabSelected,

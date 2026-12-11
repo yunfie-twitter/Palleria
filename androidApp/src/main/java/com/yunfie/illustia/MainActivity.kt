@@ -114,6 +114,7 @@ class MainActivity : FragmentActivity() {
     private companion object {
         const val LEGACY_STORAGE_PERMISSION_REQUEST_CODE = 25
         const val STARTUP_POST_WORK_DELAY_MS = 400L
+        const val CRASH_GUARD_STABLE_UPTIME_MS = 8_000L
         const val SPLASH_EXIT_ANIMATION_DURATION_MS = 140L
         const val SPLASH_MIN_ANIMATION_DURATION_MS = 60L
         const val SPLASH_ICON_EXIT_TARGET_SCALE = 1.15f
@@ -407,6 +408,11 @@ class MainActivity : FragmentActivity() {
                     kotlinx.coroutines.delay(STARTUP_POST_WORK_DELAY_MS)
                     viewModel.loadDeferredStartupData()
                     (application as IllustiaApplication).startPostStartupWork()
+                    // 起動直後のフレームだけでなく、レイアウト確定後もしばらく安定して動いていることを
+                    // 確認できたら「正常起動」とみなして連続クラッシュ判定をリセットする。
+                    // （ガラス UI のネイティブクラッシュは初回フレーム後に起きることがあるため）
+                    kotlinx.coroutines.delay(CRASH_GUARD_STABLE_UPTIME_MS)
+                    GlassCrashGuard.markHealthy(this@MainActivity)
                 }
             }
 

@@ -36,7 +36,6 @@ import com.yunfie.illustia.resources.dialog_reload
 import com.yunfie.illustia.resources.restrict_private
 import com.yunfie.illustia.resources.restrict_public
 import com.yunfie.illustia.settings.AppSettings
-import com.yunfie.illustia.ui.components.AppSegmentedTabRow
 import com.yunfie.illustia.ui.components.BackNavigationHandler
 import com.yunfie.illustia.ui.components.HeaderIcon
 import com.yunfie.illustia.ui.components.LoadingIndicator
@@ -45,6 +44,7 @@ import org.jetbrains.compose.resources.stringResource
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.SmallTopAppBar
+import top.yukonga.miuix.kmp.basic.TabRowWithContour
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.icon.MiuixIcons
@@ -86,7 +86,7 @@ fun BookmarkTagSortScreen(
         Column(
             modifier = Modifier.fillMaxSize().padding(padding),
         ) {
-            AppSegmentedTabRow(
+            TabRowWithContour(
                 tabs = listOf(stringResource(Res.string.restrict_public), stringResource(Res.string.restrict_private)),
                 selectedTabIndex = if (restrict == Restrict.Public) 0 else 1,
                 onTabSelected = { index -> coroutineScope.launch { pagerState.animateScrollToPage(index) } },

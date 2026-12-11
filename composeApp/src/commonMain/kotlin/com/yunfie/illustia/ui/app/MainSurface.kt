@@ -493,7 +493,10 @@ fun MainSurface(
                                 onTabSelected(pageIndex, tab)
                             },
                             backdrop = navBackdrop,
-                            modifier = Modifier.align(Alignment.BottomCenter),
+                            modifier =
+                                Modifier
+                                    .align(Alignment.BottomCenter)
+                                    .padding(horizontal = 12.dp),
                             visible = appState.settings.navigationStyle != "auto" || navigationVisible,
                         )
                     }

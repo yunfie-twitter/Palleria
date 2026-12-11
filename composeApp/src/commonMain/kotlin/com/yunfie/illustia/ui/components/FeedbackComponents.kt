@@ -301,16 +301,21 @@ fun OverlayIconCascadingDropdownMenu(
     contentColor: Color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.9f),
     contentDescription: String? = null,
     onPopupDismiss: (() -> Unit)? = null,
+    trigger: (@Composable (onClick: () -> Unit) -> Unit)? = null,
 ) {
     var expanded by remember { mutableStateOf(false) }
     Box(modifier = modifier) {
-        HeaderOverlayIcon(
-            icon = icon,
-            onClick = { expanded = true },
-            backgroundColor = backgroundColor,
-            contentColor = contentColor,
-            contentDescription = contentDescription,
-        )
+        if (trigger != null) {
+            trigger { expanded = true }
+        } else {
+            HeaderOverlayIcon(
+                icon = icon,
+                onClick = { expanded = true },
+                backgroundColor = backgroundColor,
+                contentColor = contentColor,
+                contentDescription = contentDescription,
+            )
+        }
         OverlayCascadingListPopup(
             show = expanded,
             entries = entries,

@@ -64,7 +64,6 @@ import com.yunfie.illustia.resources.watchlist_series_load_more
 import com.yunfie.illustia.settings.AppSettings
 import com.yunfie.illustia.settings.FeatureFlag
 import com.yunfie.illustia.settings.isFeatureEnabled
-import com.yunfie.illustia.ui.components.AppSegmentedTabRow
 import com.yunfie.illustia.ui.components.AutoLoadMoreEffect
 import com.yunfie.illustia.ui.components.AvatarImage
 import com.yunfie.illustia.ui.components.CenteredErrorState
@@ -104,6 +103,7 @@ import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.TabRowDefaults
+import top.yukonga.miuix.kmp.basic.TabRowWithContour
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.FavoritesFill
@@ -859,7 +859,7 @@ fun CompactBookmarkTabs(
         } else {
             Modifier
         }
-    AppSegmentedTabRow(
+    TabRowWithContour(
         tabs =
             listOf(
                 stringResource(Res.string.bookmark_tab_timeline),

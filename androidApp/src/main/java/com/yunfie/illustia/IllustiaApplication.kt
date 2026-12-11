@@ -87,10 +87,27 @@ class IllustiaApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         CrashHandler.instance.init(this)
+        // Coil のシングルトンは最初の get より前に setSafe する必要がある。他のコンポーネントや
+        // バックグラウンド処理が先行して get すると例外になるため、onCreate 内で同期的に初期化する。
+        val startupImageCacheSizeMb = settingsStore.readStartupImageCacheSizeMb()
+        SingletonImageLoader.setSafe { createImageLoader(startupImageCacheSizeMb) }
+        _imageLoaderReady.value = true
+        val glassForceDisabled = GlassCrashGuard.onAppStart(this)
         appScope.launch {
             val startupSettings = repository.readStartupSettings()
-            SingletonImageLoader.setSafe { createImageLoader(startupSettings.imageCacheSizeMb) }
-            _imageLoaderReady.value = true
+            if (glassForceDisabled && startupSettings.isFeatureEnabled(FeatureFlag.MiuixGlass)) {
+                // 連続クラッシュによりガラスを無効化したので、設定にも永続化しておく。
+                runCatching {
+                    val current = settingsStore.read()
+                    settingsStore.write(
+                        current.copy(
+                            featureFlags = current.featureFlags + (FeatureFlag.MiuixGlass.key to false),
+                        ),
+                    )
+                    // 永続化できたので、以降は settings のフラグだけで挙動が決まるように無効化フラグを解除。
+                    GlassCrashGuard.clearDisabled(this@IllustiaApplication)
+                }
+            }
             if (startupSettings.isFeatureEnabled(FeatureFlag.PreDnsSocketWarming)) {
                 com.yunfie.illustia.data.NetworkWarmer
                     .warmUp(sharedHttpClient, scope = appScope)
