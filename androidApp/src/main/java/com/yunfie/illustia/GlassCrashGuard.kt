@@ -44,7 +44,14 @@ object GlassCrashGuard {
         if (prefs.getInt(KEY_STARTUP_ATTEMPTS, 0) == 0 && !prefs.getBoolean(KEY_GLASS_DISABLED, false)) {
             return
         }
-        prefs.edit().putInt(KEY_STARTUP_ATTEMPTS, 0).apply()
+        // 正常起動に到達したら、試行回数だけでなく無効化フラグも解除する。
+        // これを消さないと、一度でも安全装置が働いた後は glass_disabled が true のまま残り、
+        // ユーザーが設定からガラスを再び有効化しても効かなくなってしまう。
+        prefs
+            .edit()
+            .putInt(KEY_STARTUP_ATTEMPTS, 0)
+            .putBoolean(KEY_GLASS_DISABLED, false)
+            .apply()
     }
 
     /** ガラスが安全装置により無効化されているか。 */

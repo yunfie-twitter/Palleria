@@ -86,10 +86,10 @@
 
         <meta-data
             android:name="io.sentry.dsn"
-            android:value="https://b2607da9caa6433b8e0718ebb46d3a2f@glitchtip.yunfi.f5.si/1" />
+            android:value="https://d7cdcfd471c647a9aff07a85059e77cd@app.glitchtip.com/30479" />
         <meta-data
             android:name="io.sentry.traces.sample-rate"
-            android:value="1.0" />
+            android:value="0.01" />
         <!-- Telemetry is opt-in. GlitchTipTelemetry initializes the SDK after consent. -->
         <meta-data
             android:name="io.sentry.auto-init"

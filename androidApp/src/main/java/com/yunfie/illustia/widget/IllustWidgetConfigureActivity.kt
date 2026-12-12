@@ -24,6 +24,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -58,6 +59,8 @@ import com.yunfie.illustia.resources.widget_illust_cancel
 import com.yunfie.illustia.resources.widget_illust_pick_page
 import com.yunfie.illustia.resources.widget_illust_title
 import com.yunfie.illustia.searchUiState
+import com.yunfie.illustia.ui.app.LocalTabUiState
+import com.yunfie.illustia.ui.app.TabUiState
 import com.yunfie.illustia.ui.components.AppBottomSheet
 import com.yunfie.illustia.ui.components.BottomSheetInsideMargin
 import com.yunfie.illustia.ui.components.CoilPixivImage
@@ -128,11 +131,13 @@ class IllustWidgetConfigureActivity : FragmentActivity() {
             val scope = rememberCoroutineScope()
             val scrollBehavior = MiuixScrollBehavior()
             val appContext = LocalContext.current
+            val tabUiState = remember { TabUiState() }
 
             MiuixTheme {
-                BackHandler {
-                    finish()
-                }
+                CompositionLocalProvider(LocalTabUiState provides tabUiState) {
+                    BackHandler {
+                        finish()
+                    }
 
                 if (!canShowWidgetConfigurator(state.settingsLoaded, state.appLocked, state.privacyLocked)) {
                     if (state.settingsLoaded && (state.appLocked || state.privacyLocked)) {
@@ -247,6 +252,7 @@ class IllustWidgetConfigureActivity : FragmentActivity() {
                             }
                         }
                     }
+                }
                 }
             }
         }
