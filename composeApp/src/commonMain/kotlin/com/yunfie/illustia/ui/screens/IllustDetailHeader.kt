@@ -41,6 +41,8 @@ import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
@@ -262,9 +264,10 @@ fun IllustDetailHeader(
         }
     }
 
+    val glassHeaderActive = com.yunfie.illustia.ui.components.LocalMiuixGlassActive
     val liquidGlassBackdrop =
         rememberLiquidGlassBackdrop(
-            enabled = liquidGlassButtons,
+            enabled = liquidGlassButtons || glassHeaderActive,
             backgroundColor = MiuixTheme.colorScheme.surfaceContainer,
         )
     Box(
@@ -498,7 +501,22 @@ fun IllustDetailHeader(
                     Color.Black.copy(alpha = 0.18f)
                 }
             val backLabel = stringResource(Res.string.action_back)
-            if (liquidGlassBackdrop != null) {
+            if (glassHeaderActive && liquidGlassBackdrop != null) {
+                top.yukonga.miuix.kmp.glass.GlassIconButton(
+                    onClick = {
+                        haptic(AppHapticEffect.Click)
+                        onBack()
+                    },
+                    backdrop = liquidGlassBackdrop,
+                    modifier = Modifier.pointerHoverIcon(PointerIcon.Hand),
+                ) {
+                    Icon(
+                        imageVector = MiuixIcons.Back,
+                        contentDescription = backLabel,
+                        tint = headerIconTint,
+                    )
+                }
+            } else if (liquidGlassBackdrop != null) {
                 LiquidGlassIconButton(
                     icon = MiuixIcons.Back,
                     contentDescription = backLabel,
@@ -691,7 +709,28 @@ fun IllustDetailHeader(
                         ),
                     )
                 }
-            if (liquidGlassBackdrop != null) {
+            if (glassHeaderActive && liquidGlassBackdrop != null) {
+                OverlayIconCascadingDropdownMenu(
+                    entries = menuEntries,
+                    contentDescription = moreLabel,
+                    trigger = { onOpen ->
+                        top.yukonga.miuix.kmp.glass.GlassIconButton(
+                            onClick = {
+                                haptic(AppHapticEffect.Click)
+                                onOpen()
+                            },
+                            backdrop = liquidGlassBackdrop,
+                            modifier = Modifier.pointerHoverIcon(PointerIcon.Hand),
+                        ) {
+                            Icon(
+                                imageVector = MiuixIcons.More,
+                                contentDescription = moreLabel,
+                                tint = headerIconTint,
+                            )
+                        }
+                    },
+                )
+            } else if (liquidGlassBackdrop != null) {
                 LiquidGlassOverflowMenu(
                     entries = menuEntries,
                     contentDescription = moreLabel,

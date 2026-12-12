@@ -61,6 +61,7 @@ import com.yunfie.illustia.resources.view_history_selected_count
 import com.yunfie.illustia.resources.view_history_show_search
 import com.yunfie.illustia.resources.view_history_sort_artist
 import com.yunfie.illustia.ui.components.AppHapticEffect
+import com.yunfie.illustia.ui.components.AppTopAppBar
 import com.yunfie.illustia.ui.components.BackNavigationHandler
 import com.yunfie.illustia.ui.components.EmptyState
 import com.yunfie.illustia.ui.components.HeaderIcon
@@ -86,7 +87,6 @@ import top.yukonga.miuix.kmp.basic.SearchBar
 import top.yukonga.miuix.kmp.basic.SmallTopAppBar
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Back
 import top.yukonga.miuix.kmp.icon.extended.Close
@@ -450,7 +450,7 @@ fun ViewHistoryScreen(
     Scaffold(
         containerColor = MiuixTheme.colorScheme.surface,
         topBar = {
-            TopAppBar(
+            AppTopAppBar(
                 title = stringResource(Res.string.more_view_history),
                 largeTitle = stringResource(Res.string.more_view_history),
                 subtitle = if (hasSelection) stringResource(Res.string.view_history_selected_count, selectedIds.size) else "",

@@ -150,263 +150,36 @@ fun MainSurface(
         }
     }
 
-    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-        AccountSwitchSheet(
-            show = appState.state.showAccountSwitcher,
-            accounts = appState.state.settings.accounts,
-            activeAccountIndex = appState.state.settings.activeAccountIndex,
-            viewModel = viewModel,
-            onDismiss = viewModel::closeAccountSwitcher,
-            onAddAccount = viewModel::openAccountLoginMethod,
-        )
+    val useNavigationRail = LocalUseNavigationRail.current
+    val isBlurEnabled = appState.settings.isFeatureEnabled(FeatureFlag.TopScrollBlur)
+    val supportsBlur = hostServices.supportsBackgroundBlur()
+    val miuixGlassActive = com.yunfie.illustia.ui.components.LocalMiuixGlassActive
+    // アプリ背景の録画レイヤーはここ 1 段だけ。ガラス UI 部品はこの backdrop を
+    // LocalAppBackdrop 経由で共有する（全体を二重録画する AppBackdropHost は廃止）。
+    val navBackdrop = rememberLayerBackdrop()
 
-        val useNavigationRail = LocalUseNavigationRail.current
-        val isBlurEnabled = appState.settings.isFeatureEnabled(FeatureFlag.TopScrollBlur)
-        val supportsBlur = hostServices.supportsBackgroundBlur()
-        val navBackdrop = rememberLayerBackdrop()
+    CompositionLocalProvider(
+        com.yunfie.illustia.ui.components.LocalAppBackdrop provides if (miuixGlassActive) navBackdrop else null,
+    ) {
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+            AccountSwitchSheet(
+                show = appState.state.showAccountSwitcher,
+                accounts = appState.state.settings.accounts,
+                activeAccountIndex = appState.state.settings.activeAccountIndex,
+                viewModel = viewModel,
+                onDismiss = viewModel::closeAccountSwitcher,
+                onAddAccount = viewModel::openAccountLoginMethod,
+            )
 
-        Scaffold(
-            modifier = Modifier.nestedScroll(navigationScrollConnection),
-            containerColor = MiuixTheme.colorScheme.surface,
-            contentWindowInsets = WindowInsets(0),
-            bottomBar = {
-                if (!useNavigationRail && appState.settings.navigationStyle == "standard" && !isBlurEnabled) {
-                    // NavigationBar 自身が surfaceContainer を塗るため、外側に背景 Box を重ねると
-                    // 画面遷移中にバーの背後へ不透明な色が残る。追加の背景は持たせない。
-                    AppNavigationBar(settings = appState.settings) {
-                        navigationTabs.forEach { tab ->
-                            val pageIndex = tabs.indexOf(tab)
-                            NavigationBarItem(
-                                modifier = Modifier.pointerHoverIcon(PointerIcon.Hand),
-                                selected = selectedTab == tab,
-                                onClick = {
-                                    performHaptic(com.yunfie.illustia.ui.components.AppHapticEffect.Click)
-                                    viewModel.closeAccountSwitcher()
-                                    onTabSelected(pageIndex, tab)
-                                },
-                                icon = tab.icon,
-                                label = stringResource(tab.labelResId),
-                            )
-                        }
-                    }
-                }
-            },
-        ) { paddingValues ->
-            // グラス調バー、または標準バーでのブラー有効時は、バーがコンテンツに重なるため
-            // 下部パディングを 0 にして本文をバーの下まで伸ばす。
-            val overlaysBottomBar =
-                (isBlurEnabled && !useNavigationRail && appState.settings.navigationStyle == "standard")
-            Box(
-                modifier =
-                    Modifier
-                        .fillMaxSize()
-                        .padding(
-                            top = paddingValues.calculateTopPadding(),
-                            bottom = if (overlaysBottomBar) 0.dp else paddingValues.calculateBottomPadding(),
-                            start = paddingValues.calculateStartPadding(LocalLayoutDirection.current),
-                            end = paddingValues.calculateEndPadding(LocalLayoutDirection.current),
-                        ),
-            ) {
-                SystemUiAwareBackdropBox(
-                    enabled = (!useNavigationRail) && (isBlurEnabled && supportsBlur),
-                    backdrop = navBackdrop,
-                    backdropModifier = { Modifier.layerBackdrop(it) },
-                    modifier = Modifier.fillMaxSize(),
-                ) {
-                    LaunchedEffect(pagerState.currentPage) {
-                        onPageVisited(pagerState.currentPage)
-                    }
-                    // 表示中のページは常にコンポーズ対象にする。visitedPages は Main エントリの
-                    // 外で保持しているが、エントリ再生成と pagerState の scrollToPage が競合すると
-                    // 「今いるページが未訪問」という状態を経由するため、ここで必ず含めておかないと
-                    // 空白の Box が残る。
-                    val currentPage = pagerState.currentPage
-                    HorizontalPager(
-                        state = pagerState,
-                        beyondViewportPageCount = 0,
-                        // 下部ナビゲーションはタップ操作のみで切り替える。ここをスワイプ可能に
-                        // すると、画面内の上部タブ（タイムライン/ブックマーク など）を横スワイプ
-                        // したときに下部タブまで同時に動いてしまうため、常に無効化する。
-                        userScrollEnabled = false,
-                        modifier =
-                            Modifier
-                                .fillMaxSize()
-                                .background(MiuixTheme.colorScheme.surface),
-                    ) { page ->
-                        // 一度も表示していないタブはコンポーズしない。ルート Pager はスワイプ中
-                        // 隣接ページを必ずコンポーズするため、重量級の画面（ネスト Pager や
-                        // Grid、ブラー用 backdrop）が同時に 2 つ生きるとスワイプが重くなる。
-                        if (page !in visitedPages && page != currentPage) {
-                            Box(modifier = Modifier.fillMaxSize())
-                            return@HorizontalPager
-                        }
-                        // ページのスクロール位置（ページ単位）を 1 本の進捗に正規化し、
-                        // MIUI 風のフェード＋微スケールを graphicsLayer だけで適用する。
-                        // state の読み取りを graphicsLayer 内に閉じ込めることで、
-                        // スワイプ中に再コンポーズせず draw 段階だけで補間できる。
-                        // アクティブなページかを state のまま配ると Pager 側の再コンポーズで
-                        // 全ページが無効化されるため、provider 経由で読ませる。非アクティブな
-                        // ページはブラー合成を止め、スワイプ中の負荷を下げる。
-                        val pageOffset =
-                            remember(page, pagerState) {
-                                derivedStateOf {
-                                    (pagerState.currentPage - page) + pagerState.currentPageOffsetFraction
-                                }
-                            }
-                        val pageModifier =
-                            Modifier
-                                .fillMaxSize()
-                                .graphicsLayer {
-                                    val t = tabTransitionFraction(pageOffset.value)
-                                    alpha = 1f - t * (1f - TAB_TRANSITION_MIN_ALPHA)
-                                    val scale = 1f - t * (1f - TAB_TRANSITION_MIN_SCALE)
-                                    scaleX = scale
-                                    scaleY = scale
-                                }
-                        CompositionLocalProvider(LocalTabPageActive provides { page == pagerState.settledPage }) {
-                            Box(modifier = pageModifier) {
-                                when (tabs[page]) {
-                                    AppTab.Home -> {
-                                        HomeScreen(
-                                            items = appState.homeItems,
-                                            timelineItems = appState.timelineItems,
-                                            loadState = appState.loadState,
-                                            timelineLoadState = appState.timelineLoadState,
-                                            nextUrl = appState.homeChrome.homeNextUrl,
-                                            timelineNextUrl = appState.homeChrome.timelineNextUrl,
-                                            settings = appState.settings,
-                                            currentAccount = appState.state.currentAccount,
-                                            viewModel = viewModel,
-                                            scrollBehavior = homeScrollBehavior,
-                                            onSearch = onSearch,
-                                            onOpenNovels = onOpenNovels,
-                                            isHomeRefreshing = appState.homeChrome.isHomeRefreshing,
-                                            isHomePaginating = appState.homeChrome.isHomePaginating,
-                                            isTimelineRefreshing = appState.homeChrome.isTimelineRefreshing,
-                                            isTimelinePaginating = appState.homeChrome.isTimelinePaginating,
-                                            isOfflineCached = appState.homeChrome.isOfflineCached,
-                                            pendingHomeItemsCount = appState.homeChrome.pendingHomeItemsCount,
-                                            initialTab = appState.homeChrome.selectedTab,
-                                        )
-                                    }
-
-                                    AppTab.Novel -> {
-                                        Unit
-                                    }
-
-                                    AppTab.Ranking -> {
-                                        RankingScreen(
-                                            items = appState.rankingItems,
-                                            loadState = appState.loadState,
-                                            nextUrl = appState.rankingChrome.rankingNextUrl,
-                                            mode = appState.rankingChrome.rankingMode,
-                                            settings = appState.settings,
-                                            viewModel = viewModel,
-                                        )
-                                    }
-
-                                    AppTab.Bookmarks -> {
-                                        BookmarkScreen(
-                                            settings = appState.settings,
-                                            loadState = appState.loadState,
-                                            timelineLoadState = appState.timelineLoadState,
-                                            followingUsersLoadState = appState.followingUsersLoadState,
-                                            bookmarkItems = appState.bookmarkItems,
-                                            bookmarkTag = appState.state.bookmarkTag,
-                                            timelineItems = appState.timelineItems,
-                                            followingUsers = appState.followingUsers,
-                                            chrome = appState.bookmarkChrome,
-                                            viewModel = viewModel,
-                                            repository = repository,
-                                            onOpenWatchlistSeries = onOpenWatchlistSeries,
-                                            onOpenBookmarkTagSort = onOpenBookmarkTagSort,
-                                        )
-                                    }
-
-                                    AppTab.Search -> {
-                                        SearchTabContent(
-                                            onFocusRequestHandled = onSearchFocusHandled,
-                                            focusRequest = if (selectedTab == AppTab.Search) searchFocusRequest else 0,
-                                            viewModel = viewModel,
-                                            repository = repository,
-                                            onNavigateToResults = onNavigateToResults,
-                                        )
-                                    }
-
-                                    AppTab.ShortsFeed -> {
-                                        val shortsFeedItems =
-                                            remember(
-                                                appState.state.shortsFeedItems,
-                                                appState.state.mutedIllustsSet,
-                                                appState.state.mutedUsersSet,
-                                                appState.state.mutedTagsSet,
-                                            ) {
-                                                appState.state.shortsFeedItems.visibleWith(appState.state)
-                                            }
-                                        ShortsFeedScreen(
-                                            items = shortsFeedItems,
-                                            loadState = appState.state.loadState,
-                                            currentIllustId = appState.state.shortsFeedCurrentIllustId,
-                                            viewModel = viewModel,
-                                            onOpenComments = onOpenComments,
-                                        )
-                                    }
-
-                                    AppTab.More -> {
-                                        MoreScreen(
-                                            state = appState.state,
-                                            viewModel = viewModel,
-                                            appInfo = hostServices.appInfo(),
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-
-                if (!useNavigationRail && appState.settings.navigationStyle == "standard" && isBlurEnabled) {
-                    val surfaceContainer = MiuixTheme.colorScheme.surfaceContainer
-                    val outline = MiuixTheme.colorScheme.outline
-                    // `enabled` must not depend on SystemUiCovered here: at launch the window has no
-                    // focus yet, so toggling the wrapper's modifier remounts the whole bar inside the
-                    // splash exit window and shows up as a flash of the navigation bar.
-                    SystemUiAwareBackdropBox(
-                        enabled = supportsBlur,
-                        backdrop = navBackdrop,
-                        backdropModifier = {
-                            Modifier.progressiveTextureBlur(
-                                backdrop = it,
-                                shape = RectangleShape,
-                                blurRadius = 30f,
-                                gradient = ProgressiveBlur.Bottom,
-                            )
-                        },
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .align(Alignment.BottomCenter)
-                                .drawWithContent {
-                                    val baseAlpha = if (supportsBlur) 0.72f else 0.92f
-                                    drawRect(color = surfaceContainer.copy(alpha = baseAlpha))
-                                    val dividerHeightPx = 1.dp.toPx()
-                                    drawRect(
-                                        color = outline.copy(alpha = 0.08f),
-                                        topLeft =
-                                            androidx.compose.ui.geometry
-                                                .Offset(0f, 0f),
-                                        size =
-                                            androidx.compose.ui.geometry
-                                                .Size(size.width, dividerHeightPx),
-                                    )
-                                    drawContent()
-                                },
-                    ) {
-                        AppNavigationBar(
-                            settings = appState.settings,
-                            color = Color.Transparent,
-                            showDivider = false,
-                        ) {
+            Scaffold(
+                modifier = Modifier.nestedScroll(navigationScrollConnection),
+                containerColor = MiuixTheme.colorScheme.surface,
+                contentWindowInsets = WindowInsets(0),
+                bottomBar = {
+                    if (!useNavigationRail && !miuixGlassActive && appState.settings.navigationStyle == "standard" && !isBlurEnabled) {
+                        // NavigationBar 自身が surfaceContainer を塗るため、外側に背景 Box を重ねると
+                        // 画面遷移中にバーの背後へ不透明な色が残る。追加の背景は持たせない。
+                        AppNavigationBar(settings = appState.settings) {
                             navigationTabs.forEach { tab ->
                                 val pageIndex = tabs.indexOf(tab)
                                 NavigationBarItem(
@@ -423,59 +196,326 @@ fun MainSurface(
                             }
                         }
                     }
-                }
-
-                if (!useNavigationRail && appState.settings.navigationStyle in setOf("floating", "auto")) {
-                    AnimatedVisibility(
-                        visible = appState.settings.navigationStyle != "auto" || navigationVisible,
-                        enter = fadeIn() + slideInVertically { it / 2 },
-                        exit = fadeOut() + slideOutVertically { it / 2 },
-                        modifier = Modifier.align(Alignment.BottomCenter),
+                },
+            ) { paddingValues ->
+                // ガラス調バー、または標準バーでのブラー有効時は、バーがコンテンツに重なるため
+                // 下部パディングを 0 にして本文をバーの下まで伸ばす。
+                val overlaysBottomBar =
+                    (isBlurEnabled && !useNavigationRail && appState.settings.navigationStyle == "standard") ||
+                        (miuixGlassActive && !useNavigationRail)
+                Box(
+                    modifier =
+                        Modifier
+                            .fillMaxSize()
+                            .padding(
+                                top = paddingValues.calculateTopPadding(),
+                                bottom = if (overlaysBottomBar) 0.dp else paddingValues.calculateBottomPadding(),
+                                start = paddingValues.calculateStartPadding(LocalLayoutDirection.current),
+                                end = paddingValues.calculateEndPadding(LocalLayoutDirection.current),
+                            ),
+                ) {
+                    SystemUiAwareBackdropBox(
+                        // タブ画面では、ブラーヘッダー用（TopScrollBlur）またはガラス UI 用に
+                        // この pager 本体を唯一の録画レイヤーとして使う。ガラス UI 部品は
+                        // LocalAppBackdrop（= navBackdrop）を共有し、追加の録画レイヤーは持たない。
+                        enabled = (!useNavigationRail) && ((isBlurEnabled && supportsBlur) || miuixGlassActive),
+                        backdrop = navBackdrop,
+                        backdropModifier = { Modifier.layerBackdrop(it) },
+                        modifier = Modifier.fillMaxSize(),
                     ) {
-                        FloatingNavigationBar(
-                            color =
-                                if (isBlurEnabled) {
-                                    MiuixTheme.colorScheme.surfaceContainerHigh.copy(
-                                        alpha = if (supportsBlur) 0.78f else 0.92f,
-                                    )
-                                } else {
-                                    MiuixTheme.colorScheme.surfaceContainerHigh
-                                },
-                            showDivider = true,
-                        ) {
-                            navigationTabs.forEach { tab ->
-                                val pageIndex = tabs.indexOf(tab)
-                                FloatingNavigationBarItem(
-                                    modifier = Modifier.pointerHoverIcon(PointerIcon.Hand),
-                                    selected = selectedTab == tab,
-                                    onClick = {
-                                        performHaptic(com.yunfie.illustia.ui.components.AppHapticEffect.Click)
-                                        navigationVisible = true
-                                        viewModel.closeAccountSwitcher()
-                                        onTabSelected(pageIndex, tab)
-                                    },
-                                    icon = tab.icon,
-                                    label = stringResource(tab.labelResId),
-                                )
+                        LaunchedEffect(pagerState.currentPage) {
+                            onPageVisited(pagerState.currentPage)
+                        }
+                        // 表示中のページは常にコンポーズ対象にする。visitedPages は Main エントリの
+                        // 外で保持しているが、エントリ再生成と pagerState の scrollToPage が競合すると
+                        // 「今いるページが未訪問」という状態を経由するため、ここで必ず含めておかないと
+                        // 空白の Box が残る。
+                        val currentPage = pagerState.currentPage
+                        HorizontalPager(
+                            state = pagerState,
+                            beyondViewportPageCount = 0,
+                            // 下部ナビゲーションはタップ操作のみで切り替える。ここをスワイプ可能に
+                            // すると、画面内の上部タブ（タイムライン/ブックマーク など）を横スワイプ
+                            // したときに下部タブまで同時に動いてしまうため、常に無効化する。
+                            userScrollEnabled = false,
+                            modifier =
+                                Modifier
+                                    .fillMaxSize()
+                                    .background(MiuixTheme.colorScheme.surface),
+                        ) { page ->
+                            // 一度も表示していないタブはコンポーズしない。ルート Pager はスワイプ中
+                            // 隣接ページを必ずコンポーズするため、重量級の画面（ネスト Pager や
+                            // Grid、ブラー用 backdrop）が同時に 2 つ生きるとスワイプが重くなる。
+                            if (page !in visitedPages && page != currentPage) {
+                                Box(modifier = Modifier.fillMaxSize())
+                                return@HorizontalPager
+                            }
+                            // ページのスクロール位置（ページ単位）を 1 本の進捗に正規化し、
+                            // MIUI 風のフェード＋微スケールを graphicsLayer だけで適用する。
+                            // state の読み取りを graphicsLayer 内に閉じ込めることで、
+                            // スワイプ中に再コンポーズせず draw 段階だけで補間できる。
+                            // アクティブなページかを state のまま配ると Pager 側の再コンポーズで
+                            // 全ページが無効化されるため、provider 経由で読ませる。非アクティブな
+                            // ページはブラー合成を止め、スワイプ中の負荷を下げる。
+                            val pageOffset =
+                                remember(page, pagerState) {
+                                    derivedStateOf {
+                                        (pagerState.currentPage - page) + pagerState.currentPageOffsetFraction
+                                    }
+                                }
+                            val pageModifier =
+                                Modifier
+                                    .fillMaxSize()
+                                    .graphicsLayer {
+                                        val t = tabTransitionFraction(pageOffset.value)
+                                        alpha = 1f - t * (1f - TAB_TRANSITION_MIN_ALPHA)
+                                        val scale = 1f - t * (1f - TAB_TRANSITION_MIN_SCALE)
+                                        scaleX = scale
+                                        scaleY = scale
+                                    }
+                            CompositionLocalProvider(LocalTabPageActive provides { page == pagerState.settledPage }) {
+                                Box(modifier = pageModifier) {
+                                    when (tabs[page]) {
+                                        AppTab.Home -> {
+                                            HomeScreen(
+                                                items = appState.homeItems,
+                                                timelineItems = appState.timelineItems,
+                                                loadState = appState.loadState,
+                                                timelineLoadState = appState.timelineLoadState,
+                                                nextUrl = appState.homeChrome.homeNextUrl,
+                                                timelineNextUrl = appState.homeChrome.timelineNextUrl,
+                                                settings = appState.settings,
+                                                currentAccount = appState.state.currentAccount,
+                                                viewModel = viewModel,
+                                                scrollBehavior = homeScrollBehavior,
+                                                onSearch = onSearch,
+                                                onOpenNovels = onOpenNovels,
+                                                isHomeRefreshing = appState.homeChrome.isHomeRefreshing,
+                                                isHomePaginating = appState.homeChrome.isHomePaginating,
+                                                isTimelineRefreshing = appState.homeChrome.isTimelineRefreshing,
+                                                isTimelinePaginating = appState.homeChrome.isTimelinePaginating,
+                                                isOfflineCached = appState.homeChrome.isOfflineCached,
+                                                pendingHomeItemsCount = appState.homeChrome.pendingHomeItemsCount,
+                                                initialTab = appState.homeChrome.selectedTab,
+                                            )
+                                        }
+
+                                        AppTab.Novel -> {
+                                            Unit
+                                        }
+
+                                        AppTab.Ranking -> {
+                                            RankingScreen(
+                                                items = appState.rankingItems,
+                                                loadState = appState.loadState,
+                                                nextUrl = appState.rankingChrome.rankingNextUrl,
+                                                mode = appState.rankingChrome.rankingMode,
+                                                settings = appState.settings,
+                                                viewModel = viewModel,
+                                            )
+                                        }
+
+                                        AppTab.Bookmarks -> {
+                                            BookmarkScreen(
+                                                settings = appState.settings,
+                                                loadState = appState.loadState,
+                                                timelineLoadState = appState.timelineLoadState,
+                                                followingUsersLoadState = appState.followingUsersLoadState,
+                                                bookmarkItems = appState.bookmarkItems,
+                                                bookmarkTag = appState.state.bookmarkTag,
+                                                timelineItems = appState.timelineItems,
+                                                followingUsers = appState.followingUsers,
+                                                chrome = appState.bookmarkChrome,
+                                                viewModel = viewModel,
+                                                repository = repository,
+                                                onOpenWatchlistSeries = onOpenWatchlistSeries,
+                                                onOpenBookmarkTagSort = onOpenBookmarkTagSort,
+                                            )
+                                        }
+
+                                        AppTab.Search -> {
+                                            SearchTabContent(
+                                                onFocusRequestHandled = onSearchFocusHandled,
+                                                focusRequest = if (selectedTab == AppTab.Search) searchFocusRequest else 0,
+                                                viewModel = viewModel,
+                                                repository = repository,
+                                                onNavigateToResults = onNavigateToResults,
+                                            )
+                                        }
+
+                                        AppTab.ShortsFeed -> {
+                                            val shortsFeedItems =
+                                                remember(
+                                                    appState.state.shortsFeedItems,
+                                                    appState.state.mutedIllustsSet,
+                                                    appState.state.mutedUsersSet,
+                                                    appState.state.mutedTagsSet,
+                                                ) {
+                                                    appState.state.shortsFeedItems.visibleWith(appState.state)
+                                                }
+                                            ShortsFeedScreen(
+                                                items = shortsFeedItems,
+                                                loadState = appState.state.loadState,
+                                                currentIllustId = appState.state.shortsFeedCurrentIllustId,
+                                                viewModel = viewModel,
+                                                onOpenComments = onOpenComments,
+                                            )
+                                        }
+
+                                        AppTab.More -> {
+                                            MoreScreen(
+                                                state = appState.state,
+                                                viewModel = viewModel,
+                                                appInfo = hostServices.appInfo(),
+                                            )
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
+
+                    if (!useNavigationRail && !miuixGlassActive && appState.settings.navigationStyle == "standard" && isBlurEnabled) {
+                        val surfaceContainer = MiuixTheme.colorScheme.surfaceContainer
+                        val outline = MiuixTheme.colorScheme.outline
+                        // `enabled` must not depend on SystemUiCovered here: at launch the window has no
+                        // focus yet, so toggling the wrapper's modifier remounts the whole bar inside the
+                        // splash exit window and shows up as a flash of the navigation bar.
+                        SystemUiAwareBackdropBox(
+                            enabled = supportsBlur,
+                            backdrop = navBackdrop,
+                            backdropModifier = {
+                                Modifier.progressiveTextureBlur(
+                                    backdrop = it,
+                                    shape = RectangleShape,
+                                    blurRadius = 30f,
+                                    gradient = ProgressiveBlur.Bottom,
+                                )
+                            },
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .align(Alignment.BottomCenter)
+                                    .drawWithContent {
+                                        val baseAlpha = if (supportsBlur) 0.72f else 0.92f
+                                        drawRect(color = surfaceContainer.copy(alpha = baseAlpha))
+                                        val dividerHeightPx = 1.dp.toPx()
+                                        drawRect(
+                                            color = outline.copy(alpha = 0.08f),
+                                            topLeft =
+                                                androidx.compose.ui.geometry
+                                                    .Offset(0f, 0f),
+                                            size =
+                                                androidx.compose.ui.geometry
+                                                    .Size(size.width, dividerHeightPx),
+                                        )
+                                        drawContent()
+                                    },
+                        ) {
+                            AppNavigationBar(
+                                settings = appState.settings,
+                                color = Color.Transparent,
+                                showDivider = false,
+                            ) {
+                                navigationTabs.forEach { tab ->
+                                    val pageIndex = tabs.indexOf(tab)
+                                    NavigationBarItem(
+                                        modifier = Modifier.pointerHoverIcon(PointerIcon.Hand),
+                                        selected = selectedTab == tab,
+                                        onClick = {
+                                            performHaptic(com.yunfie.illustia.ui.components.AppHapticEffect.Click)
+                                            viewModel.closeAccountSwitcher()
+                                            onTabSelected(pageIndex, tab)
+                                        },
+                                        icon = tab.icon,
+                                        label = stringResource(tab.labelResId),
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    if (!useNavigationRail && !miuixGlassActive && appState.settings.navigationStyle in setOf("floating", "auto")) {
+                        AnimatedVisibility(
+                            visible = appState.settings.navigationStyle != "auto" || navigationVisible,
+                            enter = fadeIn() + slideInVertically { it / 2 },
+                            exit = fadeOut() + slideOutVertically { it / 2 },
+                            modifier = Modifier.align(Alignment.BottomCenter),
+                        ) {
+                            FloatingNavigationBar(
+                                color =
+                                    if (isBlurEnabled) {
+                                        MiuixTheme.colorScheme.surfaceContainerHigh.copy(
+                                            alpha = if (supportsBlur) 0.78f else 0.92f,
+                                        )
+                                    } else {
+                                        MiuixTheme.colorScheme.surfaceContainerHigh
+                                    },
+                                showDivider = true,
+                            ) {
+                                navigationTabs.forEach { tab ->
+                                    val pageIndex = tabs.indexOf(tab)
+                                    FloatingNavigationBarItem(
+                                        modifier = Modifier.pointerHoverIcon(PointerIcon.Hand),
+                                        selected = selectedTab == tab,
+                                        onClick = {
+                                            performHaptic(com.yunfie.illustia.ui.components.AppHapticEffect.Click)
+                                            navigationVisible = true
+                                            viewModel.closeAccountSwitcher()
+                                            onTabSelected(pageIndex, tab)
+                                        },
+                                        icon = tab.icon,
+                                        label = stringResource(tab.labelResId),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    if (!useNavigationRail && miuixGlassActive) {
+                        val glassItems =
+                            navigationTabs.map { tab ->
+                                top.yukonga.miuix.kmp.glass.GlassNavigationItem(
+                                    icon = tab.icon,
+                                    label = stringResource(tab.labelResId),
+                                    contentDescription = stringResource(tab.labelResId),
+                                )
+                            }
+                        val selectedIndex = navigationTabs.indexOf(selectedTab).coerceAtLeast(0)
+                        top.yukonga.miuix.kmp.glass.GlassNavigationBar(
+                            items = glassItems,
+                            selectedIndex = selectedIndex,
+                            onSelect = { index ->
+                                val tab = navigationTabs.getOrNull(index) ?: return@GlassNavigationBar
+                                val pageIndex = tabs.indexOf(tab)
+                                performHaptic(com.yunfie.illustia.ui.components.AppHapticEffect.Click)
+                                navigationVisible = true
+                                viewModel.closeAccountSwitcher()
+                                onTabSelected(pageIndex, tab)
+                            },
+                            backdrop = navBackdrop,
+                            modifier =
+                                Modifier
+                                    .align(Alignment.BottomCenter)
+                                    .padding(horizontal = 12.dp),
+                            visible = appState.settings.navigationStyle != "auto" || navigationVisible,
+                        )
+                    }
                 }
             }
-        }
 
-        if (appState.state.privacyLocked) {
-            CalculatorScreen(
-                viewModel = viewModel,
-                isTransitioning = appState.state.isTransitioningToIllustia,
-            )
-        } else if (appState.state.appLocked && appState.state.settings.appLockEnabled) {
-            AppLockScreen(
-                biometricEnabled = appState.state.settings.biometricEnabled,
-                failCount = appState.state.settings.appLockFailCount,
-                cooldownUntil = appState.state.settings.appLockCooldownUntil,
-                actions = appLockUnlockActions(viewModel, hostServices),
-            )
+            if (appState.state.privacyLocked) {
+                CalculatorScreen(
+                    viewModel = viewModel,
+                    isTransitioning = appState.state.isTransitioningToIllustia,
+                )
+            } else if (appState.state.appLocked && appState.state.settings.appLockEnabled) {
+                AppLockScreen(
+                    biometricEnabled = appState.state.settings.biometricEnabled,
+                    failCount = appState.state.settings.appLockFailCount,
+                    cooldownUntil = appState.state.settings.appLockCooldownUntil,
+                    actions = appLockUnlockActions(viewModel, hostServices),
+                )
+            }
         }
     }
 }

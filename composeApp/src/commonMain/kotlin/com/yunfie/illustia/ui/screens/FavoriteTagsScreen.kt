@@ -55,6 +55,7 @@ import com.yunfie.illustia.resources.favorite_tags_no_selection
 import com.yunfie.illustia.resources.favorite_tags_title
 import com.yunfie.illustia.resources.favorite_tags_works_not_found
 import com.yunfie.illustia.ui.components.AppHapticEffect
+import com.yunfie.illustia.ui.components.AppTopAppBar
 import com.yunfie.illustia.ui.components.AutoLoadMoreEffect
 import com.yunfie.illustia.ui.components.BackNavigationHandler
 import com.yunfie.illustia.ui.components.CenteredErrorState
@@ -83,7 +84,6 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Back
 import top.yukonga.miuix.kmp.icon.extended.Background
@@ -163,7 +163,7 @@ fun FavoriteTagsScreen(
     Scaffold(
         containerColor = MiuixTheme.colorScheme.surface,
         topBar = {
-            TopAppBar(
+            AppTopAppBar(
                 title = stringResource(Res.string.favorite_tags_title),
                 largeTitle = stringResource(Res.string.favorite_tags_title),
                 subtitle = subtitle,

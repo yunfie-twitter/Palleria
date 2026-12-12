@@ -112,6 +112,10 @@ kotlin {
             implementation libs.miuix.preference
             // Publishes iosArm64/iosSimulatorArm64 variants, so the Liquid Glass surface is shared.
             implementation libs.miuix.blur
+            // miuix-glass は実験的機能フラグ (MiuixGlass) がオンの時だけ UI をガラス調に切り替える。
+            // miuix-ui / miuix-material / miuix-blur の 0.9.5-beta01 に揃っており全ターゲットに variant がある。
+            implementation libs.miuix.glass
+            implementation libs.miuix.glass.icons
 
             implementation libs.kotlinx.coroutines.core
             implementation libs.serialization.json

@@ -7,7 +7,7 @@ ksp = "2.3.15"
 ktlint-plugin = "14.2.0"
 jcodec = "0.2.5"
 detekt = "2.0.0-alpha.6"
-compose-bom = "2026.12.00"
+compose-bom = "2026.09.00"
 activity = "1.13.0"
 lifecycle = "2.11.1"
 appcompat = "1.8.0"
@@ -20,7 +20,7 @@ desugar = "2.1.5"
 documentfile = "1.1.0"
 profileinstaller = "1.4.1"
 browser = "1.10.0"
-coil = "3.7.0"
+coil = "3.6.3"
 okhttp = "5.5.1"
 ktor = "3.6.2"
 coroutines = "1.11.0"
@@ -35,7 +35,9 @@ miuix = "0.9.5-beta01"
 # navigation3-ui は 0.9.5 系を公開していないため 0.9.3 のまま。
 miuix-navigation3 = "0.9.3"
 miuix-blur = "0.9.5-beta01"
-# miuix-glass は廃止（miuix-ui 0.9.5-beta01 を引き込み、0.9.3 系と ABI 不整合になるため）。
+# miuix-glass は miuix-ui / miuix-material / miuix-blur 0.9.5-beta01 を要求する。
+# どれも既に同じ系列を使っているため追加できる（navigation3 0.9.3 は miuix-ui に依存しない）。
+miuix-glass = "0.9.5-beta01"
 shizuku = "13.1.5"
 kotest = "6.2.7"
 junit4 = "4.13.2"
@@ -99,6 +101,8 @@ miuix-preference = { module = "top.yukonga.miuix.kmp:miuix-preference", version.
 miuix-icons = { module = "top.yukonga.miuix.kmp:miuix-icons", version.ref = "miuix" }
 miuix-squircle = { module = "top.yukonga.miuix.kmp:miuix-squircle", version.ref = "miuix" }
 miuix-blur = { module = "top.yukonga.miuix.kmp:miuix-blur", version.ref = "miuix-blur" }
+miuix-glass = { module = "top.yukonga.miuix.kmp:miuix-glass", version.ref = "miuix-glass" }
+miuix-glass-icons = { module = "top.yukonga.miuix.kmp:miuix-glass-icons", version.ref = "miuix-glass" }
 miuix-navigation3-ui = { module = "top.yukonga.miuix.kmp:miuix-navigation3-ui", version.ref = "miuix-navigation3" }
 miuix-window = { module = "top.yukonga.miuix.kmp:miuix-window", version.ref = "miuix" }
 shizuku-api = { module = "dev.rikka.shizuku:api", version.ref = "shizuku" }

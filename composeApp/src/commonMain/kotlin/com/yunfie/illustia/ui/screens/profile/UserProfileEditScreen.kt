@@ -34,6 +34,7 @@ import com.yunfie.illustia.resources.user_profile_edit_title
 import com.yunfie.illustia.resources.user_profile_edit_twitter
 import com.yunfie.illustia.resources.user_profile_edit_user_name
 import com.yunfie.illustia.resources.user_profile_edit_webpage
+import com.yunfie.illustia.ui.components.AppTopAppBar
 import com.yunfie.illustia.ui.components.BackNavigationHandler
 import com.yunfie.illustia.ui.components.DividerLine
 import com.yunfie.illustia.ui.components.ElevatedPanel
@@ -49,7 +50,6 @@ import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextField
-import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Back
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -119,7 +119,7 @@ fun UserProfileEditScreen(
         modifier = modifier,
         containerColor = MiuixTheme.colorScheme.surface,
         topBar = {
-            TopAppBar(
+            AppTopAppBar(
                 title = stringResource(Res.string.user_profile_edit_title),
                 largeTitle = stringResource(Res.string.user_profile_edit_title),
                 scrollBehavior = scrollBehavior,

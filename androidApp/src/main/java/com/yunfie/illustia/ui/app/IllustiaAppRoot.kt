@@ -126,6 +126,13 @@ internal fun IllustiaAppRoot(viewModel: IllustiaViewModel) {
     val snackbarHostState = remember { SnackbarHostState() }
     val homeScrollBehavior = MiuixScrollBehavior()
     val context = LocalContext.current
+    // セッション中のガラス有効可否。クラッシュ安全装置による無効化は起動時に一度だけ評価し、
+    // 非同期で設定へ永続化・解除されてもミッドセッションで再びガラスが有効化されないようにする。
+    val glassCrashDisabled =
+        remember {
+            com.yunfie.illustia.GlassCrashGuard
+                .isGlassDisabled(context)
+        }
     val permissionLauncher =
         rememberLauncherForActivityResult(
             ActivityResultContracts.RequestPermission(),
@@ -869,6 +876,8 @@ internal fun IllustiaAppRoot(viewModel: IllustiaViewModel) {
         LocalAppHapticMode provides effectiveHapticMode,
         com.yunfie.illustia.ui.components.LocalHardwareBlurSupported provides
             (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S),
+        com.yunfie.illustia.ui.components.LocalMiuixGlassEnabled provides
+            (settings.isFeatureEnabled(FeatureFlag.MiuixGlass) && !glassCrashDisabled),
         com.yunfie.illustia.ui.components.LocalAppHapticEffect provides
             rememberPlatformHapticAction(),
         com.yunfie.illustia.ui.components.LocalHapticsSupported provides hapticsSupported,
