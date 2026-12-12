@@ -41,6 +41,7 @@ import com.yunfie.illustia.ui.components.DividerLine
 import com.yunfie.illustia.ui.components.ElevatedPanel
 import com.yunfie.illustia.ui.components.HeaderIcon
 import com.yunfie.illustia.ui.components.MiuixConfirmDialog
+import com.yunfie.illustia.ui.components.MiuixSpacing
 import com.yunfie.illustia.ui.components.Section
 import com.yunfie.illustia.ui.components.SettingLinkRow
 import com.yunfie.illustia.ui.components.SettingSwitchRow
@@ -120,10 +121,10 @@ fun DataSettingsScreen(
                 PaddingValues(
                     start = 16.dp,
                     end = 16.dp,
-                    top = scaffoldPadding.calculateTopPadding() + 16.dp,
+                    top = scaffoldPadding.calculateTopPadding() + MiuixSpacing.ListTop,
                     bottom = 96.dp,
                 ),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(MiuixSpacing.ItemGap),
         ) {
             item {
                 Section(stringResource(Res.string.data_section_history)) {

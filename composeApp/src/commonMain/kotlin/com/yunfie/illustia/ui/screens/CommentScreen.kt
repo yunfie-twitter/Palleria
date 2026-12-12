@@ -62,6 +62,7 @@ import com.yunfie.illustia.ui.components.EmptyState
 import com.yunfie.illustia.ui.components.LoadingIndicator
 import com.yunfie.illustia.ui.components.LocalBottomSheetBackgroundColor
 import com.yunfie.illustia.ui.components.LocalPixivImageProxyBaseUrl
+import com.yunfie.illustia.ui.components.MiuixSpacing
 import com.yunfie.illustia.ui.components.PixivImage
 import com.yunfie.illustia.ui.components.RequestErrorState
 import com.yunfie.illustia.ui.components.ScrollablePullToRefresh
@@ -206,7 +207,7 @@ fun CommentScreen(
                     .windowInsetsPadding(sheetBottomInsets())
                     .padding(horizontal = 4.dp, vertical = 6.dp)
                     .padding(bottom = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(MiuixSpacing.ItemGap),
         ) {
             val showInitialSkeletons =
                 state.isLoading && state.comments.isEmpty() && !hasShownContent
@@ -363,7 +364,7 @@ fun CommentScreen(
                     state = listState,
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(bottom = 10.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(MiuixSpacing.ItemGap),
                 ) {
                     if (state.errorMessage != null) {
                         item {
@@ -434,13 +435,14 @@ private fun CommentRow(
             Modifier
                 .fillMaxWidth()
                 .then(clickableModifier),
+        contentPadding = PaddingValues(0.dp),
     ) {
         Column(
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 val user = comment.user
