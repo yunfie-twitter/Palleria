@@ -289,7 +289,7 @@ class SettingsStore internal constructor(
      * Coil のシングルトンは最初の get より前に setSafe する必要があるため、
      * コルーチンに頼らず onCreate 内で同期的に初期化するために使う。
      */
-    internal fun readStartupImageCacheSizeMb(): Int = legacyPreferences.getInt(KEY_IMAGE_CACHE_SIZE_MB, 300)
+    internal fun readStartupImageCacheSizeMb(): Int = legacyPreferences.getInt(KEY_IMAGE_CACHE_SIZE_MB, DEFAULT_IMAGE_CACHE_SIZE_MB)
 
     suspend fun readStartupWithRecentHistory(limit: Int = STARTUP_VIEW_HISTORY_LIMIT): AppSettings {
         ensureMigrated()
@@ -639,6 +639,7 @@ class SettingsStore internal constructor(
         }
 
         private const val KEY_IMAGE_CACHE_SIZE_MB = "startup_image_cache_size_mb"
+        private const val DEFAULT_IMAGE_CACHE_SIZE_MB = 300
         private const val KEY_STARTUP_PRIVACY_MODE = "startup_privacy_mode_enabled"
         private const val DUMMY_LAUNCHER_ALIAS = "com.yunfie.illustia.MainActivityDummy"
         const val STARTUP_VIEW_HISTORY_LIMIT = com.yunfie.illustia.settings.STARTUP_VIEW_HISTORY_LIMIT
