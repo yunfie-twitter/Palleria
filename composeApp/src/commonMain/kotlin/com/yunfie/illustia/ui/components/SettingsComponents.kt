@@ -56,7 +56,7 @@ fun Section(
     title: String,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(MiuixSpacing.SectionTitleGap)) {
         SmallTitle(
             text = title,
             modifier = Modifier.semantics { heading() },
@@ -78,6 +78,7 @@ fun SettingRow(
         title = title,
         summary = summary,
         modifier = modifier.fillMaxWidth(),
+        insideMargin = PaddingValues(horizontal = MiuixSpacing.RowHorizontal, vertical = MiuixSpacing.RowVertical),
         startAction =
             icon?.let {
                 {
@@ -101,6 +102,7 @@ fun SettingLinkRow(
         title = title,
         summary = summary,
         modifier = Modifier.fillMaxWidth(),
+        insideMargin = PaddingValues(horizontal = MiuixSpacing.RowHorizontal, vertical = MiuixSpacing.RowVertical),
         startAction =
             icon?.let {
                 {
@@ -128,20 +130,20 @@ private fun PreferenceIcon(icon: ImageVector) {
         tint = MiuixTheme.colorScheme.onSurface,
         modifier =
             Modifier
-                .size(28.dp)
-                .padding(end = 12.dp),
+                .size(24.dp)
+                .padding(end = 10.dp),
     )
 }
 
 @Composable
 fun ElevatedPanel(
     modifier: Modifier = Modifier,
-    contentPadding: PaddingValues = PaddingValues(16.dp),
+    contentPadding: PaddingValues = PaddingValues(MiuixSpacing.PanelContent),
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Card(
         modifier = modifier.fillMaxWidth(),
-        cornerRadius = 18.dp,
+        cornerRadius = MiuixSpacing.CardCorner,
         insideMargin = PaddingValues(0.dp),
         colors =
             CardDefaults.defaultColors(
@@ -151,7 +153,7 @@ fun ElevatedPanel(
     ) {
         Column(
             modifier = Modifier.padding(contentPadding),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(MiuixSpacing.PanelInnerGap),
             content = content,
         )
     }
@@ -291,6 +293,7 @@ fun SettingSwitchRow(
         title = title,
         summary = summary,
         modifier = Modifier.fillMaxWidth(),
+        insideMargin = PaddingValues(horizontal = MiuixSpacing.RowHorizontal, vertical = MiuixSpacing.RowVertical),
         startAction =
             icon?.let {
                 {
@@ -509,6 +512,7 @@ fun CollapsibleSection(
                 Modifier
                     .fillMaxWidth()
                     .semantics { heading() },
+            insideMargin = PaddingValues(horizontal = MiuixSpacing.RowHorizontal, vertical = MiuixSpacing.RowVertical),
             endActions = {
                 Icon(
                     imageVector = MiuixIcons.ChevronForward,
