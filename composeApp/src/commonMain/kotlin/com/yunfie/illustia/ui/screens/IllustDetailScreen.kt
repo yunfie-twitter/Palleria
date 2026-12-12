@@ -1,6 +1,9 @@
 package com.yunfie.illustia.ui.screens
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -70,6 +73,7 @@ import com.yunfie.illustia.nativebridge.NativeIntentEvent
 import com.yunfie.illustia.nativebridge.NativeIntentRouter
 import com.yunfie.illustia.platform.currentTimeMillis
 import com.yunfie.illustia.resources.Res
+import com.yunfie.illustia.resources.action_back
 import com.yunfie.illustia.resources.action_save
 import com.yunfie.illustia.resources.action_unfollow
 import com.yunfie.illustia.resources.detail_muted_artist
@@ -94,6 +98,8 @@ import com.yunfie.illustia.ui.components.FollowPill
 import com.yunfie.illustia.ui.components.HeaderOverlayIcon
 import com.yunfie.illustia.ui.components.LoadingIndicator
 import com.yunfie.illustia.ui.components.LocalArtworkCardPreferences
+import com.yunfie.illustia.ui.components.LocalAppBackdrop
+import com.yunfie.illustia.ui.components.LocalGlassTopAppBarActive
 import com.yunfie.illustia.ui.components.LocalHardwareBlurSupported
 import com.yunfie.illustia.ui.components.MiuixConfirmDialog
 import com.yunfie.illustia.ui.components.PixivImage
@@ -107,6 +113,7 @@ import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
 import top.yukonga.miuix.kmp.basic.FloatingActionButton
 import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Surface
 import top.yukonga.miuix.kmp.basic.Text
@@ -114,13 +121,13 @@ import top.yukonga.miuix.kmp.basic.rememberPullToRefreshState
 import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.extended.Back
 import top.yukonga.miuix.kmp.icon.extended.Background
 import top.yukonga.miuix.kmp.icon.extended.Favorites
 import top.yukonga.miuix.kmp.icon.extended.FavoritesFill
 import top.yukonga.miuix.kmp.icon.extended.Import
 import top.yukonga.miuix.kmp.icon.extended.Show
 import top.yukonga.miuix.kmp.icon.extended.Theme
-import top.yukonga.miuix.kmp.menu.WindowIconDropdownMenu
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import org.jetbrains.compose.resources.stringResource as resString
 
@@ -224,6 +231,10 @@ fun IllustDetailScreen(
         }
     val pullToRefreshState = rememberPullToRefreshState()
     val detailListState = listState
+    // ガラス調トップバーの展開/折りたたみをスクロールに追従させるための behavior。
+    // 作品ページのリストスクロール量に応じて largeTitle が縮む。
+    val glassScrollBehavior = MiuixScrollBehavior()
+    val glassTopBarActive = LocalGlassTopAppBarActive
     var useDarkHeaderIcons by remember(illust.id) { mutableStateOf(false) }
     // firstVisibleItemIndex は 1px スクロールした時点で 1 になるため、そのまま使うと
     // 作品がまだ画面上に残っているのにシステムバーのアイコン色が切り替わってちらつく。
@@ -517,7 +528,14 @@ fun IllustDetailScreen(
                                                 }
                                             }
                                         }
-                                    }.nestedScroll(mouseScrollConnection),
+                                    }.nestedScroll(mouseScrollConnection)
+                                        .then(
+                                            if (glassTopBarActive) {
+                                                Modifier.nestedScroll(glassScrollBehavior.nestedScrollConnection)
+                                            } else {
+                                                Modifier
+                                            },
+                                        ),
                         ) {
                             val useTwoPaneLayout = maxWidth >= 840.dp && maxWidth > maxHeight
                             if (useTwoPaneLayout) {
@@ -617,6 +635,41 @@ fun IllustDetailScreen(
                         // over the transparent status bar instead of below the artwork header.
                         modifier = Modifier.fillMaxWidth(),
                     )
+                }
+
+                // ガラス調トップバー: 作品画像が画面外へスクロールしたら重ねて表示する。
+                // 作品ページはヘッダーがリスト先頭に載る構造なので、トップバーは
+                // スクロール量に応じてフェードインさせるオーバーレイとして置く。
+                val glassBackdrop = LocalAppBackdrop.current
+                if (glassTopBarActive && glassBackdrop != null) {
+                    AnimatedVisibility(
+                        visible = isArtworkOffScreen,
+                        enter = fadeIn(),
+                        exit = fadeOut(),
+                        modifier = Modifier.align(Alignment.TopCenter),
+                    ) {
+                        top.yukonga.miuix.kmp.glass.GlassTopAppBar(
+                            title = illust.title,
+                            modifier = Modifier.fillMaxWidth(),
+                            backdrop = glassBackdrop,
+                            largeTitle = illust.title,
+                            scrollBehavior = glassScrollBehavior,
+                            navigationIcon = {
+                                top.yukonga.miuix.kmp.glass.GlassIconButton(
+                                    onClick = {
+                                        haptic(AppHapticEffect.Click)
+                                        onBack()
+                                    },
+                                    backdrop = glassBackdrop,
+                                ) {
+                                    Icon(
+                                        imageVector = MiuixIcons.Back,
+                                        contentDescription = resString(Res.string.action_back),
+                                    )
+                                }
+                            },
+                        )
+                    }
                 }
             }
         }

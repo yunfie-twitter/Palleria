@@ -140,6 +140,10 @@ enum class FeatureFlag(
         key = "flag_miuix_glass",
         defaultEnabled = false,
     ),
+    GlassTopAppBar(
+        key = "flag_glass_top_app_bar",
+        defaultEnabled = false,
+    ),
     Chromecast(
         key = "flag_chromecast",
         defaultEnabled = false,

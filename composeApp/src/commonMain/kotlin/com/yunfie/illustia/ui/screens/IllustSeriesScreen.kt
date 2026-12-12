@@ -86,6 +86,7 @@ import com.yunfie.illustia.ui.components.HeaderOverlayIcon
 import com.yunfie.illustia.ui.components.IllustCard
 import com.yunfie.illustia.ui.components.IllustCardSkeleton
 import com.yunfie.illustia.ui.components.LoadingIndicator
+import com.yunfie.illustia.ui.components.OverlayIconCascadingDropdownMenu
 import com.yunfie.illustia.ui.components.PixivImage
 import com.yunfie.illustia.ui.components.PrefetchIllustGridImages
 import com.yunfie.illustia.ui.components.PrefetchPixivImages
@@ -117,7 +118,6 @@ import top.yukonga.miuix.kmp.icon.extended.Back
 import top.yukonga.miuix.kmp.icon.extended.Favorites
 import top.yukonga.miuix.kmp.icon.extended.FavoritesFill
 import top.yukonga.miuix.kmp.icon.extended.More
-import top.yukonga.miuix.kmp.overlay.OverlayCascadingListPopup
 import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.foundation.lazy.grid.items as gridItems
@@ -646,7 +646,6 @@ private fun SeriesSmallTopAppBar(
     onMessage: (String) -> Unit,
 ) {
     val share = rememberTextSharing()
-    var showMoreMenu by remember { mutableStateOf(false) }
     val reloadLabel = stringResource(Res.string.action_reload)
     val shareLabel = resString(Res.string.detail_share)
     val shareFailedMessage = stringResource(Res.string.error_share_failed)
@@ -767,19 +766,18 @@ private fun SeriesSmallTopAppBar(
             } else {
                 Spacer(Modifier.weight(1f))
             }
-            Box {
-                HeaderOverlayIcon(
-                    icon = MiuixIcons.More,
-                    onClick = { showMoreMenu = true },
-                    backgroundColor = if (compact) Color.Transparent else Color.White.copy(alpha = 0.92f),
-                    contentColor = if (compact) MiuixTheme.colorScheme.onBackground else Color.Black,
-                )
-                OverlayCascadingListPopup(
-                    show = showMoreMenu,
-                    entries = menuEntries,
-                    onDismissRequest = { showMoreMenu = false },
-                )
-            }
+            OverlayIconCascadingDropdownMenu(
+                entries = menuEntries,
+                icon = MiuixIcons.More,
+                trigger = { onOpen ->
+                    HeaderOverlayIcon(
+                        icon = MiuixIcons.More,
+                        onClick = onOpen,
+                        backgroundColor = if (compact) Color.Transparent else Color.White.copy(alpha = 0.92f),
+                        contentColor = if (compact) MiuixTheme.colorScheme.onBackground else Color.Black,
+                    )
+                },
+            )
         }
     }
 }

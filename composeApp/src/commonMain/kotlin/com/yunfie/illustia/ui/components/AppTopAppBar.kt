@@ -14,7 +14,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 /**
  * アプリ共通のトップアプリバー。
  *
- * 実験的機能「Miuix Glass」が有効な時は [GlassTopAppBar] でガラス調に表示し、
+ * 実験的機能「GlassTopAppBar」が有効な時は [GlassTopAppBar] でガラス調に表示し、
  * それ以外は従来の [TopAppBar] を使う。引数は [TopAppBar] の共通パラメータを網羅する。
  */
 @Composable
@@ -36,7 +36,7 @@ fun AppTopAppBar(
     actionIconPadding: Dp = TopAppBarDefaults.ActionIconPadding,
     bottomContent: @Composable () -> Unit = {},
 ) {
-    if (LocalMiuixGlassActive) {
+    if (LocalGlassTopAppBarActive) {
         GlassTopAppBar(
             title = title,
             modifier = modifier,

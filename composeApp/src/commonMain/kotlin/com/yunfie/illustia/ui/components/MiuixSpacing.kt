@@ -36,4 +36,7 @@ object MiuixSpacing {
 
     /** パネル（カード）の角丸。 */
     val CardCorner = 16.dp
+
+    /** パネル上下端の控えめな余白（項目が少ない一覧で行をカード端から少し離す）。 */
+    val EdgePadding = 4.dp
 }

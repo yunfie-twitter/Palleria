@@ -6,8 +6,10 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.Composable
@@ -201,7 +203,14 @@ fun SettingsScreen(
             verticalArrangement = Arrangement.spacedBy(MiuixSpacing.ItemGap),
         ) {
             item {
+                // 実験的機能がオフのときは一覧が 6 項目に縮むため、パネル上下の端に
+                // 少しだけ余白を足して行がカード端に密着しないようにする。
+                val addEdgePadding = !hasActiveFeatureFlags
+
                 ElevatedPanel(contentPadding = PaddingValues(0.dp)) {
+                    if (addEdgePadding) {
+                        Spacer(Modifier.height(MiuixSpacing.EdgePadding))
+                    }
                     categories.forEachIndexed { index, cat ->
                         if (index > 0) {
                             HorizontalDivider(
@@ -215,6 +224,9 @@ fun SettingsScreen(
                             icon = cat.icon,
                             onClick = cat.route,
                         )
+                    }
+                    if (addEdgePadding) {
+                        Spacer(Modifier.height(MiuixSpacing.EdgePadding))
                     }
                 }
             }

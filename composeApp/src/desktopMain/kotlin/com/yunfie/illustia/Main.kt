@@ -337,6 +337,8 @@ fun App(
         LocalAppIconPainter provides palleriaWindowIcon(),
         com.yunfie.illustia.ui.components.LocalMiuixGlassEnabled provides
             settings.isFeatureEnabled(FeatureFlag.MiuixGlass),
+        com.yunfie.illustia.ui.components.LocalGlassTopAppBarEnabled provides
+            settings.isFeatureEnabled(FeatureFlag.GlassTopAppBar),
     ) {
         ProvideDesktopPlatform(
             viewModel = viewModel,

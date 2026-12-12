@@ -878,6 +878,10 @@ internal fun IllustiaAppRoot(viewModel: IllustiaViewModel) {
             (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S),
         com.yunfie.illustia.ui.components.LocalMiuixGlassEnabled provides
             (settings.isFeatureEnabled(FeatureFlag.MiuixGlass) && !glassCrashDisabled),
+        // GlassTopAppBar は MiuixGlass とは独立した専用フラグ。クラッシュ安全装置は
+        // MiuixGlass 固有のネイティブクラッシュ対策なので、ここでは適用しない。
+        com.yunfie.illustia.ui.components.LocalGlassTopAppBarEnabled provides
+            settings.isFeatureEnabled(FeatureFlag.GlassTopAppBar),
         com.yunfie.illustia.ui.components.LocalAppHapticEffect provides
             rememberPlatformHapticAction(),
         com.yunfie.illustia.ui.components.LocalHapticsSupported provides hapticsSupported,

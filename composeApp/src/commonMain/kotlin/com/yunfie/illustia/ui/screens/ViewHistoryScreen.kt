@@ -67,6 +67,7 @@ import com.yunfie.illustia.ui.components.EmptyState
 import com.yunfie.illustia.ui.components.HeaderIcon
 import com.yunfie.illustia.ui.components.IllustCard
 import com.yunfie.illustia.ui.components.MiuixConfirmDialog
+import com.yunfie.illustia.ui.components.OverlayIconCascadingDropdownMenu
 import com.yunfie.illustia.ui.components.PrefetchIllustGridImages
 import com.yunfie.illustia.ui.components.adaptiveIllustColumns
 import com.yunfie.illustia.ui.components.animatedGridPlacement
@@ -92,7 +93,6 @@ import top.yukonga.miuix.kmp.icon.extended.Back
 import top.yukonga.miuix.kmp.icon.extended.Close
 import top.yukonga.miuix.kmp.icon.extended.More
 import top.yukonga.miuix.kmp.icon.extended.Search
-import top.yukonga.miuix.kmp.overlay.OverlayCascadingListPopup
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.foundation.lazy.grid.items as gridItems
 
@@ -127,7 +127,6 @@ fun ViewHistoryScreen(
     var deleteTarget by remember { mutableStateOf<ViewHistoryDeleteTarget?>(null) }
     var selectedIds by remember { mutableStateOf(emptySet<Long>()) }
     var showSearch by remember { mutableStateOf(false) }
-    var showMoreMenu by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
     var sortOrder by remember { mutableStateOf(ViewHistorySortOrder.Newest) }
     var filterType by remember { mutableStateOf(ViewHistoryTypeFilter.All) }
@@ -496,21 +495,21 @@ fun ViewHistoryScreen(
                             },
                         )
                     }
-                    Box {
-                        HeaderIcon(
-                            icon = MiuixIcons.More,
-                            contentDescription = moreLabel,
-                            onClick = {
-                                performHaptic(AppHapticEffect.Click)
-                                showMoreMenu = true
-                            },
-                        )
-                        OverlayCascadingListPopup(
-                            show = showMoreMenu,
-                            entries = menuEntries,
-                            onDismissRequest = { showMoreMenu = false },
-                        )
-                    }
+                    OverlayIconCascadingDropdownMenu(
+                        entries = menuEntries,
+                        icon = MiuixIcons.More,
+                        contentDescription = moreLabel,
+                        trigger = { onOpen ->
+                            HeaderIcon(
+                                icon = MiuixIcons.More,
+                                contentDescription = moreLabel,
+                                onClick = {
+                                    performHaptic(AppHapticEffect.Click)
+                                    onOpen()
+                                },
+                            )
+                        },
+                    )
                 },
             )
         },

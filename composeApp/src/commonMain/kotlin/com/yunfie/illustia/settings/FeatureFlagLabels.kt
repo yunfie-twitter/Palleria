@@ -17,6 +17,8 @@ import com.yunfie.illustia.resources.flag_disable_adaptive_refresh_rate_desc
 import com.yunfie.illustia.resources.flag_disable_adaptive_refresh_rate_title
 import com.yunfie.illustia.resources.flag_fast_scroll_rendering_desc
 import com.yunfie.illustia.resources.flag_fast_scroll_rendering_title
+import com.yunfie.illustia.resources.flag_glass_top_app_bar_desc
+import com.yunfie.illustia.resources.flag_glass_top_app_bar_title
 import com.yunfie.illustia.resources.flag_hide_empty_comment_send_button_desc
 import com.yunfie.illustia.resources.flag_hide_empty_comment_send_button_title
 import com.yunfie.illustia.resources.flag_hide_home_novel_button_desc
@@ -111,6 +113,7 @@ val FeatureFlag.titleRes: StringResource
             FeatureFlag.TagMenuRedesign -> Res.string.flag_tag_menu_redesign_title
             FeatureFlag.HideEmptyCommentSendButton -> Res.string.flag_hide_empty_comment_send_button_title
             FeatureFlag.MiuixGlass -> Res.string.flag_miuix_glass_title
+            FeatureFlag.GlassTopAppBar -> Res.string.flag_glass_top_app_bar_title
             FeatureFlag.Chromecast -> Res.string.flag_chromecast_title
         }
 
@@ -151,5 +154,6 @@ val FeatureFlag.descRes: StringResource
             FeatureFlag.TagMenuRedesign -> Res.string.flag_tag_menu_redesign_desc
             FeatureFlag.HideEmptyCommentSendButton -> Res.string.flag_hide_empty_comment_send_button_desc
             FeatureFlag.MiuixGlass -> Res.string.flag_miuix_glass_desc
+            FeatureFlag.GlassTopAppBar -> Res.string.flag_glass_top_app_bar_desc
             FeatureFlag.Chromecast -> Res.string.flag_chromecast_desc
         }

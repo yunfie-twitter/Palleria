@@ -154,12 +154,18 @@ fun MainSurface(
     val isBlurEnabled = appState.settings.isFeatureEnabled(FeatureFlag.TopScrollBlur)
     val supportsBlur = hostServices.supportsBackgroundBlur()
     val miuixGlassActive = com.yunfie.illustia.ui.components.LocalMiuixGlassActive
-    // アプリ背景の録画レイヤーはここ 1 段だけ。ガラス UI 部品はこの backdrop を
-    // LocalAppBackdrop 経由で共有する（全体を二重録画する AppBackdropHost は廃止）。
-    val navBackdrop = rememberLayerBackdrop()
+    // GlassTopAppBar 専用フラグだけが有効な場合でも、トップバーのガラスが背後をサンプリング
+    // できるよう、共有 backdrop の提供と録画レイヤーを有効にする。
+    val glassTopAppBarActive = com.yunfie.illustia.ui.components.LocalGlassTopAppBarActive
+    val sharedGlassActive = miuixGlassActive || glassTopAppBarActive
+    // ガラス有効時は AppNavHost が全ルート用に provide した backdrop を共有し、録画はこの
+    // pager 本体 1 段だけで行う。非ガラス時の TopScrollBlur 用にローカル録画レイヤーも常に確保する
+    // （remember を条件付きで呼ばないよう無条件に生成し、共有があればそちらを優先する）。
+    val localBackdrop = rememberLayerBackdrop()
+    val navBackdrop = com.yunfie.illustia.ui.components.LocalAppBackdrop.current ?: localBackdrop
 
     CompositionLocalProvider(
-        com.yunfie.illustia.ui.components.LocalAppBackdrop provides if (miuixGlassActive) navBackdrop else null,
+        com.yunfie.illustia.ui.components.LocalAppBackdrop provides if (sharedGlassActive) navBackdrop else null,
     ) {
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
             AccountSwitchSheet(
@@ -218,7 +224,7 @@ fun MainSurface(
                         // タブ画面では、ブラーヘッダー用（TopScrollBlur）またはガラス UI 用に
                         // この pager 本体を唯一の録画レイヤーとして使う。ガラス UI 部品は
                         // LocalAppBackdrop（= navBackdrop）を共有し、追加の録画レイヤーは持たない。
-                        enabled = (!useNavigationRail) && ((isBlurEnabled && supportsBlur) || miuixGlassActive),
+                        enabled = (!useNavigationRail) && ((isBlurEnabled && supportsBlur) || sharedGlassActive),
                         backdrop = navBackdrop,
                         backdropModifier = { Modifier.layerBackdrop(it) },
                         modifier = Modifier.fillMaxSize(),
