@@ -423,6 +423,7 @@ fun AppNavHost(
                                     progressiveQuality = appState.state.settings.isFeatureEnabled(FeatureFlag.ProgressiveImageQuality),
                                     relatedSectionInitiallyReady = viewModel.isIllustDetailRelatedSectionReady(illust.id),
                                     initialPage = viewModel.illustDetailPage(illust.id),
+                                    chromecastEnabled = appState.state.settings.isFeatureEnabled(FeatureFlag.Chromecast),
                                 ),
                             onRelatedSectionReady = { viewModel.markIllustDetailRelatedSectionReady(illust.id) },
                             onPageChanged = { viewModel.updateIllustDetailPage(illust.id, it) },

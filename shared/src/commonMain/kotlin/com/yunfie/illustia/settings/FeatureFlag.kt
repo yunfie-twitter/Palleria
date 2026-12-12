@@ -140,6 +140,10 @@ enum class FeatureFlag(
         key = "flag_miuix_glass",
         defaultEnabled = false,
     ),
+    Chromecast(
+        key = "flag_chromecast",
+        defaultEnabled = false,
+    ),
     ;
 
     /** 設定値があればそれ、無ければ既定値を返す。 */

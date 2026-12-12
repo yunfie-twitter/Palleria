@@ -69,6 +69,8 @@ import com.yunfie.illustia.resources.flag_velocity_landing_prefetch_desc
 import com.yunfie.illustia.resources.flag_velocity_landing_prefetch_title
 import com.yunfie.illustia.resources.flag_volume_key_page_turner_desc
 import com.yunfie.illustia.resources.flag_volume_key_page_turner_title
+import com.yunfie.illustia.resources.flag_chromecast_title
+import com.yunfie.illustia.resources.flag_chromecast_desc
 import org.jetbrains.compose.resources.StringResource
 
 /** 機能フラグの表示ラベル。キーは shared 側の enum が保持する。 */
@@ -109,6 +111,7 @@ val FeatureFlag.titleRes: StringResource
             FeatureFlag.TagMenuRedesign -> Res.string.flag_tag_menu_redesign_title
             FeatureFlag.HideEmptyCommentSendButton -> Res.string.flag_hide_empty_comment_send_button_title
             FeatureFlag.MiuixGlass -> Res.string.flag_miuix_glass_title
+            FeatureFlag.Chromecast -> Res.string.flag_chromecast_title
         }
 
 val FeatureFlag.descRes: StringResource
@@ -148,4 +151,5 @@ val FeatureFlag.descRes: StringResource
             FeatureFlag.TagMenuRedesign -> Res.string.flag_tag_menu_redesign_desc
             FeatureFlag.HideEmptyCommentSendButton -> Res.string.flag_hide_empty_comment_send_button_desc
             FeatureFlag.MiuixGlass -> Res.string.flag_miuix_glass_desc
+            FeatureFlag.Chromecast -> Res.string.flag_chromecast_desc
         }

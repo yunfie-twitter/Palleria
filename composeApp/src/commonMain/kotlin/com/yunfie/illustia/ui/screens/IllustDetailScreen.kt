@@ -195,6 +195,7 @@ fun IllustDetailScreen(
     val progressiveQuality = settings.progressiveQuality
     val relatedSectionInitiallyReady = settings.relatedSectionInitiallyReady
     val initialPage = settings.initialPage
+    val chromecastEnabled = settings.chromecastEnabled
 
     val haptic = rememberAppHapticPerformer()
     BackNavigationHandler(onBack = onBack)
@@ -382,6 +383,7 @@ fun IllustDetailScreen(
             liquidGlassButtons = liquidGlassButtons,
             initialPage = initialPage,
             onPageChanged = onPageChanged,
+            chromecastEnabled = chromecastEnabled,
             platform = platform,
             modifier = modifier,
         )
@@ -662,6 +664,7 @@ private fun DetailHeaderSlot(
     liquidGlassButtons: Boolean,
     initialPage: Int,
     onPageChanged: (Int) -> Unit,
+    chromecastEnabled: Boolean,
     platform: UserProfilePlatform,
     modifier: Modifier = Modifier,
 ) {
@@ -710,6 +713,7 @@ private fun DetailHeaderSlot(
         liquidGlassButtons = liquidGlassButtons,
         initialPage = initialPage,
         onPageChanged = onPageChanged,
+        chromecastEnabled = chromecastEnabled,
         platform = platform,
         modifier = modifier,
     )

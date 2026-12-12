@@ -152,6 +152,7 @@ fun IllustDetailHeader(
     initialPage: Int = 0,
     onPageChanged: (Int) -> Unit = {},
     progressiveQuality: Boolean = false,
+    chromecastEnabled: Boolean = false,
     platform: UserProfilePlatform,
     modifier: Modifier = Modifier,
 ) {
@@ -261,6 +262,19 @@ fun IllustDetailHeader(
             val isDark = runCatching { platform.resolveDarkHeaderIcons(thumbUrl, proxyBaseUrl) }.getOrDefault(false)
             useDarkHeaderIcons = isDark
             onHeaderIconsThemeChanged(isDark)
+        }
+    }
+
+    // Chromecast（実験的）: キャスト接続中なら、表示中の画像ページをレシーバーへ送る。
+    val castConnected = if (chromecastEnabled) platform.rememberCastConnected() else false
+    LaunchedEffect(chromecastEnabled, castConnected, illust.id) {
+        if (!chromecastEnabled || !castConnected) return@LaunchedEffect
+        // ページ送りに追従して送り直す。
+        snapshotFlow { pagerState.currentPage }.collect { page ->
+            val index = page.coerceIn(0, (imageUrls.size - 1).coerceAtLeast(0))
+            val raw = imageUrls.getOrNull(index) ?: return@collect
+            val castUrl = com.yunfie.illustia.data.proxyPixivImageUrl(raw, proxyBaseUrl)
+            platform.castImage(illust.title, castUrl, castImageContentType(castUrl))
         }
     }
 
@@ -709,46 +723,65 @@ fun IllustDetailHeader(
                         ),
                     )
                 }
-            if (glassHeaderActive && liquidGlassBackdrop != null) {
-                OverlayIconCascadingDropdownMenu(
-                    entries = menuEntries,
-                    contentDescription = moreLabel,
-                    trigger = { onOpen ->
-                        top.yukonga.miuix.kmp.glass.GlassIconButton(
-                            onClick = {
-                                haptic(AppHapticEffect.Click)
-                                onOpen()
-                            },
-                            backdrop = liquidGlassBackdrop,
-                            modifier = Modifier.pointerHoverIcon(PointerIcon.Hand),
-                        ) {
-                            Icon(
-                                imageVector = MiuixIcons.More,
-                                contentDescription = moreLabel,
-                                tint = headerIconTint,
-                            )
-                        }
-                    },
-                )
-            } else if (liquidGlassBackdrop != null) {
-                LiquidGlassOverflowMenu(
-                    entries = menuEntries,
-                    contentDescription = moreLabel,
-                    iconTint = headerIconTint,
-                    surfaceColor = liquidGlassSurfaceColor,
-                )
-            } else {
-                OverlayIconCascadingDropdownMenu(
-                    entries = menuEntries,
-                    icon = MiuixIcons.More,
-                    backgroundColor = headerIconBackground,
-                    contentColor = headerIconTint,
-                    contentDescription = moreLabel,
-                )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                if (chromecastEnabled) {
+                    // MediaRouteButton は接続可能デバイスが無いとき自動で非表示になる。
+                    platform.CastButton(modifier = Modifier.size(44.dp))
+                }
+                if (glassHeaderActive && liquidGlassBackdrop != null) {
+                    OverlayIconCascadingDropdownMenu(
+                        entries = menuEntries,
+                        contentDescription = moreLabel,
+                        trigger = { onOpen ->
+                            top.yukonga.miuix.kmp.glass.GlassIconButton(
+                                onClick = {
+                                    haptic(AppHapticEffect.Click)
+                                    onOpen()
+                                },
+                                backdrop = liquidGlassBackdrop,
+                                modifier = Modifier.pointerHoverIcon(PointerIcon.Hand),
+                            ) {
+                                Icon(
+                                    imageVector = MiuixIcons.More,
+                                    contentDescription = moreLabel,
+                                    tint = headerIconTint,
+                                )
+                            }
+                        },
+                    )
+                } else if (liquidGlassBackdrop != null) {
+                    LiquidGlassOverflowMenu(
+                        entries = menuEntries,
+                        contentDescription = moreLabel,
+                        iconTint = headerIconTint,
+                        surfaceColor = liquidGlassSurfaceColor,
+                    )
+                } else {
+                    OverlayIconCascadingDropdownMenu(
+                        entries = menuEntries,
+                        icon = MiuixIcons.More,
+                        backgroundColor = headerIconBackground,
+                        contentColor = headerIconTint,
+                        contentDescription = moreLabel,
+                    )
+                }
             }
         }
     }
 }
+
+/** キャスト送信する画像 URL から Content-Type を推定する。 */
+private fun castImageContentType(url: String): String =
+    when (url.substringBefore('?').substringAfterLast('.').lowercase()) {
+        "png" -> "image/png"
+        "gif" -> "image/gif"
+        "webp" -> "image/webp"
+        "avif" -> "image/avif"
+        else -> "image/jpeg"
+    }
 
 /**
  * ヒーロー画像の取得に失敗したときに重ねる再試行の導線。

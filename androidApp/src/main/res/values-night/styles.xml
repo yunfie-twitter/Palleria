@@ -24,4 +24,12 @@
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:windowBackground">@color/splashscreen_background</item>
     </style>
+
+    <!-- Chromecast の MediaRouteButton / チューザーダイアログ用(ダーク)。
+         MediaRouterThemeHelper が windowBackground からコントラストを計算するため、
+         透過色だと "background can not be translucent" でクラッシュする。不透明色を明示する。 -->
+    <style name="CastMediaRouteButton" parent="Theme.AppCompat.DayNight">
+        <item name="android:windowBackground">@android:color/black</item>
+        <item name="android:colorBackground">@android:color/black</item>
+    </style>
 </resources>

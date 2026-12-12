@@ -75,6 +75,7 @@ val FeatureFlag.category: FeatureFlagCategory
             FeatureFlag.PrivacyExifStripper,
             FeatureFlag.TaskSnapshotBlur,
             FeatureFlag.MiuixGlass,
+            FeatureFlag.Chromecast,
             -> FeatureFlagCategory.Other
         }
 

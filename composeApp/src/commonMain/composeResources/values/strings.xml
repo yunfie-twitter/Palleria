@@ -86,6 +86,8 @@
     <string name="flag_miuix_quick_peek_title">MiuixデザインのQuickPeek</string>
     <string name="flag_miuix_glass_desc">ダイアログ・ボトムシート・ヘッダーのアイコン・下部ナビゲーション・トップバーなどの主要UIを miuix-glass のガラス調表示に切り替えます。ハードウェアブラー非対応の端末では通常の Miuix 表示になります。</string>
     <string name="flag_miuix_glass_title">Miuix Glass（ガラス調UI）</string>
+    <string name="flag_chromecast_title">Chromecast（キャスト）</string>
+    <string name="flag_chromecast_desc">作品ページのキャストボタンから、表示中の作品画像をChromecast対応デバイスへ送信できるようにします。受信機はDefault Media Receiverを使用します。画像がプロキシ未設定だと読み込めない場合があります。</string>
     <string name="flag_navigation_customization_desc">一般設定にナビゲーション形状やタブ順序・表示項目のカスタマイズを追加します</string>
     <string name="flag_navigation_customization_title">ナビゲーションのカスタマイズ</string>
     <string name="flag_navigation_icons_only_desc">標準の下部ナビゲーションバーのラベルを隠します。フローティング表示は元からアイコンのみです。</string>

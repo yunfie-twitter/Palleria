@@ -338,6 +338,9 @@ dependencies {
     implementation libs.glance.appwidget
     implementation libs.glance.material3
     implementation libs.work.runtime.ktx
+    // Chromecast サポート（実験的フラグ）。Cast Framework は MediaRouter を要求する。
+    implementation libs.play.services.cast.framework
+    implementation libs.androidx.mediarouter
 
     debugImplementation "androidx.compose.ui:ui-test-manifest"
 

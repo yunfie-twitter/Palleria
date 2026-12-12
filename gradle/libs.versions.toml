@@ -51,6 +51,9 @@ uiautomator = "2.4.1"
 benchmark = "1.5.0"
 glance = "1.2.0"
 work = "2.12.0"
+# Chromecast サポート（実験的フラグ）用。Cast Framework は MediaRouter を要求する。
+play-services-cast = "22.1.0"
+mediarouter = "1.7.0"
 
 [libraries]
 kotlin-bom = { module = "org.jetbrains.kotlin:kotlin-bom", version.ref = "kotlin" }
@@ -122,6 +125,8 @@ benchmark-macro = { module = "androidx.benchmark:benchmark-macro-junit4", versio
 glance-appwidget = { module = "androidx.glance:glance-appwidget", version.ref = "glance" }
 glance-material3 = { module = "androidx.glance:glance-material3", version.ref = "glance" }
 work-runtime-ktx = { module = "androidx.work:work-runtime-ktx", version.ref = "work" }
+play-services-cast-framework = { module = "com.google.android.gms:play-services-cast-framework", version.ref = "play-services-cast" }
+androidx-mediarouter = { module = "androidx.mediarouter:mediarouter", version.ref = "mediarouter" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
