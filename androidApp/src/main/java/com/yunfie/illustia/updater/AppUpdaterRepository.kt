@@ -234,6 +234,7 @@ class AppUpdaterRepository(
     ): Result<String> =
         withContext(Dispatchers.IO) {
             runCatching {
+                requireHttpsUrl(release.apkDownloadUrl)
                 val sanitizedFileName = File(release.apkFileName).name.ifBlank { "Palleria-update.apk" }
                 val targetFile = File(updatesDir, sanitizedFileName)
                 val expectedSize = release.apkSize
@@ -313,28 +314,11 @@ class AppUpdaterRepository(
             }
         }
 
-    fun calculateFileSha256(file: File): String {
-        val digest = MessageDigest.getInstance("SHA-256")
-        file.inputStream().use { input ->
-            val buffer = ByteArray(8192)
-            var bytesRead: Int
-            while (input.read(buffer).also { bytesRead = it } != -1) {
-                digest.update(buffer, 0, bytesRead)
-            }
-        }
-        return digest.digest().joinToString("") { "%02x".format(it) }
-    }
-
     @Suppress("ReturnCount")
     fun verifyFileChecksum(
         file: File,
         expectedSha256: String?,
-    ): Boolean {
-        if (expectedSha256.isNullOrBlank()) return true
-        if (!file.exists() || !file.isFile || file.length() == 0L) return false
-        val actual = runCatching { calculateFileSha256(file) }.getOrNull() ?: return false
-        return actual.equals(expectedSha256.trim(), ignoreCase = true)
-    }
+    ): Boolean = verifyFileChecksumStrict(file, expectedSha256)
 
     override fun isShizukuAvailable(): Boolean =
         runCatching {
@@ -486,45 +470,40 @@ class AppUpdaterRepository(
     }
 
     private fun validateApkSignature(archiveInfo: android.content.pm.PackageInfo) {
-        runCatching {
-            val currentAppFlags =
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                    PackageManager.GET_SIGNING_CERTIFICATES
-                } else {
-                    @Suppress("DEPRECATION")
-                    PackageManager.GET_SIGNATURES
-                }
-            val currentPackageInfo = context.packageManager.getPackageInfo(context.packageName, currentAppFlags)
-
+        val currentAppFlags =
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                val currentCerts =
-                    currentPackageInfo.signingInfo?.apkContentsSigners?.map { it.toByteArray().toList() }
-                        ?: currentPackageInfo.signingInfo?.signingCertificateHistory?.map { it.toByteArray().toList() }
-                        ?: emptyList()
-                val targetCerts =
-                    archiveInfo.signingInfo?.apkContentsSigners?.map { it.toByteArray().toList() }
-                        ?: archiveInfo.signingInfo?.signingCertificateHistory?.map { it.toByteArray().toList() }
-                        ?: emptyList()
-
-                if (currentCerts.isNotEmpty() && targetCerts.isNotEmpty()) {
-                    val matches = targetCerts.any { target -> currentCerts.any { current -> current == target } }
-                    require(matches) { "APK signature mismatch with currently installed app" }
-                }
+                PackageManager.GET_SIGNING_CERTIFICATES
             } else {
                 @Suppress("DEPRECATION")
-                val currentSigs = currentPackageInfo.signatures?.map { it.toByteArray().toList() } ?: emptyList()
-
-                @Suppress("DEPRECATION")
-                val targetSigs = archiveInfo.signatures?.map { it.toByteArray().toList() } ?: emptyList()
-
-                if (currentSigs.isNotEmpty() && targetSigs.isNotEmpty()) {
-                    val matches = targetSigs.any { target -> currentSigs.any { current -> current == target } }
-                    require(matches) { "APK signature mismatch with currently installed app" }
-                }
+                PackageManager.GET_SIGNATURES
             }
-        }.onFailure { e ->
-            if (e is IllegalArgumentException) throw e
+        val currentPackageInfo =
+            runCatching { context.packageManager.getPackageInfo(context.packageName, currentAppFlags) }
+                .getOrElse { throw IllegalArgumentException("Cannot read installed app signature", it) }
+
+        val currentCerts: List<List<Byte>>
+        val targetCerts: List<List<Byte>>
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            currentCerts =
+                currentPackageInfo.signingInfo?.apkContentsSigners?.map { it.toByteArray().toList() }
+                    ?: currentPackageInfo.signingInfo?.signingCertificateHistory?.map { it.toByteArray().toList() }
+                    ?: emptyList()
+            targetCerts =
+                archiveInfo.signingInfo?.apkContentsSigners?.map { it.toByteArray().toList() }
+                    ?: archiveInfo.signingInfo?.signingCertificateHistory?.map { it.toByteArray().toList() }
+                    ?: emptyList()
+        } else {
+            @Suppress("DEPRECATION")
+            currentCerts = currentPackageInfo.signatures?.map { it.toByteArray().toList() } ?: emptyList()
+            @Suppress("DEPRECATION")
+            targetCerts = archiveInfo.signatures?.map { it.toByteArray().toList() } ?: emptyList()
         }
+
+        // fail-closed: 署名者情報が空なら検証不能として拒否する（H3）。
+        require(currentCerts.isNotEmpty()) { "Installed app exposes no signing certificates" }
+        require(targetCerts.isNotEmpty()) { "Downloaded APK exposes no signing certificates" }
+        val matches = targetCerts.any { target -> currentCerts.any { current -> current == target } }
+        require(matches) { "APK signature mismatch with currently installed app" }
     }
 
     private fun installViaStandardIntent(apkFile: File) {
@@ -729,6 +708,58 @@ class AppUpdaterRepository(
     companion object {
         private val SESSION_ID_REGEX = Regex("""\[(\d+)\]|session\s+(\d+)""", RegexOption.IGNORE_CASE)
         private val SHA256_REGEX = Regex("^[a-fA-F0-9]{64}$")
+
+        /** APK ダウンロードで許可するホスト（サプライチェーン保護のため allow-list）。 */
+        val ALLOWED_DOWNLOAD_HOSTS: Set<String> =
+            setOf(
+                "github.com",
+                "objects.githubusercontent.com",
+                "github-releases.githubusercontent.com",
+            )
+
+        /**
+         * 期待 SHA-256 が無い場合は **fail-closed** で false を返す（H3）。
+         * 以前は `isNullOrBlank()` で true を返し、チェックサム未記載の APK を素通ししていた。
+         */
+        @Suppress("ReturnCount")
+        fun verifyFileChecksumStrict(
+            file: File,
+            expectedSha256: String?,
+        ): Boolean {
+            if (expectedSha256.isNullOrBlank()) return false
+            if (!file.exists() || !file.isFile || file.length() == 0L) return false
+            val actual =
+                runCatching {
+                    val digest = MessageDigest.getInstance("SHA-256")
+                    file.inputStream().use { input ->
+                        val buffer = ByteArray(8192)
+                        var read: Int
+                        while (input.read(buffer).also { read = it } != -1) {
+                            digest.update(buffer, 0, read)
+                        }
+                    }
+                    digest.digest().joinToString("") { "%02x".format(it) }
+                }.getOrNull() ?: return false
+            return actual.equals(expectedSha256.trim(), ignoreCase = true)
+        }
+
+        /**
+         * ダウンロード URL が https かつ許可ホストであることを要求する（H4）。
+         * cleartext http や第三者ホストを弾く。違反時は [IllegalArgumentException]。
+         */
+        fun requireHttpsUrl(url: String) {
+            require(url.isNotBlank()) { "Download URL is blank" }
+            val uri =
+                runCatching { java.net.URI(url) }.getOrNull()
+                    ?: throw IllegalArgumentException("Malformed download URL: $url")
+            require(uri.scheme.equals("https", ignoreCase = true)) {
+                "Cleartext or non-https download URL rejected: $url"
+            }
+            val host = uri.host?.lowercase()
+            require(host != null && host in ALLOWED_DOWNLOAD_HOSTS) {
+                "Download host not allow-listed: $host"
+            }
+        }
 
         @Suppress("ReturnCount")
         fun extractSha256(

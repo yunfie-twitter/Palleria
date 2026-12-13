@@ -6,7 +6,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -40,6 +39,53 @@ object AutoLoadMoreThrottle {
             else -> 0L
         }
     }
+}
+
+/**
+ * ページング発火の状態機械。Compose から切り離してテスト可能にする（M13）。
+ * `lastRequestFailed` は「同じ nextUrl で読み込みが終わっても URL が変わらない＝失敗」を表す。
+ * 失敗後もバックオフ経過後は再試行できる（永久停止しない）。
+ */
+class AutoLoadMoreGate {
+    private var lastRequestedUrl: String? = null
+    private var lastRequestTime: Long = 0L
+
+    var lastRequestFailed: Boolean = false
+        private set
+
+    fun reset() {
+        lastRequestedUrl = null
+        lastRequestTime = 0L
+        lastRequestFailed = false
+    }
+
+    fun isSameUrl(url: String?): Boolean = url != null && url == lastRequestedUrl
+
+    fun recordRequest(
+        now: Long,
+        nextUrl: String,
+    ) {
+        lastRequestedUrl = nextUrl
+        lastRequestTime = now
+    }
+
+    /** ロード完了時に呼ぶ。nextUrl が変わらなければ失敗とみなす。戻り値は「失敗か否か」。 */
+    fun onLoadFinished(nextUrl: String?): Boolean {
+        lastRequestFailed = nextUrl != null && nextUrl == lastRequestedUrl
+        return lastRequestFailed
+    }
+
+    fun isBackingOff(now: Long): Boolean =
+        lastRequestFailed &&
+            (now - lastRequestTime).coerceAtLeast(0L) < AUTO_LOAD_FAILURE_BACKOFF_MS
+
+    fun requiredDelay(now: Long): Long =
+        AutoLoadMoreThrottle.calculateDelayMillis(
+            now = now,
+            lastRequestTime = lastRequestTime,
+            isSameUrl = lastRequestedUrl != null,
+            lastRequestFailed = lastRequestFailed,
+        )
 }
 
 @Composable
@@ -114,18 +160,12 @@ private fun AutoLoadMoreCore(
         }
     }
 
-    var lastRequestedUrl by remember { mutableStateOf<String?>(null) }
-    var lastRequestTime by remember { mutableLongStateOf(0L) }
+    val gate = remember { AutoLoadMoreGate() }
     var wasLoading by remember { mutableStateOf(false) }
-    var lastRequestFailed by remember { mutableStateOf(false) }
 
     LaunchedEffect(currentIsLoading, currentNextUrl) {
         if (wasLoading && !currentIsLoading) {
-            if (currentNextUrl != null && currentNextUrl == lastRequestedUrl) {
-                lastRequestFailed = true
-            } else {
-                lastRequestFailed = false
-            }
+            gate.onLoadFinished(currentNextUrl)
         }
         wasLoading = currentIsLoading
     }
@@ -142,23 +182,14 @@ private fun AutoLoadMoreCore(
                 if (!currentEnabled || currentIsLoading) return@collectLatest
 
                 val now = currentTimeMillis()
-                val isSameUrl = (targetUrl == lastRequestedUrl)
-
-                val requiredDelay =
-                    AutoLoadMoreThrottle.calculateDelayMillis(
-                        now = now,
-                        lastRequestTime = lastRequestTime,
-                        isSameUrl = isSameUrl,
-                        lastRequestFailed = lastRequestFailed,
-                    )
+                val requiredDelay = gate.requiredDelay(now)
                 if (requiredDelay > 0) {
                     delay(requiredDelay)
                 }
 
                 val canTrigger = currentEnabled && !currentIsLoading
                 if (canTrigger && currentNextUrl == targetUrl && currentCheckNearBottom()) {
-                    lastRequestedUrl = targetUrl
-                    lastRequestTime = currentTimeMillis()
+                    gate.recordRequest(currentTimeMillis(), targetUrl)
                     currentOnLoadMore()
                 }
             }

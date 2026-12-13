@@ -113,8 +113,7 @@ class PixivHttpClient(
                     ?: throw PixivApiException(0, "OAuth response has no refresh token")
             val expiresAt =
                 payload.expiresIn
-                    ?.coerceAtMost(MAX_SESSION_LIFETIME_SECONDS)
-                    ?.let { seconds -> Clock.System.now().toEpochMilliseconds() + seconds * 1000 }
+                    ?.let { seconds -> computeExpiresAtMillis(Clock.System.now().toEpochMilliseconds(), seconds) }
                     ?: 0
             PixivSession(
                 accessToken = payload.accessToken,
@@ -126,6 +125,19 @@ class PixivHttpClient(
 }
 
 private fun List<Pair<String, String>>.toFormBody(): String = joinToString("&") { (k, v) -> "${k.encodeForm()}=${v.encodeForm()}" }
+
+/**
+ * M1: OAuth の `expires_in` を期限時刻へ変換する。
+ * 負値や 0 は「即時失効→無限リフレッシュ」を招くため、0 以上・上限以下へクランプする。
+ */
+internal fun computeExpiresAtMillis(
+    nowMillis: Long,
+    expiresInSeconds: Long,
+    maxSeconds: Long = MAX_SESSION_LIFETIME_SECONDS,
+): Long {
+    val clamped = expiresInSeconds.coerceIn(0L, maxSeconds)
+    return nowMillis + clamped * 1000
+}
 
 private fun String.encodeForm(): String =
     buildString {
