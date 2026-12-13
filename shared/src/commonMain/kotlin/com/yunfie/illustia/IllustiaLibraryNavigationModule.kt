@@ -30,6 +30,7 @@ import kotlinx.coroutines.sync.withLock
 
 private const val MAX_SIMULTANEOUS_DOWNLOADS = 4
 private const val STORAGE_SIZE_CACHE_MILLIS = 5_000L
+private const val DOWNLOAD_QUEUE_LIMIT = 32
 
 private data class StorageSizeSample(
     val bytes: Long,
@@ -56,7 +57,7 @@ abstract class IllustiaLibraryNavigationModule(
                 _uiState.update { it.copy(message = str(StringKey.ErrorSaveFailed)) }
                 return
             }
-        val queueId = currentTimeMillis()
+        val queueId = DownloadQueueId.next()
         val queuedIllust = resolveDownloadIllust(filename)
         val queueTitle = queuedIllust?.title?.takeIf { it.isNotBlank() } ?: filename
         val queueSubtitle =
@@ -381,7 +382,7 @@ abstract class IllustiaLibraryNavigationModule(
         _uiState.update { state ->
             state.copy(
                 downloadQueue =
-                    (
+                    DownloadQueueLimiter.trim(
                         listOf(
                             DownloadQueueEntry(
                                 id = id,
@@ -389,8 +390,9 @@ abstract class IllustiaLibraryNavigationModule(
                                 subtitle = subtitle,
                                 status = status,
                             ),
-                        ) + state.downloadQueue
-                    ).take(32),
+                        ) + state.downloadQueue,
+                        limit = DOWNLOAD_QUEUE_LIMIT,
+                    ),
             )
         }
     }
@@ -402,14 +404,17 @@ abstract class IllustiaLibraryNavigationModule(
         _uiState.update { state ->
             state.copy(
                 downloadQueue =
-                    state.downloadQueue
-                        .map { entry ->
-                            if (entry.id == id) {
-                                entry.copy(status = status, timestampMillis = currentTimeMillis())
-                            } else {
-                                entry
-                            }
-                        }.take(32),
+                    DownloadQueueLimiter.trim(
+                        state.downloadQueue
+                            .map { entry ->
+                                if (entry.id == id) {
+                                    entry.copy(status = status, timestampMillis = currentTimeMillis())
+                                } else {
+                                    entry
+                                }
+                            },
+                        limit = DOWNLOAD_QUEUE_LIMIT,
+                    ),
             )
         }
     }

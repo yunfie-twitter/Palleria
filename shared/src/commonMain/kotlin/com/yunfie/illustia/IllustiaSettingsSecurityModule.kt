@@ -9,6 +9,8 @@ import com.yunfie.illustia.models.SearchTarget
 import com.yunfie.illustia.models.SearchWorkType
 import com.yunfie.illustia.platform.StringKey
 import com.yunfie.illustia.platform.ViewModelDepsApi
+import com.yunfie.illustia.platform.currentTimeMillis
+import com.yunfie.illustia.security.LockoutPolicy
 import com.yunfie.illustia.settings.AppHapticMode
 import com.yunfie.illustia.settings.FeatureFlag
 import com.yunfie.illustia.settings.STARTUP_VIEW_HISTORY_LIMIT
@@ -655,27 +657,15 @@ abstract class IllustiaSettingsSecurityModule(
     }
 
     // ── Lock failure tracking & progressive lockout ──────────────────────────
-    // Cooldown durations (seconds) keyed by fail-count thresholds.
-    private val cooldownTable =
-        listOf(
-            9 to 5 * 60L, // 5 min
-            6 to 2 * 60L, // 2 min
-            3 to 30L, // 30 sec
-        )
-
+    // クールダウンは epoch（壁時計）基準で保存する。elapsedRealtime 基準だと
+    // 端末再起動で 0 に戻り、ロックアウトが消えて PIN 総当たりが可能になる。
     fun recordLockFailure() {
         val count = _uiState.value.settings.appLockFailCount + 1
-        val cooldownSec = cooldownTable.firstOrNull { count >= it.first }?.second ?: 0L
-        val cooldownUntil =
-            if (cooldownSec > 0L) {
-                clock.elapsedRealtimeMillis() + cooldownSec * 1000L
-            } else {
-                0L
-            }
+        val cooldownUntil = LockoutPolicy.cooldownUntil(count, currentTimeMillis())
         updateSettings {
             it.copy(appLockFailCount = count, appLockCooldownUntil = cooldownUntil)
         }
-        _uiState.update { it.copy(showLockRecoveryDialog = count >= 12) }
+        _uiState.update { it.copy(showLockRecoveryDialog = LockoutPolicy.shouldShowRecovery(count)) }
     }
 
     fun resetLockFailCount() {
@@ -725,7 +715,7 @@ abstract class IllustiaSettingsSecurityModule(
     fun cooldownRemainingSeconds(): Long {
         val until = _uiState.value.settings.appLockCooldownUntil
         if (until == 0L) return 0L
-        return ((until - clock.elapsedRealtimeMillis()) / 1000L).coerceAtLeast(0L)
+        return LockoutPolicy.remainingSeconds(until, currentTimeMillis())
     }
 
     override fun updateFollowOnLike(value: Boolean) {

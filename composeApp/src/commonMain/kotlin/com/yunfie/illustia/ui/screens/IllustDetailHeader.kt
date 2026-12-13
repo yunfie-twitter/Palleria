@@ -273,7 +273,9 @@ fun IllustDetailHeader(
         snapshotFlow { pagerState.currentPage }.collect { page ->
             val index = page.coerceIn(0, (imageUrls.size - 1).coerceAtLeast(0))
             val raw = imageUrls.getOrNull(index) ?: return@collect
-            val castUrl = com.yunfie.illustia.data.proxyPixivImageUrl(raw, proxyBaseUrl)
+            val castUrl =
+                com.yunfie.illustia.data
+                    .proxyPixivImageUrl(raw, proxyBaseUrl)
             platform.castImage(illust.title, castUrl, castImageContentType(castUrl))
         }
     }

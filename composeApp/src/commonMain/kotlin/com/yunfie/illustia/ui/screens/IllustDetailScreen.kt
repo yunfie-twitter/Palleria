@@ -97,8 +97,8 @@ import com.yunfie.illustia.ui.components.FlowButtons
 import com.yunfie.illustia.ui.components.FollowPill
 import com.yunfie.illustia.ui.components.HeaderOverlayIcon
 import com.yunfie.illustia.ui.components.LoadingIndicator
-import com.yunfie.illustia.ui.components.LocalArtworkCardPreferences
 import com.yunfie.illustia.ui.components.LocalAppBackdrop
+import com.yunfie.illustia.ui.components.LocalArtworkCardPreferences
 import com.yunfie.illustia.ui.components.LocalGlassTopAppBarActive
 import com.yunfie.illustia.ui.components.LocalHardwareBlurSupported
 import com.yunfie.illustia.ui.components.MiuixConfirmDialog
@@ -529,13 +529,13 @@ fun IllustDetailScreen(
                                             }
                                         }
                                     }.nestedScroll(mouseScrollConnection)
-                                        .then(
-                                            if (glassTopBarActive) {
-                                                Modifier.nestedScroll(glassScrollBehavior.nestedScrollConnection)
-                                            } else {
-                                                Modifier
-                                            },
-                                        ),
+                                    .then(
+                                        if (glassTopBarActive) {
+                                            Modifier.nestedScroll(glassScrollBehavior.nestedScrollConnection)
+                                        } else {
+                                            Modifier
+                                        },
+                                    ),
                         ) {
                             val useTwoPaneLayout = maxWidth >= 840.dp && maxWidth > maxHeight
                             if (useTwoPaneLayout) {

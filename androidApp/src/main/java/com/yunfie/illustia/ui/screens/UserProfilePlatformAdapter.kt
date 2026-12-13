@@ -181,11 +181,14 @@ fun androidUserProfilePlatform(): UserProfilePlatform {
 
             @Composable
             override fun CastButton(modifier: Modifier) {
-                com.yunfie.illustia.cast.CastButton(modifier = modifier)
+                com.yunfie.illustia.cast
+                    .CastButton(modifier = modifier)
             }
 
             @Composable
-            override fun rememberCastConnected(): Boolean = com.yunfie.illustia.cast.CastSupport.rememberCastConnected(context)
+            override fun rememberCastConnected(): Boolean =
+                com.yunfie.illustia.cast.CastSupport
+                    .rememberCastConnected(context)
 
             override fun castImage(
                 title: String,

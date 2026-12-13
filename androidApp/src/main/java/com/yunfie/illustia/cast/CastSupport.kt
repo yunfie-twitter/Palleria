@@ -43,8 +43,12 @@ object CastSupport {
         synchronized(this) {
             if (initialized) return
             runCatching { CastContext.getSharedInstance(context.applicationContext) }
-                .onSuccess { android.util.Log.i("PalleriaCast", "CastContext initialized; mergedSelector=${runCatching { it.mergedSelector }.getOrNull()}") }
-                .onFailure { android.util.Log.e("PalleriaCast", "CastContext init failed", it) }
+                .onSuccess {
+                    android.util.Log.i(
+                        "PalleriaCast",
+                        "CastContext initialized; mergedSelector=${runCatching { it.mergedSelector }.getOrNull()}",
+                    )
+                }.onFailure { android.util.Log.e("PalleriaCast", "CastContext init failed", it) }
             initialized = true
         }
     }
@@ -66,9 +70,9 @@ object CastSupport {
         url: String,
         contentType: String,
     ): Boolean {
-        if (url.isBlank()) return false
-        val session = currentSession(context) ?: return false
-        val client = session.remoteMediaClient ?: return false
+        val session = if (url.isBlank()) null else currentSession(context)
+        val client = session?.remoteMediaClient
+        if (client == null) return false
         val metadata =
             MediaMetadata(MediaMetadata.MEDIA_TYPE_PHOTO).apply {
                 putString(MediaMetadata.KEY_TITLE, title)
@@ -211,15 +215,16 @@ fun CastButton(modifier: Modifier = Modifier) {
                 // Cast デバイスの探索を有効にする。同期版は CastContext の非同期初期化が
                 // 終わる前に呼ぶと getMergedSelector() が null でセレクタが付かず、
                 // Chromecast が一覧に出ない。Executor 版で初期化完了後に設定させる。
-                CastButtonFactory.setUpMediaRouteButton(
-                    context,
-                    ContextCompat.getMainExecutor(context),
-                    this,
-                ).addOnSuccessListener {
-                    android.util.Log.i("PalleriaCast", "routeSelector=${routeSelector}; visible=${visibility}")
-                }.addOnFailureListener {
-                    android.util.Log.e("PalleriaCast", "setUpMediaRouteButton failed", it)
-                }
+                CastButtonFactory
+                    .setUpMediaRouteButton(
+                        context,
+                        ContextCompat.getMainExecutor(context),
+                        this,
+                    ).addOnSuccessListener {
+                        android.util.Log.i("PalleriaCast", "routeSelector=$routeSelector; visible=$visibility")
+                    }.addOnFailureListener {
+                        android.util.Log.e("PalleriaCast", "setUpMediaRouteButton failed", it)
+                    }
             }
         },
     )

@@ -7,6 +7,8 @@ import com.yunfie.illustia.resources.flag_bookmark_haptic_burst_desc
 import com.yunfie.illustia.resources.flag_bookmark_haptic_burst_title
 import com.yunfie.illustia.resources.flag_byte_range_resume_desc
 import com.yunfie.illustia.resources.flag_byte_range_resume_title
+import com.yunfie.illustia.resources.flag_chromecast_desc
+import com.yunfie.illustia.resources.flag_chromecast_title
 import com.yunfie.illustia.resources.flag_courtesy_audio_fade_desc
 import com.yunfie.illustia.resources.flag_courtesy_audio_fade_title
 import com.yunfie.illustia.resources.flag_custom_download_path_desc
@@ -71,8 +73,6 @@ import com.yunfie.illustia.resources.flag_velocity_landing_prefetch_desc
 import com.yunfie.illustia.resources.flag_velocity_landing_prefetch_title
 import com.yunfie.illustia.resources.flag_volume_key_page_turner_desc
 import com.yunfie.illustia.resources.flag_volume_key_page_turner_title
-import com.yunfie.illustia.resources.flag_chromecast_title
-import com.yunfie.illustia.resources.flag_chromecast_desc
 import org.jetbrains.compose.resources.StringResource
 
 /** 機能フラグの表示ラベル。キーは shared 側の enum が保持する。 */

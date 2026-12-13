@@ -500,7 +500,7 @@ abstract class IllustiaRepositoryCore(
         comment: String,
         parentCommentId: Long?,
     ) {
-        withSessionRetry { session -> apiClient.addIllustComment(session, illustId, comment, parentCommentId) }
+        withSessionRetry(isIdempotent = false) { session -> apiClient.addIllustComment(session, illustId, comment, parentCommentId) }
         apiCache.remove("comments:illust:$illustId:0")
         parentCommentId?.let { apiCache.remove("comments:illust_replies:$it:0") }
     }
@@ -510,7 +510,7 @@ abstract class IllustiaRepositoryCore(
         stampId: Long,
         parentCommentId: Long?,
     ) {
-        withSessionRetry { session ->
+        withSessionRetry(isIdempotent = false) { session ->
             apiClient.addIllustStampComment(session, illustId, stampId, parentCommentId)
         }
         apiCache.remove("comments:illust:$illustId:0")
@@ -522,13 +522,13 @@ abstract class IllustiaRepositoryCore(
         comment: String,
         parentCommentId: Long?,
     ) {
-        withSessionRetry { session -> apiClient.addNovelComment(session, novelId, comment, parentCommentId) }
+        withSessionRetry(isIdempotent = false) { session -> apiClient.addNovelComment(session, novelId, comment, parentCommentId) }
         apiCache.remove("comments:novel:$novelId")
         parentCommentId?.let { apiCache.remove("comments:novel_replies:$it") }
     }
 
     override suspend fun watchlistMangaAdd(seriesId: Long) {
-        withSessionRetry { session -> apiClient.addWatchlistManga(session, seriesId) }
+        withSessionRetry(isIdempotent = false) { session -> apiClient.addWatchlistManga(session, seriesId) }
         apiCache.remove("watchlist_manga")
         apiCache.remove("illust_series:$seriesId")
     }
@@ -576,7 +576,7 @@ abstract class IllustiaRepositoryCore(
         problemType: String?,
         message: String?,
     ) {
-        withSessionRetry { session -> apiClient.reportIllust(session, illustId, problemType, message) }
+        withSessionRetry(isIdempotent = false) { session -> apiClient.reportIllust(session, illustId, problemType, message) }
     }
 
     override suspend fun reportUser(
@@ -584,7 +584,7 @@ abstract class IllustiaRepositoryCore(
         problemType: String?,
         message: String?,
     ) {
-        withSessionRetry { session -> apiClient.reportUser(session, userId, problemType, message) }
+        withSessionRetry(isIdempotent = false) { session -> apiClient.reportUser(session, userId, problemType, message) }
     }
 
     override suspend fun addNovelBookmark(
@@ -639,7 +639,7 @@ abstract class IllustiaRepositoryCore(
         userId: Long,
         restrict: Restrict,
     ) {
-        withSessionRetry { session ->
+        withSessionRetry(isIdempotent = false) { session ->
             apiClient.followUser(session, userId, restrict)
         }
         apiCache.removeByPrefix("following:")
@@ -750,7 +750,10 @@ abstract class IllustiaRepositoryCore(
         }
     }
 
-    private suspend fun <T> withSessionRetry(block: suspend (PixivSession) -> T): T {
+    private suspend fun <T> withSessionRetry(
+        isIdempotent: Boolean = true,
+        block: suspend (PixivSession) -> T,
+    ): T {
         val generation = accountGeneration
         var activeSession = requireSession()
         var attempt = 0
@@ -762,28 +765,18 @@ abstract class IllustiaRepositoryCore(
                 if (expectedFailure.isCancellationFailure()) throw expectedFailure
                 if (generation != accountGeneration) throw CancellationException("Account changed during request")
                 val error = expectedFailure
-                when {
-                    error.isPixivAuthExpired() -> {
-                        if (attempt == 0) {
-                            activeSession = refreshSession(activeSession)
-                            attempt++
-                            continue
-                        }
-                        throw error
-                    }
-
-                    error.isTransientConnectionIssue() -> {
-                        if (attempt == 0) {
-                            attempt++
-                            continue
-                        }
-                        throw error
-                    }
-
-                    else -> {
-                        throw error
-                    }
+                val retry =
+                    SessionRetryPolicy.shouldRetry(
+                        isAuthExpired = error.isPixivAuthExpired(),
+                        isTransient = error.isTransientConnectionIssue(),
+                        isIdempotent = isIdempotent,
+                        attempt = attempt,
+                    )
+                if (!retry) throw error
+                if (error.isPixivAuthExpired()) {
+                    activeSession = refreshSession(activeSession)
                 }
+                attempt++
             }
         }
         throw IllegalStateException("Pixiv request failed unexpectedly.")
@@ -792,7 +785,18 @@ abstract class IllustiaRepositoryCore(
     private suspend fun refreshSession(failed: PixivSession): PixivSession =
         sessionMutex.withLock {
             val refreshToken = persistence.readAuth().refreshToken
-            session?.takeIf { it.accessToken != failed.accessToken && it.refreshToken == refreshToken }?.let { return@withLock it }
+            val current = session
+            if (current != null &&
+                SessionRefreshPolicy.canReuseCurrent(
+                    currentAccessToken = current.accessToken,
+                    currentRefreshToken = current.refreshToken,
+                    failedAccessToken = failed.accessToken,
+                    failedRefreshToken = failed.refreshToken,
+                ) &&
+                current.refreshToken == refreshToken
+            ) {
+                return@withLock current
+            }
             require(refreshToken.isNotBlank() && refreshToken != STARTUP_TOKEN_PLACEHOLDER) { "Pixiv refresh token が未設定です。" }
             loginInternal(refreshToken)
         }

@@ -139,120 +139,120 @@ class IllustWidgetConfigureActivity : FragmentActivity() {
                         finish()
                     }
 
-                if (!canShowWidgetConfigurator(state.settingsLoaded, state.appLocked, state.privacyLocked)) {
-                    if (state.settingsLoaded && (state.appLocked || state.privacyLocked)) {
-                        LaunchedEffect(Unit) { finish() }
-                    }
-                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        LoadingIndicator()
-                    }
-                } else if (state.settings.refreshToken.isBlank()) {
-                    Box(Modifier.fillMaxSize().scrollEndHaptic()) {
-                        OnboardingScreen(
-                            state = state,
-                            viewModel = viewModel,
-                            onRefreshTokenLogin = { showTokenLogin = true },
-                            showTokenLogin = showTokenLogin,
-                            onTokenLoginDismiss = { showTokenLogin = false },
-                        )
-                    }
-                } else {
-                    Scaffold(
-                        containerColor = MiuixTheme.colorScheme.surface,
-                        topBar = {
-                            TopAppBar(
-                                title = stringResource(Res.string.widget_illust_title),
-                                largeTitle = stringResource(Res.string.widget_illust_title),
-                                scrollBehavior = scrollBehavior,
-                                navigationIcon = {
-                                    IconButton(onClick = { finish() }) {
-                                        Icon(MiuixIcons.Close, contentDescription = stringResource(Res.string.action_close))
-                                    }
-                                },
-                            )
-                        },
-                    ) { paddingValues ->
-                        Box(
-                            modifier =
-                                Modifier
-                                    .fillMaxSize()
-                                    .nestedScroll(scrollBehavior.nestedScrollConnection)
-                                    .padding(paddingValues),
-                        ) {
-                            SearchScreen(
-                                state = state.searchUiState,
+                    if (!canShowWidgetConfigurator(state.settingsLoaded, state.appLocked, state.privacyLocked)) {
+                        if (state.settingsLoaded && (state.appLocked || state.privacyLocked)) {
+                            LaunchedEffect(Unit) { finish() }
+                        }
+                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            LoadingIndicator()
+                        }
+                    } else if (state.settings.refreshToken.isBlank()) {
+                        Box(Modifier.fillMaxSize().scrollEndHaptic()) {
+                            OnboardingScreen(
+                                state = state,
                                 viewModel = viewModel,
-                                repository = appContext.uiRepository(),
-                                widgetSelectionMode = true,
-                                onIllustSelected = { illust ->
-                                    saveError = null
-                                    pendingIllustId = illust.id
-                                    selectedPageIndex = 0
-                                    viewModel.openIllust(illust.id)
-                                },
+                                onRefreshTokenLogin = { showTokenLogin = true },
+                                showTokenLogin = showTokenLogin,
+                                onTokenLoginDismiss = { showTokenLogin = false },
                             )
-
-                            if (showTokenLogin) {
-                                RefreshTokenLoginBottomSheet(
-                                    state = state,
-                                    viewModel = viewModel,
-                                    onDismiss = { showTokenLogin = false },
-                                )
-                            }
-
-                            val pendingIllust = state.selectedIllust?.takeIf { it.id == pendingIllustId }
-                            if (pendingIllust != null) {
-                                WidgetPagePickerSheet(
-                                    illust = pendingIllust,
-                                    quality = widgetQuality,
-                                    initialPageIndex = selectedPageIndex,
-                                    isSaving = isSaving,
-                                    errorMessage = saveError,
-                                    onPageSelected = { selectedPageIndex = it },
-                                    onCancel = {
-                                        if (!isSaving) {
-                                            pendingIllustId = null
-                                            viewModel.closeIllust()
+                        }
+                    } else {
+                        Scaffold(
+                            containerColor = MiuixTheme.colorScheme.surface,
+                            topBar = {
+                                TopAppBar(
+                                    title = stringResource(Res.string.widget_illust_title),
+                                    largeTitle = stringResource(Res.string.widget_illust_title),
+                                    scrollBehavior = scrollBehavior,
+                                    navigationIcon = {
+                                        IconButton(onClick = { finish() }) {
+                                            Icon(MiuixIcons.Close, contentDescription = stringResource(Res.string.action_close))
                                         }
                                     },
-                                    onApply = { pageIndex ->
-                                        if (!isSaving) {
-                                            isSaving = true
-                                            saveError = null
-                                            scope.launch {
-                                                try {
-                                                    saveSelection(widgetId, pendingIllust, pageIndex)
-                                                    val manager = GlanceAppWidgetManager(this@IllustWidgetConfigureActivity)
-                                                    val glanceId = checkNotNull(manager.getGlanceIdBy(intent))
-                                                    IllustGlanceWidget().update(this@IllustWidgetConfigureActivity, glanceId)
-                                                    setResult(
-                                                        Activity.RESULT_OK,
-                                                        Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId),
-                                                    )
-                                                    finish()
-                                                } catch (cancelled: CancellationException) {
-                                                    throw cancelled
-                                                } catch (expectedFailure: Exception) {
-                                                    GlitchTipTelemetry.recordException(expectedFailure, tag = "configure_illust_widget")
-                                                    saveError = AppStrings.get(StringKey.ErrorSaveFailed)
-                                                } finally {
-                                                    isSaving = false
+                                )
+                            },
+                        ) { paddingValues ->
+                            Box(
+                                modifier =
+                                    Modifier
+                                        .fillMaxSize()
+                                        .nestedScroll(scrollBehavior.nestedScrollConnection)
+                                        .padding(paddingValues),
+                            ) {
+                                SearchScreen(
+                                    state = state.searchUiState,
+                                    viewModel = viewModel,
+                                    repository = appContext.uiRepository(),
+                                    widgetSelectionMode = true,
+                                    onIllustSelected = { illust ->
+                                        saveError = null
+                                        pendingIllustId = illust.id
+                                        selectedPageIndex = 0
+                                        viewModel.openIllust(illust.id)
+                                    },
+                                )
+
+                                if (showTokenLogin) {
+                                    RefreshTokenLoginBottomSheet(
+                                        state = state,
+                                        viewModel = viewModel,
+                                        onDismiss = { showTokenLogin = false },
+                                    )
+                                }
+
+                                val pendingIllust = state.selectedIllust?.takeIf { it.id == pendingIllustId }
+                                if (pendingIllust != null) {
+                                    WidgetPagePickerSheet(
+                                        illust = pendingIllust,
+                                        quality = widgetQuality,
+                                        initialPageIndex = selectedPageIndex,
+                                        isSaving = isSaving,
+                                        errorMessage = saveError,
+                                        onPageSelected = { selectedPageIndex = it },
+                                        onCancel = {
+                                            if (!isSaving) {
+                                                pendingIllustId = null
+                                                viewModel.closeIllust()
+                                            }
+                                        },
+                                        onApply = { pageIndex ->
+                                            if (!isSaving) {
+                                                isSaving = true
+                                                saveError = null
+                                                scope.launch {
+                                                    try {
+                                                        saveSelection(widgetId, pendingIllust, pageIndex)
+                                                        val manager = GlanceAppWidgetManager(this@IllustWidgetConfigureActivity)
+                                                        val glanceId = checkNotNull(manager.getGlanceIdBy(intent))
+                                                        IllustGlanceWidget().update(this@IllustWidgetConfigureActivity, glanceId)
+                                                        setResult(
+                                                            Activity.RESULT_OK,
+                                                            Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId),
+                                                        )
+                                                        finish()
+                                                    } catch (cancelled: CancellationException) {
+                                                        throw cancelled
+                                                    } catch (expectedFailure: Exception) {
+                                                        GlitchTipTelemetry.recordException(expectedFailure, tag = "configure_illust_widget")
+                                                        saveError = AppStrings.get(StringKey.ErrorSaveFailed)
+                                                    } finally {
+                                                        isSaving = false
+                                                    }
                                                 }
                                             }
-                                        }
-                                    },
-                                )
-                            } else if (pendingIllustId != null) {
-                                Box(
-                                    modifier = Modifier.fillMaxSize(),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    LoadingIndicator()
+                                        },
+                                    )
+                                } else if (pendingIllustId != null) {
+                                    Box(
+                                        modifier = Modifier.fillMaxSize(),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        LoadingIndicator()
+                                    }
                                 }
                             }
                         }
                     }
-                }
                 }
             }
         }
