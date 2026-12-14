@@ -34,23 +34,20 @@ import com.google.android.gms.common.images.WebImage
  * プロキシが無い場合は受信機側の取得に失敗することがある（ベストエフォート）。
  */
 object CastSupport {
-    @Volatile
-    private var initialized = false
+    private val initGate = CastInitializationGate()
 
     /** CastContext はプロセスで 1 度だけ初期化する。フラグ OFF でも呼ばれた時だけ動く。 */
     fun ensureInitialized(context: Context) {
-        if (initialized) return
-        synchronized(this) {
-            if (initialized) return
-            runCatching { CastContext.getSharedInstance(context.applicationContext) }
-                .onSuccess {
-                    android.util.Log.i(
-                        "PalleriaCast",
-                        "CastContext initialized; mergedSelector=${runCatching { it.mergedSelector }.getOrNull()}",
-                    )
-                }.onFailure { android.util.Log.e("PalleriaCast", "CastContext init failed", it) }
-            initialized = true
-        }
+        // 初回失敗（MediaRouter 未準備など）で以後ずっと使えなくならないよう、成功時のみ確定する。
+        val ok =
+            initGate.runInitialization {
+                val castContext = CastContext.getSharedInstance(context.applicationContext)
+                android.util.Log.i(
+                    "PalleriaCast",
+                    "CastContext initialized; mergedSelector=${runCatching { castContext.mergedSelector }.getOrNull()}",
+                )
+            }
+        if (!ok) android.util.Log.w("PalleriaCast", "CastContext init failed; will retry on next call")
     }
 
     /** 現在のキャストセッション（未接続なら null）。未初期化でも安全に null を返す。 */
