@@ -280,7 +280,10 @@ fun MainSurface(
                                         scaleY = scale
                                     }
                             CompositionLocalProvider(LocalTabPageActive provides { page == pagerState.settledPage }) {
-                                Box(modifier = pageModifier) {
+                                // 入れ子 Pager（ホーム/ランキング/ブックマーク）を端までスワイプした
+                                // 余りの水平デルタがルート Pager に伝わってタブが勝手に切り替わるのを
+                                // 防ぐ。子 Pager とルート Pager の間に挟み、水平成分だけ消費する。
+                                Box(modifier = pageModifier.nestedScroll(RootPagerScrollBarrier)) {
                                     when (tabs[page]) {
                                         AppTab.Home -> {
                                             HomeScreen(
