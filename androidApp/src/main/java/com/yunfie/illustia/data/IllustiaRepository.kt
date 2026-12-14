@@ -98,7 +98,16 @@ class IllustiaRepository(
 
     /** OkHttp の設定を流用した Ktor クライアント。 */
     @Volatile
-    private var ktorClient: HttpClient = createKtorPixivClient(createPixivHttpClient(apiClientMode))
+    private var apiClientHandle: DisposableApiClient? = null
+
+    @Volatile
+    private var ktorClient: HttpClient =
+        run {
+            val okHttp = createPixivHttpClient(apiClientMode)
+            val ktor = createKtorPixivClient(okHttp)
+            apiClientHandle = DisposableApiClient(ktor, okHttp)
+            ktor
+        }
 
     private val apiClient: PixivApiClient
         get() {
@@ -823,10 +832,15 @@ class IllustiaRepository(
         if (apiClientMode == mode && apiClientInstance != null) return
         synchronized(this) {
             if (apiClientMode != mode || apiClientInstance == null) {
-                val client = createKtorPixivClient(createPixivHttpClient(mode))
-                apiClientInstance = PixivApiClient(client)
-                ktorClient = client
+                val okHttp = createPixivHttpClient(mode)
+                val ktor = createKtorPixivClient(okHttp)
+                val previous = apiClientHandle
+                apiClientHandle = DisposableApiClient(ktor, okHttp)
+                apiClientInstance = PixivApiClient(ktor)
+                ktorClient = ktor
                 apiClientMode = mode
+                // モード切替で旧クライアントを捨てる前に、OkHttp/Dispatcher/Pool を確実に閉じる。
+                previous?.close()
             }
         }
     }

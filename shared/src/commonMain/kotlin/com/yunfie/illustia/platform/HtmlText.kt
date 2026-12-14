@@ -14,7 +14,12 @@ expect fun htmlToPlainText(html: String): String
  * 同じ挙動を commonTest から検証できるようここに置く。
  */
 fun stripHtmlTags(html: String): String {
-    val withoutTags = TAG_PATTERN.replace(html, " ")
+    // Android の Html.fromHtml 同様、改行を生むタグは空白ではなく改行にする。
+    val withBreaks =
+        BREAK_TAG_PATTERN.replace(html) { match ->
+            if (match.groupValues[1].equals("br", ignoreCase = true)) "\n" else " "
+        }
+    val withoutTags = TAG_PATTERN.replace(withBreaks, " ")
     val decoded =
         ENTITY_PATTERN.replace(withoutTags) { match ->
             when (val name = match.groupValues[1].lowercase()) {
@@ -24,6 +29,12 @@ fun stripHtmlTags(html: String): String {
                 "gt" -> ">"
                 "quot" -> "\""
                 "apos", "#39" -> "'"
+                "mdash" -> "—"
+                "ndash" -> "–"
+                "hellip" -> "…"
+                "copy" -> "©"
+                "reg" -> "®"
+                "trade" -> "™"
                 else -> decodeNumericEntity(name) ?: match.value
             }
         }
@@ -34,6 +45,7 @@ fun stripHtmlTags(html: String): String {
         .trim()
 }
 
+private val BREAK_TAG_PATTERN = Regex("""<(/?(?:br|p|div))\b[^>]*>""", RegexOption.IGNORE_CASE)
 private val TAG_PATTERN = Regex("""<[^>]*>""")
 private val ENTITY_PATTERN = Regex("""&(#?[A-Za-z0-9]+);""")
 private val SPACE_RUN = Regex("""[ \t]+""")
