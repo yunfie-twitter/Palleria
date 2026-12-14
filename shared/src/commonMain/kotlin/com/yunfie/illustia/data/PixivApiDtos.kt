@@ -445,9 +445,53 @@ internal fun extractNovelJson(body: String): JsonElement? {
 private fun extractNovelMarkerElement(body: String): JsonElement? {
     val marker = body.indexOf("novel:")
     if (marker < 0) return null
-    val source = body.substring(marker + "novel:".length)
-    val parsed = runCatching { PixivApiJson.json.parseToJsonElement(source) }.getOrNull()
+    // pixez の parseNovelJsonFromHtml と同様に、マーカー直後の `{` から
+    // 釣り合った JSON オブジェクトだけを切り出す。末尾に続く JS や、
+    // 本文中に現れる `}` や `"` で途切れないようにする。
+    val objectStart = body.indexOf('{', marker + "novel:".length)
+    if (objectStart < 0) return null
+    val json = readBalancedJsonObject(body, objectStart) ?: return null
+    val parsed = runCatching { PixivApiJson.json.parseToJsonElement(json) }.getOrNull()
     return if (parsed is JsonArray) parsed.firstOrNull() else parsed
+}
+
+/**
+ * [start] の `{` から、文字列リテラル（バックスラッシュエスケープ込み）を考慮して
+ * 対応する `}` までを切り出す。途中で閉じなければ null。
+ */
+private fun readBalancedJsonObject(
+    source: String,
+    start: Int,
+): String? {
+    var depth = 0
+    var inString = false
+    var escaped = false
+    for (i in start until source.length) {
+        val char = source[i]
+        if (inString) {
+            when {
+                escaped -> escaped = false
+                char == '\\' -> escaped = true
+                char == '"' -> inString = false
+            }
+            continue
+        }
+        when (char) {
+            '"' -> {
+                inString = true
+            }
+
+            '{' -> {
+                depth++
+            }
+
+            '}' -> {
+                depth--
+                if (depth == 0) return source.substring(start, i + 1)
+            }
+        }
+    }
+    return null
 }
 
 private fun JsonElement.jsonObjectOrNull(): JsonObject? = this as? JsonObject
