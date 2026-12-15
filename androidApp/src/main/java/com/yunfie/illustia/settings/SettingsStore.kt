@@ -101,6 +101,46 @@ internal fun hasNewCredentialValues(
     return hasRefreshTokenUpdate || hasDiscordTokenUpdate || hasAccountTokenUpdate
 }
 
+internal fun resolveRebasedSettingsForWrite(
+    settings: AppSettings,
+    base: AppSettings,
+    persisted: AppSettings,
+): AppSettings {
+    val isStartupSnapshot = settings.refreshToken == STARTUP_LOGGED_IN_TOKEN
+    val resolvedRefreshToken =
+        if (isStartupSnapshot || settings.refreshToken == base.refreshToken) {
+            persisted.refreshToken
+        } else {
+            settings.refreshToken
+        }
+    val resolvedDiscordToken =
+        if ((isStartupSnapshot && settings.discordToken.isBlank()) || settings.discordToken == base.discordToken) {
+            persisted.discordToken
+        } else {
+            settings.discordToken
+        }
+    val resolvedAccounts =
+        if ((isStartupSnapshot && settings.accounts.isEmpty()) || settings.accounts == base.accounts) {
+            persisted.accounts
+        } else {
+            settings.accounts.map { account ->
+                val previous = base.accounts.firstOrNull { it.userId == account.userId }
+                val current = persisted.accounts.firstOrNull { it.userId == account.userId }
+                if (account.refreshToken == previous?.refreshToken && current != null) {
+                    account.copy(refreshToken = current.refreshToken)
+                } else {
+                    account
+                }
+            }
+        }
+    return settings.copy(
+        refreshToken = resolvedRefreshToken,
+        bookmarkUserId = if (settings.bookmarkUserId == base.bookmarkUserId) persisted.bookmarkUserId else settings.bookmarkUserId,
+        discordToken = resolvedDiscordToken,
+        accounts = resolvedAccounts,
+    )
+}
+
 @Suppress("TooManyFunctions")
 class SettingsStore internal constructor(
     context: Context,
@@ -330,41 +370,7 @@ class SettingsStore internal constructor(
         settings: AppSettings,
         base: AppSettings,
         persisted: AppSettings,
-    ): AppSettings {
-        val resolvedRefreshToken =
-            if (settings.refreshToken == STARTUP_LOGGED_IN_TOKEN || settings.refreshToken == base.refreshToken) {
-                persisted.refreshToken
-            } else {
-                settings.refreshToken
-            }
-        val resolvedDiscordToken =
-            if (settings.discordToken.isBlank() && persisted.discordToken.isNotBlank()) {
-                persisted.discordToken
-            } else {
-                settings.discordToken
-            }
-        val resolvedAccounts =
-            if (settings.accounts == base.accounts || (settings.accounts.isEmpty() && persisted.accounts.isNotEmpty())) {
-                persisted.accounts
-            } else {
-                settings.accounts.map { account ->
-                    val previous = base.accounts.firstOrNull { it.userId == account.userId }
-                    val current = persisted.accounts.firstOrNull { it.userId == account.userId }
-                    if (account.refreshToken == previous?.refreshToken && current != null) {
-                        account.copy(refreshToken = current.refreshToken)
-                    } else {
-                        account
-                    }
-                }
-            }
-        return settings
-            .copy(
-                refreshToken = resolvedRefreshToken,
-                bookmarkUserId = if (settings.bookmarkUserId == base.bookmarkUserId) persisted.bookmarkUserId else settings.bookmarkUserId,
-                discordToken = resolvedDiscordToken,
-                accounts = resolvedAccounts,
-            )
-    }
+    ): AppSettings = resolveRebasedSettingsForWrite(settings, base, persisted)
 
     private fun writeStartupMirror(
         rebased: AppSettings,

@@ -349,10 +349,14 @@ class NovelTtsService :
         updateNotification()
     }
 
+    private val serviceScope =
+        kotlinx.coroutines.CoroutineScope(
+            kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO,
+        )
+
     private fun loadCourtesyFadeSetting() {
         val app = applicationContext as? com.yunfie.illustia.IllustiaApplication ?: return
-        // 起動時に一度だけ非同期で読む。失敗時は安全側（フェード有効の既定）を維持する。
-        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+        serviceScope.launch {
             runCatching { app.settingsStore.readStartup() }
                 .getOrNull()
                 ?.let { courtesyFadeEnabled = it.isFeatureEnabled(FeatureFlag.CourtesyAudioFade) }
@@ -545,6 +549,7 @@ class NovelTtsService :
     }
 
     override fun onDestroy() {
+        serviceScope.coroutineContext[kotlinx.coroutines.Job]?.cancel()
         progress.reset()
         mainHandler.removeCallbacksAndMessages(null)
         tts?.stop()

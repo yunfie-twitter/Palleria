@@ -594,6 +594,7 @@ internal fun UgoiraArtwork(
                                 },
                                 valueRange = 1f..playback.frames.size.toFloat(),
                                 steps = (playback.frames.size - 2).coerceAtLeast(0),
+                                onValueChangeFinished = { isSeeking = false },
                                 modifier = Modifier.fillMaxWidth(),
                             )
                         }
@@ -613,6 +614,9 @@ internal fun UgoiraArtwork(
                                 Modifier
                                     .clip(RoundedCornerShape(999.dp))
                                     .clickable {
+                                        // シーク中に一時停止状態から再生へ戻すとき、isSeeking が立ったままだと
+                                        // 再生ループが待機分岐に居座って永久に止まる。
+                                        isSeeking = false
                                         isPlaying = !isPlaying
                                         performHaptic(AppHapticEffect.Toggle)
                                     }.padding(horizontal = 8.dp, vertical = 4.dp),

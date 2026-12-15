@@ -407,4 +407,8 @@ dependencies {
     androidTestImplementation libs.uiautomator
     androidTestImplementation platform(libs.compose.bom)
     androidTestImplementation "androidx.compose.ui:ui-test-junit4"
+    // Compose UI Test は内部で runTest を使うため必須。ui-test の推移依存だけだと
+    // META-INF/services の CoroutineExceptionHandler プロバイダが APK にマージされず、
+    // 実機で「Exception handler was not found via a ServiceLoader」で落ちる。
+    androidTestImplementation "org.jetbrains.kotlinx:kotlinx-coroutines-test:${libs.versions.coroutines.get()}"
 }

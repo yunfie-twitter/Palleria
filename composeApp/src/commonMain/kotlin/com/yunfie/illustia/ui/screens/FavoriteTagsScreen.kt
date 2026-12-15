@@ -40,6 +40,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.yunfie.illustia.IllustiaUiState
+import com.yunfie.illustia.isMutedByAny
 import com.yunfie.illustia.models.LoadState
 import com.yunfie.illustia.models.isEmptyAfterLoad
 import com.yunfie.illustia.resources.Res
@@ -295,6 +296,8 @@ fun FavoriteTagsScreen(
                             onLongClick = { viewModel.onIllustLongPressById(illust.id) },
                             highQualityImages = feedHighQuality,
                             showAiBadge = showAiBadge,
+                            // 他の一覧と同じく、ミュートしたタグを含む作品は伏せる。
+                            isMutedByTag = illust.isMutedByAny(state.settings),
                         )
                     }
 

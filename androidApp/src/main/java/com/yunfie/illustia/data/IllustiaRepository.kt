@@ -45,6 +45,7 @@ import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.util.concurrent.ConcurrentHashMap
@@ -65,7 +66,8 @@ private const val TRENDING_TAGS_CACHE_KEY = "trending_tags"
 @Suppress("LargeClass", "TooManyFunctions")
 class IllustiaRepository(
     private val settingsStore: SettingsStore,
-) : IllustiaRepositoryApi {
+) : IllustiaRepositoryApi,
+    AutoCloseable {
     @Volatile
     private var session: PixivSession? = null
     private val sessionMutex = Mutex()
@@ -91,10 +93,7 @@ class IllustiaRepository(
     private val settingsCacheMutex = Mutex()
 
     @Volatile
-    private var apiClientMode: NetworkMode = NetworkMode.Standard
-
-    @Volatile
-    private var apiClientInstance: PixivApiClient? = null
+    private var apiClientConfig: PixivNetworkClientConfig = PixivNetworkClientConfig()
 
     /** OkHttp の設定を流用した Ktor クライアント。 */
     @Volatile
@@ -103,20 +102,16 @@ class IllustiaRepository(
     @Volatile
     private var ktorClient: HttpClient =
         run {
-            val okHttp = createPixivHttpClient(apiClientMode)
+            val okHttp = createPixivHttpClient(apiClientConfig)
             val ktor = createKtorPixivClient(okHttp)
             apiClientHandle = DisposableApiClient(ktor, okHttp)
             ktor
         }
 
-    private val apiClient: PixivApiClient
-        get() {
-            val current = apiClientInstance
-            if (current != null) return current
-            return synchronized(this) {
-                apiClientInstance ?: PixivApiClient(ktorClient).also { apiClientInstance = it }
-            }
-        }
+    @Volatile
+    private var apiClientInstance: PixivApiClient = PixivApiClient(ktorClient)
+
+    private val apiClient: PixivApiClient get() = apiClientInstance
 
     val apiCache = PixivApiCache()
 
@@ -218,7 +213,7 @@ class IllustiaRepository(
                     }
                 }
             }
-        ensureApiClient(NetworkMode.fromCode(settings.pixivNetworkMode))
+        ensureApiClient(PixivNetworkClientConfig.from(settings))
         return settings
     }
 
@@ -242,7 +237,7 @@ class IllustiaRepository(
     ) {
         val written = settingsStore.write(settings, baseSettings)
         settingsCacheMutex.withLock { cachedSettings = written }
-        ensureApiClient(NetworkMode.fromCode(written.pixivNetworkMode))
+        ensureApiClient(PixivNetworkClientConfig.from(written))
     }
 
     override suspend fun login(refreshToken: String): PixivSession =
@@ -254,7 +249,7 @@ class IllustiaRepository(
         }
 
     private suspend fun loginInternal(refreshToken: String): PixivSession {
-        ensureApiClient(NetworkMode.fromCode(settingsStore.readAuth().networkMode))
+        ensureApiClientForAuth(settingsStore.readAuth().networkMode)
         val nextSession = apiClient.loginWithRefreshToken(refreshToken)
         persistSession(nextSession)
         return nextSession
@@ -268,11 +263,31 @@ class IllustiaRepository(
             accountRevision.incrementAndGet()
             homeSnapshot.clear()
             clearApiCache()
-            ensureApiClient(NetworkMode.fromCode(settingsStore.readAuth().networkMode))
+            ensureApiClientForAuth(settingsStore.readAuth().networkMode)
             val nextSession = apiClient.loginWithAuthorizationCode(code, codeVerifier)
             persistSession(nextSession)
             nextSession
         }
+
+    override suspend fun exchangeAuthorizationCode(
+        code: String,
+        codeVerifier: String,
+    ): PixivSession =
+        sessionMutex.withLock {
+            ensureApiClientForAuth(settingsStore.readAuth().networkMode)
+            apiClient.loginWithAuthorizationCode(code, codeVerifier)
+        }
+
+    override suspend fun adoptAuthorizedSession(session: PixivSession) {
+        sessionMutex.withLock {
+            accountRevision.incrementAndGet()
+            homeSnapshot.clear()
+            clearApiCache()
+            persistSession(session)
+        }
+    }
+
+    override suspend fun readStartupAccountHash(): String = settingsStore.readStartupAccountHash()
 
     private suspend fun persistSession(nextSession: PixivSession) {
         settingsStore.persistAuth(nextSession)
@@ -291,7 +306,7 @@ class IllustiaRepository(
             cachedSettings =
                 settingsCacheMutex
                     .withLock { settingsStore.read().also { cachedSettings = it } }
-                    .also { ensureApiClient(NetworkMode.fromCode(it.pixivNetworkMode)) }
+                    .also { ensureApiClient(PixivNetworkClientConfig.from(it)) }
         }
 
     override suspend fun loadRanking(
@@ -564,7 +579,7 @@ class IllustiaRepository(
         headers: Map<String, String> = emptyMap(),
     ): PixivWebSocketClient {
         val accessToken = requireSession().accessToken
-        return PixivWebSocketClient(createPixivHttpClient(apiClientMode), url, { accessToken }, headers)
+        return PixivWebSocketClient(createPixivHttpClient(apiClientConfig), url, { accessToken }, headers)
     }
 
     override suspend fun currentUserProfile(): CurrentUserProfile = withSessionRetry { session -> apiClient.currentUserProfile(session) }
@@ -771,7 +786,7 @@ class IllustiaRepository(
             require(
                 auth.refreshToken.isNotBlank() && auth.refreshToken != STARTUP_LOGGED_IN_TOKEN,
             ) { "Pixiv refresh token が未設定です。" }
-            ensureApiClient(NetworkMode.fromCode(auth.networkMode))
+            ensureApiClientForAuth(auth.networkMode)
             session?.takeIf {
                 it.refreshToken == auth.refreshToken &&
                     (it.expiresAtMillis == 0L || it.expiresAtMillis > System.currentTimeMillis() + SESSION_EXPIRY_SKEW_MILLIS)
@@ -828,20 +843,32 @@ class IllustiaRepository(
             loginInternal(refreshToken)
         }
 
-    private fun ensureApiClient(mode: NetworkMode) {
-        if (apiClientMode == mode && apiClientInstance != null) return
+    private suspend fun ensureApiClientForAuth(networkMode: String) {
+        val base = cachedSettings ?: settingsStore.readStartup()
+        ensureApiClient(PixivNetworkClientConfig.from(base.copy(pixivNetworkMode = networkMode)))
+    }
+
+    private fun ensureApiClient(config: PixivNetworkClientConfig) {
+        if (apiClientConfig == config) return
         synchronized(this) {
-            if (apiClientMode != mode || apiClientInstance == null) {
-                val okHttp = createPixivHttpClient(mode)
+            if (apiClientConfig != config) {
+                val okHttp = createPixivHttpClient(config)
                 val ktor = createKtorPixivClient(okHttp)
                 val previous = apiClientHandle
                 apiClientHandle = DisposableApiClient(ktor, okHttp)
                 apiClientInstance = PixivApiClient(ktor)
                 ktorClient = ktor
-                apiClientMode = mode
-                // モード切替で旧クライアントを捨てる前に、OkHttp/Dispatcher/Pool を確実に閉じる。
+                apiClientConfig = config
                 previous?.close()
             }
+        }
+    }
+
+    override fun close() {
+        inFlightScope.cancel()
+        synchronized(this) {
+            apiClientHandle?.close()
+            apiClientHandle = null
         }
     }
 }

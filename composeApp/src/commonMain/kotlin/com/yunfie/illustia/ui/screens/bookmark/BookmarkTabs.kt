@@ -477,9 +477,11 @@ fun BookmarkMainTab(
             gridItems(bookmarkItems, key = { it.id }, contentType = { "illust_card" }) { illust ->
                 val illustId = illust.id
                 val onBookmark = remember(illustId) { { viewModel.toggleBookmarkById(illustId) } }
+                // 長押しはタグ選択ダイアログにその作品のタグ（現在のブックマークタグ）を渡す。
+                // illustId だけで remember すると古いタグを渡してしまうため、作品そのものをキーにする。
                 val onBookmarkLongClick =
                     remember(
-                        illustId,
+                        illust,
                     ) { { viewModel.openBookmarkTagPickerFor(illust) } }
                 val onClick = remember(illustId) { { viewModel.openIllustById(illustId) } }
                 val onLongClick = remember(illustId) { { viewModel.onIllustLongPressById(illustId) } }
@@ -616,7 +618,7 @@ fun BookmarkTimelineTab(
                 val onBookmark = remember(illustId) { { viewModel.toggleBookmarkById(illustId) } }
                 val onBookmarkLongClick =
                     remember(
-                        illustId,
+                        illust,
                     ) { { viewModel.openBookmarkTagPickerFor(illust) } }
                 val onClick = remember(illustId) { { viewModel.openIllustById(illustId) } }
                 val onLongClick = remember(illustId) { { viewModel.onIllustLongPressById(illustId) } }

@@ -59,6 +59,15 @@ interface IllustiaRepositoryApi {
         codeVerifier: String,
     ): PixivSession
 
+    suspend fun exchangeAuthorizationCode(
+        code: String,
+        codeVerifier: String,
+    ): PixivSession
+
+    suspend fun adoptAuthorizedSession(session: PixivSession)
+
+    suspend fun readStartupAccountHash(): String
+
     suspend fun logout()
 
     suspend fun loadRanking(

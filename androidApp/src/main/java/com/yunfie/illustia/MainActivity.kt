@@ -299,9 +299,9 @@ class MainActivity : FragmentActivity() {
             // Force FLAG_SECURE while locked so the app is obscured in recents
             // and screenshots are blocked, regardless of secureWindow setting.
             // Also clear the clipboard to prevent sensitive data leakage.
-            LaunchedEffect(settingsLoaded, appLocked, settings.secureWindow, settings.appLockEnabled) {
+            LaunchedEffect(settingsLoaded, appLocked, uiState.privacyLocked, settings.secureWindow, settings.appLockEnabled) {
                 if (!settingsLoaded) return@LaunchedEffect
-                if (appLocked && settings.appLockEnabled) {
+                if ((appLocked && settings.appLockEnabled) || uiState.privacyLocked) {
                     setWindowSecureFlag(true)
                     val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
                     if (PlatformCapabilities.supportsClipboardClear()) {
@@ -368,6 +368,9 @@ class MainActivity : FragmentActivity() {
 
             LaunchedEffect(
                 settingsLoaded,
+                appLocked,
+                uiState.privacyLocked,
+                settings.dummyAppName,
                 uiState.selectedIllust?.title,
                 uiState.selectedUserName,
                 uiState.activeSearchWord,
@@ -377,6 +380,14 @@ class MainActivity : FragmentActivity() {
                 val appName = AppStrings.get(StringKey.AppName)
                 val pageTitle =
                     when {
+                        uiState.privacyLocked -> {
+                            settings.dummyAppName.ifBlank { appName }
+                        }
+
+                        appLocked -> {
+                            appName
+                        }
+
                         uiState.selectedIllust != null -> {
                             val illustTitle = uiState.selectedIllust?.title.orEmpty()
                             val artist = uiState.selectedIllust?.artistName.orEmpty()
@@ -634,7 +645,8 @@ class MainActivity : FragmentActivity() {
     }
 
     private fun openPixivUrlFromClipboardIfNeeded() {
-        if (!viewModel.uiState.value.settings.autoDetectClipboard) return
+        val currentState = viewModel.uiState.value
+        if (currentState.appLocked || currentState.privacyLocked || !currentState.settings.autoDetectClipboard) return
         clipboardDetectionJob?.cancel()
         clipboardDetectionJob =
             lifecycleScope.launch {

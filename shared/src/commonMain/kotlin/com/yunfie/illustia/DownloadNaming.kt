@@ -1,6 +1,9 @@
 package com.yunfie.illustia
 
 import com.yunfie.illustia.models.Illust
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.json.Json
 
 fun buildDownloadPath(
     filename: String,
@@ -37,8 +40,15 @@ fun buildCustomDownloadPath(
     val artistId = illust.artistId.toString()
     val type = illust.type.ifBlank { "illust" }
 
-    val baseFilename = filename.substringAfterLast('/').substringBeforeLast('.')
-    val ext = filename.substringAfterLast('.', "").takeIf { it.isNotEmpty() }?.let { ".$it" } ?: ""
+    val leafFilename = filename.substringAfterLast('/').substringAfterLast('\\')
+    val baseFilename = leafFilename.substringBeforeLast('.')
+    val ext =
+        leafFilename
+            .substringAfterLast('.', "")
+            .sanitizeOptionalDownloadSegment(MAX_EXTENSION_LENGTH + 4)
+            ?.takeIf { it.all(Char::isLetterOrDigit) }
+            ?.let { ".$it" }
+            ?: ""
 
     val resolved =
         template
@@ -82,8 +92,9 @@ private const val MAX_EXTENSION_LENGTH = 5
 private fun String.extractUrlExtension(): String? =
     substringBefore('?')
         .substringBefore('#')
+        .substringAfterLast('/')
         .substringAfterLast('.', "")
-        .takeIf { it.length in MIN_EXTENSION_LENGTH..MAX_EXTENSION_LENGTH }
+        .takeIf { it.length in MIN_EXTENSION_LENGTH..MAX_EXTENSION_LENGTH && it.all(Char::isLetterOrDigit) }
 
 fun extractIllustId(filename: String): Long? =
     ILLUST_ID_PATTERN
@@ -132,7 +143,10 @@ internal fun String.sanitizeOptionalDownloadSegment(maxLength: Int = 80): String
         .replace(WHITESPACE_PATTERN, " ")
         .trim(' ', '.')
         .take(maxLength)
+        .trim(' ', '.')
         .takeIf(String::isNotBlank)
+
+fun encodeLocalPagePathsJson(paths: List<String>): String = Json.encodeToString(ListSerializer(String.serializer()), paths)
 
 private val ILLUST_ID_PATTERN = Regex("""(?:^|[^0-9])illustia_(\d+)""")
 private val INVALID_PATH_CHARACTER_PATTERN = Regex("""[\\/:*?"<>|\u0000-\u001F]""")

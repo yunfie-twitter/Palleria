@@ -93,22 +93,15 @@ abstract class IllustiaRepositoryCore(
     @Volatile
     private var apiClientMode: NetworkMode = NetworkMode.Standard
 
-    @Volatile
-    private var apiClientInstance: PixivApiClient? = null
-
     private val engineFactory = engineFactory
 
     @Volatile
     private var ktorClient: HttpClient = createPixivKtorClient(engineFactory(apiClientMode))
 
-    private val apiClient: PixivApiClient
-        get() {
-            val current = apiClientInstance
-            if (current != null) return current
-            return synchronized(clientLock) {
-                apiClientInstance ?: PixivApiClient(ktorClient).also { apiClientInstance = it }
-            }
-        }
+    @Volatile
+    private var apiClientInstance: PixivApiClient = PixivApiClient(ktorClient)
+
+    private val apiClient: PixivApiClient get() = apiClientInstance
 
     /**
      * うごイラ ZIP の展開はプラットフォームのアーカイブ API（Android: `ZipFile`）に依存するため、
@@ -294,6 +287,26 @@ abstract class IllustiaRepositoryCore(
             persistSession(nextSession)
             nextSession
         }
+
+    override suspend fun exchangeAuthorizationCode(
+        code: String,
+        codeVerifier: String,
+    ): PixivSession =
+        sessionMutex.withLock {
+            ensureApiClient(NetworkMode.fromCode(persistence.readAuth().networkMode))
+            apiClient.loginWithAuthorizationCode(code, codeVerifier)
+        }
+
+    override suspend fun adoptAuthorizedSession(session: PixivSession) {
+        sessionMutex.withLock {
+            accountRevision.incrementAndGet()
+            homeSnapshot.clear()
+            clearApiCache()
+            persistSession(session)
+        }
+    }
+
+    override suspend fun readStartupAccountHash(): String = persistence.readStartupAccountHash()
 
     private suspend fun persistSession(nextSession: PixivSession) {
         persistence.persistAuth(nextSession)
@@ -746,7 +759,8 @@ abstract class IllustiaRepositoryCore(
                 auth.refreshToken.isNotBlank() && auth.refreshToken != STARTUP_TOKEN_PLACEHOLDER,
             ) { "Pixiv refresh token が未設定です。" }
             ensureApiClient(NetworkMode.fromCode(auth.networkMode))
-            loginInternal(auth.refreshToken)
+            persistence.cachedSession()?.takeIf { it.refreshToken == auth.refreshToken }?.also { session = it }
+                ?: loginInternal(auth.refreshToken)
         }
     }
 
@@ -802,13 +816,16 @@ abstract class IllustiaRepositoryCore(
         }
 
     private fun ensureApiClient(mode: NetworkMode) {
-        if (apiClientMode == mode && apiClientInstance != null) return
+        if (apiClientMode == mode) return
         synchronized(clientLock) {
-            if (apiClientMode != mode || apiClientInstance == null) {
+            if (apiClientMode != mode) {
+                val previous = ktorClient
                 val client = createPixivKtorClient(engineFactory(mode))
                 apiClientInstance = PixivApiClient(client)
                 ktorClient = client
                 apiClientMode = mode
+                runCatching { previous.close() }
+                runCatching { previous.engine.close() }
             }
         }
     }

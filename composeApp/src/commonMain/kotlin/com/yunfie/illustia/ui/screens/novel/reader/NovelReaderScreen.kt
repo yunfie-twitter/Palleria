@@ -19,6 +19,7 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -106,7 +107,10 @@ fun NovelReaderScreen(
         val raw = text?.text
         value =
             if (raw.isNullOrBlank()) {
-                listOf(NovelPage(emptyList()))
+                // 次の話へ移った直後は本文がまだ来ていない。ここで空ページへ置き換えると、
+                // 一時的に pages が 1 件へ縮んで pager/list が先頭へ戻り、その位置が
+                // 既読位置として保存されてしまう。前話のページを到着まで保持する。
+                value
             } else {
                 withContext(Dispatchers.Default) {
                     parseNovelPages(raw)
@@ -114,288 +118,323 @@ fun NovelReaderScreen(
             }
     }
     val chapters = remember(pages) { extractChapters(pages) }
-    val initialPage =
-        remember(currentNovel.id, pages.size) {
-            val saved = settings.novelProgress[currentNovel.id]?.lastReadPage ?: 0
-            saved.coerceIn(0, (pages.size - 1).coerceAtLeast(0))
-        }
-    val pagerState = rememberPagerState(initialPage = initialPage, pageCount = { pages.size })
-    val continuousListState = rememberLazyListState()
-    val isScrolling = pagerState.isScrollInProgress || continuousListState.isScrollInProgress
-    platform.ScrollRefreshRateBoost(isScrolling)
-    val coroutineScope = rememberCoroutineScope()
-    val uriHandler = LocalUriHandler.current
-
-    LaunchedEffect(currentNovel.id, pages.size) {
-        val saved = settings.novelProgress[currentNovel.id]?.lastReadPage ?: 0
-        if (saved > 0 && saved < pages.size) {
-            continuousListState.scrollToItem(NovelPageIndexMapping.pageToItemIndex(pages, saved))
-        }
-    }
-
-    val fontSize = settings.novelFontSize
-    val lineSpacing = remember(settings.novelLineSpacing) { NovelLineSpacing.fromId(settings.novelLineSpacing) }
-    val theme = remember(settings.novelTheme) { NovelTheme.fromId(settings.novelTheme) }
-    val layoutMode = remember(settings.novelLayoutMode) { NovelLayoutMode.fromId(settings.novelLayoutMode) }
-    val fontFamily = remember(settings.novelFontFamily) { NovelFontFamily.fromId(settings.novelFontFamily) }
-    var controlsVisible by rememberSaveable { mutableStateOf(true) }
-    var fullscreen by rememberSaveable { mutableStateOf(false) }
-    var paragraphStep by remember { androidx.compose.runtime.mutableIntStateOf(0) }
-    // 全画面の復帰書き込みとバー配色の両方で、デバイスのナイトモードではなく
-    // アプリのテーマ（MiuixTheme）から解決した値を使う。
-    val isDarkTheme = MiuixTheme.colorScheme.surface.luminance() < DARK_LUMINANCE_THRESHOLD
-    // 帯の色は Compose（appNavigationScrim）が塗る。window は透過のまま（#647）。
-    platform.ApplyReaderFullscreen(fullscreen, isDarkTheme = isDarkTheme)
-    LaunchedEffect(fullscreen) { controlsVisible = !fullscreen }
-    com.yunfie.illustia.ui.components.ParagraphNavigation(
-        continuousListState,
-        paragraphStep,
-        { layoutMode == NovelLayoutMode.Scroll },
-        remember(pages) {
-            buildList {
-                var offset = 0
-                pages.forEachIndexed { index, page ->
-                    page.blocks.forEachIndexed { blockIndex, block ->
-                        if (block is NovelParagraphBlock) add(offset + 1 + blockIndex)
-                    }
-                    offset += 1 + page.blocks.size + if (index < pages.lastIndex) 1 else 0
-                }
+    // 「次の話へ」は同じ AppRoute.NovelReader のまま画面上で currentNovel を差し替える。
+    // rememberPagerState / rememberLazyListState は生成後に初期ページを取り直さないため、
+    // 話をキーに丸ごと作り直す。しないと前話のページ番号が次話の既読位置として保存される。
+    key(currentNovel.id) {
+        val initialPage =
+            remember(currentNovel.id, pages.size) {
+                val saved = settings.novelProgress[currentNovel.id]?.lastReadPage ?: 0
+                saved.coerceIn(0, (pages.size - 1).coerceAtLeast(0))
             }
-        },
-    )
-    var showTocSheet by rememberSaveable { mutableStateOf(false) }
-    var showSettingsSheet by rememberSaveable { mutableStateOf(false) }
+        val pagerState = rememberPagerState(initialPage = initialPage, pageCount = { pages.size })
+        val continuousListState =
+            rememberLazyListState(initialFirstVisibleItemIndex = NovelPageIndexMapping.pageToItemIndex(pages, initialPage).coerceAtLeast(0))
+        val isScrolling = pagerState.isScrollInProgress || continuousListState.isScrollInProgress
+        platform.ScrollRefreshRateBoost(isScrolling)
+        val coroutineScope = rememberCoroutineScope()
+        val uriHandler = LocalUriHandler.current
 
-    NovelReaderSystemBarsEffect(theme = theme, isDarkTheme = isDarkTheme, platform = platform)
-
-    val backgroundColor = theme.backgroundColor()
-    val textColor = theme.textColor()
-
-    fun currentPageForState(): Int =
-        when (layoutMode) {
-            NovelLayoutMode.Paged, NovelLayoutMode.Vertical -> {
-                pagerState.currentPage
-            }
-
-            NovelLayoutMode.Scroll -> {
-                NovelPageIndexMapping.itemToPage(pages, continuousListState.firstVisibleItemIndex)
+        // モードを跨いだ位置合わせ。ページャーの現在ページに連続スクロール側を追従させ、
+        // 既読位置の復元は初期値（initialFirstVisibleItemIndex）で済ませる。復元を
+        // LaunchedEffect で行うと、ページャーで先へ進んだ直後に上書きしてしまう。
+        LaunchedEffect(pagerState) {
+            snapshotFlow { pagerState.settledPage }.collect { page ->
+                continuousListState.scrollToItem(NovelPageIndexMapping.pageToItemIndex(pages, page))
             }
         }
 
-    fun currentNovelPage(): Int = currentPageForState()
-
-    LaunchedEffect(pagerState, continuousListState, layoutMode, pages.size, currentNovel.id) {
-        snapshotFlow { currentPageForState() }
-            .distinctUntilChanged()
-            .collect { page ->
-                if (pages.isNotEmpty() && page in pages.indices) {
-                    viewModel.updateNovelProgress(
-                        novelId = currentNovel.id,
-                        page = page,
-                        totalPages = pages.size,
-                    )
-                }
-            }
-    }
-
-    fun jumpToPage(targetPage: Int) {
-        if (targetPage in pages.indices) {
-            coroutineScope.launch {
-                when (layoutMode) {
-                    NovelLayoutMode.Paged, NovelLayoutMode.Vertical -> {
-                        pagerState.animateScrollToPage(targetPage)
-                    }
-
-                    NovelLayoutMode.Scroll -> {
-                        continuousListState.animateScrollToItem(NovelPageIndexMapping.pageToItemIndex(pages, targetPage))
+        val fontSize = settings.novelFontSize
+        val lineSpacing = remember(settings.novelLineSpacing) { NovelLineSpacing.fromId(settings.novelLineSpacing) }
+        val theme = remember(settings.novelTheme) { NovelTheme.fromId(settings.novelTheme) }
+        val layoutMode = remember(settings.novelLayoutMode) { NovelLayoutMode.fromId(settings.novelLayoutMode) }
+        val fontFamily = remember(settings.novelFontFamily) { NovelFontFamily.fromId(settings.novelFontFamily) }
+        var controlsVisible by rememberSaveable { mutableStateOf(true) }
+        var fullscreen by rememberSaveable { mutableStateOf(false) }
+        var paragraphStep by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+        // 全画面の復帰書き込みとバー配色の両方で、デバイスのナイトモードではなく
+        // アプリのテーマ（MiuixTheme）から解決した値を使う。
+        val isDarkTheme = MiuixTheme.colorScheme.surface.luminance() < DARK_LUMINANCE_THRESHOLD
+        // 帯の色は Compose（appNavigationScrim）が塗る。window は透過のまま（#647）。
+        platform.ApplyReaderFullscreen(fullscreen, isDarkTheme = isDarkTheme)
+        LaunchedEffect(fullscreen) { controlsVisible = !fullscreen }
+        com.yunfie.illustia.ui.components.ParagraphNavigation(
+            continuousListState,
+            paragraphStep,
+            { layoutMode == NovelLayoutMode.Scroll },
+            remember(pages) {
+                buildList {
+                    var offset = 0
+                    pages.forEachIndexed { index, page ->
+                        page.blocks.forEachIndexed { blockIndex, block ->
+                            if (block is NovelParagraphBlock) add(offset + 1 + blockIndex)
+                        }
+                        offset += 1 + page.blocks.size + if (index < pages.lastIndex) 1 else 0
                     }
                 }
-            }
-        }
-    }
+            },
+        )
+        var showTocSheet by rememberSaveable { mutableStateOf(false) }
+        var showSettingsSheet by rememberSaveable { mutableStateOf(false) }
 
-    val isVolumeTurnerEnabled = settings.isFeatureEnabled(FeatureFlag.VolumeKeyPageTurner)
-    val isTtsEnabled = settings.isFeatureEnabled(FeatureFlag.NovelTtsAudiobook)
-    val ttsPlayer = tts
+        NovelReaderSystemBarsEffect(theme = theme, isDarkTheme = isDarkTheme, platform = platform)
 
-    // TTS が無効なときに全文書を走査しても無駄なので、有効なときだけ抽出する。
-    val ttsLocations =
-        remember(pages, isTtsEnabled) {
-            if (isTtsEnabled) NovelTtsTextSanitizer.extractTtsParagraphLocations(pages) else emptyList()
-        }
-    val currentTtsLocation =
-        remember(isTtsEnabled, ttsPlayer?.isPlaying, ttsPlayer?.currentParagraphIndex, ttsLocations) {
-            if (isTtsEnabled && ttsPlayer?.isPlaying == true) {
-                ttsLocations.getOrNull(ttsPlayer.currentParagraphIndex)
-            } else {
-                null
-            }
-        }
+        val backgroundColor = theme.backgroundColor()
+        val textColor = theme.textColor()
 
-    LaunchedEffect(ttsPlayer?.currentParagraphIndex, ttsPlayer?.isPlaying) {
-        val player = ttsPlayer ?: return@LaunchedEffect
-        if (!player.isPlaying) return@LaunchedEffect
-        val loc = ttsLocations.getOrNull(player.currentParagraphIndex) ?: return@LaunchedEffect
-        when (layoutMode) {
-            NovelLayoutMode.Paged, NovelLayoutMode.Vertical -> {
-                if (pagerState.currentPage != loc.pageIndex) {
-                    pagerState.animateScrollToPage(loc.pageIndex)
+        fun currentPageForState(): Int =
+            when (layoutMode) {
+                NovelLayoutMode.Paged, NovelLayoutMode.Vertical -> {
+                    pagerState.currentPage
+                }
+
+                NovelLayoutMode.Scroll -> {
+                    NovelPageIndexMapping.itemToPage(pages, continuousListState.firstVisibleItemIndex)
                 }
             }
 
-            NovelLayoutMode.Scroll -> {
-                val targetItemIndex = NovelPageIndexMapping.blockToItemIndex(pages, loc.pageIndex, loc.blockIndexInPage)
-                continuousListState.animateScrollToItem((targetItemIndex - 1).coerceAtLeast(0))
+        fun currentNovelPage(): Int = currentPageForState()
+
+        LaunchedEffect(pagerState, continuousListState, layoutMode, pages.size, currentNovel.id) {
+            snapshotFlow { currentPageForState() }
+                .distinctUntilChanged()
+                .collect { page ->
+                    if (pages.isNotEmpty() && page in pages.indices) {
+                        viewModel.updateNovelProgress(
+                            novelId = currentNovel.id,
+                            page = page,
+                            totalPages = pages.size,
+                        )
+                    }
+                }
+        }
+
+        fun jumpToPage(targetPage: Int) {
+            if (targetPage in pages.indices) {
+                coroutineScope.launch {
+                    when (layoutMode) {
+                        NovelLayoutMode.Paged, NovelLayoutMode.Vertical -> {
+                            pagerState.animateScrollToPage(targetPage)
+                        }
+
+                        NovelLayoutMode.Scroll -> {
+                            continuousListState.animateScrollToItem(NovelPageIndexMapping.pageToItemIndex(pages, targetPage))
+                        }
+                    }
+                }
             }
         }
-    }
 
-    val focusRequester = remember { FocusRequester() }
-    LaunchedEffect(Unit) {
-        focusRequester.requestFocus()
-    }
+        val isVolumeTurnerEnabled = settings.isFeatureEnabled(FeatureFlag.VolumeKeyPageTurner)
+        val isTtsEnabled = settings.isFeatureEnabled(FeatureFlag.NovelTtsAudiobook)
+        val ttsPlayer = tts
 
-    Scaffold(
-        modifier =
-            Modifier
-                .fillMaxSize()
-                .focusRequester(focusRequester)
-                .onKeyEvent { keyEvent ->
-                    val event = keyEvent
-                    if (keyEvent.type != KeyEventType.KeyDown) {
-                        false
-                    } else {
-                        val direction = platform.readerPageDirection(event, isVolumeTurnerEnabled)
-                        when {
-                            direction != 0 -> {
-                                jumpToPage((currentNovelPage() + direction).coerceIn(0, pages.lastIndex))
-                                true
-                            }
+        // TTS が無効なときに全文書を走査しても無駄なので、有効なときだけ抽出する。
+        val ttsLocations =
+            remember(pages, isTtsEnabled) {
+                if (isTtsEnabled) NovelTtsTextSanitizer.extractTtsParagraphLocations(pages) else emptyList()
+            }
+        val currentTtsLocation =
+            remember(isTtsEnabled, ttsPlayer?.isPlaying, ttsPlayer?.currentParagraphIndex, ttsLocations) {
+                if (isTtsEnabled && ttsPlayer?.isPlaying == true) {
+                    ttsLocations.getOrNull(ttsPlayer.currentParagraphIndex)
+                } else {
+                    null
+                }
+            }
 
-                            else -> {
-                                when (platform.readerShortcut(event)) {
-                                    ReaderShortcut.ToggleFullscreen -> {
-                                        if (!platform.isKeyAutoRepeat(event)) fullscreen = !fullscreen
-                                        true
-                                    }
+        LaunchedEffect(ttsPlayer?.currentParagraphIndex, ttsPlayer?.isPlaying) {
+            val player = ttsPlayer ?: return@LaunchedEffect
+            if (!player.isPlaying) return@LaunchedEffect
+            val loc = ttsLocations.getOrNull(player.currentParagraphIndex) ?: return@LaunchedEffect
+            when (layoutMode) {
+                NovelLayoutMode.Paged, NovelLayoutMode.Vertical -> {
+                    if (pagerState.currentPage != loc.pageIndex) {
+                        pagerState.animateScrollToPage(loc.pageIndex)
+                    }
+                }
 
-                                    ReaderShortcut.ParagraphNext -> {
-                                        paragraphStep += 1
-                                        true
-                                    }
+                NovelLayoutMode.Scroll -> {
+                    val targetItemIndex = NovelPageIndexMapping.blockToItemIndex(pages, loc.pageIndex, loc.blockIndexInPage)
+                    continuousListState.animateScrollToItem((targetItemIndex - 1).coerceAtLeast(0))
+                }
+            }
+        }
 
-                                    ReaderShortcut.ParagraphPrevious -> {
-                                        paragraphStep -= 1
-                                        true
-                                    }
+        val focusRequester = remember { FocusRequester() }
+        LaunchedEffect(Unit) {
+            focusRequester.requestFocus()
+        }
 
-                                    null -> {
-                                        false
+        Scaffold(
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .focusRequester(focusRequester)
+                    .onKeyEvent { keyEvent ->
+                        val event = keyEvent
+                        if (keyEvent.type != KeyEventType.KeyDown) {
+                            false
+                        } else {
+                            val direction = platform.readerPageDirection(event, isVolumeTurnerEnabled)
+                            when {
+                                direction != 0 -> {
+                                    jumpToPage((currentNovelPage() + direction).coerceIn(0, pages.lastIndex))
+                                    true
+                                }
+
+                                else -> {
+                                    when (platform.readerShortcut(event)) {
+                                        ReaderShortcut.ToggleFullscreen -> {
+                                            if (!platform.isKeyAutoRepeat(event)) fullscreen = !fullscreen
+                                            true
+                                        }
+
+                                        ReaderShortcut.ParagraphNext -> {
+                                            paragraphStep += 1
+                                            true
+                                        }
+
+                                        ReaderShortcut.ParagraphPrevious -> {
+                                            paragraphStep -= 1
+                                            true
+                                        }
+
+                                        null -> {
+                                            false
+                                        }
                                     }
                                 }
                             }
                         }
-                    }
-                }.focusable(),
-        containerColor = backgroundColor,
-        topBar = {
-            NovelReaderTopBar(
-                visible = controlsVisible,
-                title = currentNovel.title,
-                isBookmarked = currentNovel.isBookmarked,
-                backgroundColor = backgroundColor,
-                textColor = textColor,
-                scrollBehavior = scrollBehavior,
-                onBack = onBack,
-                onToggleBookmark = { viewModel.toggleNovelBookmark(currentNovel) },
-                onRetry = onRetry,
-            )
-        },
-        bottomBar = {
-            AnimatedVisibility(
-                visible = controlsVisible && text != null,
-                enter = fadeIn() + expandVertically(),
-                exit = fadeOut() + shrinkVertically(),
-            ) {
-                NovelBottomControlBar(
-                    currentPage = currentNovelPage(),
-                    pageCount = pages.size,
-                    onPageChange = ::jumpToPage,
-                    onOpenToc = { showTocSheet = true },
-                    onOpenSettings = { showSettingsSheet = true },
-                    ttsPlaying = ttsPlayer?.isPlaying == true,
-                    onToggleTts =
-                        if (isTtsEnabled && ttsPlayer != null && text != null) {
-                            {
-                                if (ttsPlayer.isPlaying) {
-                                    ttsPlayer.pause()
-                                } else {
-                                    if (ttsPlayer.novelId == currentNovel.id && ttsPlayer.totalParagraphs > 0) {
-                                        ttsPlayer.resume()
+                    }.focusable(),
+            containerColor = backgroundColor,
+            topBar = {
+                NovelReaderTopBar(
+                    visible = controlsVisible,
+                    title = currentNovel.title,
+                    isBookmarked = currentNovel.isBookmarked,
+                    backgroundColor = backgroundColor,
+                    textColor = textColor,
+                    scrollBehavior = scrollBehavior,
+                    onBack = onBack,
+                    onToggleBookmark = { viewModel.toggleNovelBookmark(currentNovel) },
+                    onRetry = onRetry,
+                )
+            },
+            bottomBar = {
+                AnimatedVisibility(
+                    visible = controlsVisible && text != null,
+                    enter = fadeIn() + expandVertically(),
+                    exit = fadeOut() + shrinkVertically(),
+                ) {
+                    NovelBottomControlBar(
+                        currentPage = currentNovelPage(),
+                        pageCount = pages.size,
+                        onPageChange = ::jumpToPage,
+                        onOpenToc = { showTocSheet = true },
+                        onOpenSettings = { showSettingsSheet = true },
+                        ttsPlaying = ttsPlayer?.isPlaying == true,
+                        onToggleTts =
+                            if (isTtsEnabled && ttsPlayer != null && text != null) {
+                                {
+                                    if (ttsPlayer.isPlaying) {
+                                        ttsPlayer.pause()
                                     } else {
-                                        val curPage = currentNovelPage()
-                                        val initialIndex =
-                                            ttsLocations.indexOfFirst { it.pageIndex == curPage }.coerceAtLeast(0)
-                                        ttsPlayer.startReading(
-                                            rawText = text.text,
-                                            startIndex = initialIndex,
-                                            novelTitle = currentNovel.title,
-                                            authorName = currentNovel.userName,
-                                            novelId = currentNovel.id,
-                                            rate = settings.novelTtsSpeechRate,
-                                            pitchLevel = settings.novelTtsPitch,
-                                            voice = settings.novelTtsVoiceName,
-                                            skipSymbols = settings.novelTtsSkipSymbols,
-                                            customDictionary = settings.novelTtsCustomDictionary,
-                                        )
+                                        if (ttsPlayer.novelId == currentNovel.id && ttsPlayer.totalParagraphs > 0) {
+                                            ttsPlayer.resume()
+                                        } else {
+                                            val curPage = currentNovelPage()
+                                            val initialIndex =
+                                                ttsLocations.indexOfFirst { it.pageIndex == curPage }.coerceAtLeast(0)
+                                            ttsPlayer.startReading(
+                                                rawText = text.text,
+                                                startIndex = initialIndex,
+                                                novelTitle = currentNovel.title,
+                                                authorName = currentNovel.userName,
+                                                novelId = currentNovel.id,
+                                                rate = settings.novelTtsSpeechRate,
+                                                pitchLevel = settings.novelTtsPitch,
+                                                voice = settings.novelTtsVoiceName,
+                                                skipSymbols = settings.novelTtsSkipSymbols,
+                                                customDictionary = settings.novelTtsCustomDictionary,
+                                            )
+                                        }
                                     }
                                 }
-                            }
-                        } else {
-                            null
-                        },
-                )
-            }
-        },
-    ) { scaffoldPadding ->
-        val layoutDirection = LocalLayoutDirection.current
-        // スクロール中に毎回作り直されると子のスキップが効かなくなるため、パディングは
-        // scaffoldPadding 由来の値が変わったときだけ再生成する。
-        val readerPadding =
-            remember(scaffoldPadding, layoutDirection) {
-                PaddingValues(
-                    start = scaffoldPadding.calculateStartPadding(layoutDirection) + 18.dp,
-                    top = scaffoldPadding.calculateTopPadding(),
-                    end = scaffoldPadding.calculateEndPadding(layoutDirection) + 18.dp,
-                    bottom = scaffoldPadding.calculateBottomPadding(),
-                )
-            }
-        when {
-            loadState == LoadState.Loading && text == null -> {
-                Box(
-                    modifier =
-                        Modifier
-                            .fillMaxSize()
-                            .padding(scaffoldPadding),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    LoadingIndicator()
+                            } else {
+                                null
+                            },
+                    )
                 }
-            }
+            },
+        ) { scaffoldPadding ->
+            val layoutDirection = LocalLayoutDirection.current
+            // スクロール中に毎回作り直されると子のスキップが効かなくなるため、パディングは
+            // scaffoldPadding 由来の値が変わったときだけ再生成する。
+            val readerPadding =
+                remember(scaffoldPadding, layoutDirection) {
+                    PaddingValues(
+                        start = scaffoldPadding.calculateStartPadding(layoutDirection) + 18.dp,
+                        top = scaffoldPadding.calculateTopPadding(),
+                        end = scaffoldPadding.calculateEndPadding(layoutDirection) + 18.dp,
+                        bottom = scaffoldPadding.calculateBottomPadding(),
+                    )
+                }
+            when {
+                loadState == LoadState.Loading && text == null -> {
+                    Box(
+                        modifier =
+                            Modifier
+                                .fillMaxSize()
+                                .padding(scaffoldPadding),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        LoadingIndicator()
+                    }
+                }
 
-            text != null -> {
-                when (layoutMode) {
-                    NovelLayoutMode.Paged -> {
-                        HorizontalPager(
-                            state = pagerState,
-                            modifier = Modifier.fillMaxSize().background(backgroundColor),
-                        ) { pageIndex ->
-                            NovelReaderPage(
-                                page = pages[pageIndex],
-                                pageIndex = pageIndex,
-                                paragraphStep = paragraphStep,
-                                keyboardActive = { pageIndex == pagerState.settledPage },
-                                pageCount = pages.size,
+                text != null -> {
+                    when (layoutMode) {
+                        NovelLayoutMode.Paged -> {
+                            HorizontalPager(
+                                state = pagerState,
+                                modifier = Modifier.fillMaxSize().background(backgroundColor),
+                            ) { pageIndex ->
+                                NovelReaderPage(
+                                    page = pages.getOrNull(pageIndex) ?: return@HorizontalPager,
+                                    pageIndex = pageIndex,
+                                    paragraphStep = paragraphStep,
+                                    keyboardActive = { pageIndex == pagerState.settledPage },
+                                    pageCount = pages.size,
+                                    fontSize = fontSize,
+                                    lineHeightMultiplier = lineSpacing.multiplier,
+                                    textColor = textColor,
+                                    fontFamily = fontFamily.fontFamily,
+                                    onOpenIllust = viewModel::openIllust,
+                                    loadIllustPreviewUrl = viewModel::getIllustPreviewUrl,
+                                    uriHandler = uriHandler,
+                                    seriesNextId = text.seriesNextId,
+                                    seriesNextTitle = text.seriesNextTitle,
+                                    onJumpPage = ::jumpToPage,
+                                    onOpenSeriesEpisode = { id, title -> viewModel.openNovelById(id, title) },
+                                    onToggleControls = { controlsVisible = !controlsVisible },
+                                    scrollBehavior = scrollBehavior,
+                                    contentPadding = readerPadding,
+                                    readingBlockIndex =
+                                        if (currentTtsLocation?.pageIndex == pageIndex) {
+                                            currentTtsLocation.blockIndexInPage
+                                        } else {
+                                            null
+                                        },
+                                )
+                            }
+                        }
+
+                        NovelLayoutMode.Scroll -> {
+                            NovelReaderContinuousContent(
+                                pages = pages,
+                                lazyListState = continuousListState,
                                 fontSize = fontSize,
                                 lineHeightMultiplier = lineSpacing.multiplier,
                                 textColor = textColor,
@@ -410,148 +449,121 @@ fun NovelReaderScreen(
                                 onToggleControls = { controlsVisible = !controlsVisible },
                                 scrollBehavior = scrollBehavior,
                                 contentPadding = readerPadding,
-                                readingBlockIndex =
-                                    if (currentTtsLocation?.pageIndex == pageIndex) {
-                                        currentTtsLocation.blockIndexInPage
-                                    } else {
-                                        null
-                                    },
+                                modifier = Modifier.fillMaxSize().background(backgroundColor),
+                                readingLocation = currentTtsLocation,
                             )
                         }
-                    }
 
-                    NovelLayoutMode.Scroll -> {
-                        NovelReaderContinuousContent(
-                            pages = pages,
-                            lazyListState = continuousListState,
-                            fontSize = fontSize,
-                            lineHeightMultiplier = lineSpacing.multiplier,
-                            textColor = textColor,
-                            fontFamily = fontFamily.fontFamily,
-                            onOpenIllust = viewModel::openIllust,
-                            loadIllustPreviewUrl = viewModel::getIllustPreviewUrl,
-                            uriHandler = uriHandler,
-                            seriesNextId = text.seriesNextId,
-                            seriesNextTitle = text.seriesNextTitle,
-                            onJumpPage = ::jumpToPage,
-                            onOpenSeriesEpisode = { id, title -> viewModel.openNovelById(id, title) },
-                            onToggleControls = { controlsVisible = !controlsVisible },
-                            scrollBehavior = scrollBehavior,
-                            contentPadding = readerPadding,
-                            modifier = Modifier.fillMaxSize().background(backgroundColor),
-                            readingLocation = currentTtsLocation,
-                        )
-                    }
-
-                    NovelLayoutMode.Vertical -> {
-                        HorizontalPager(
-                            state = pagerState,
-                            reverseLayout = true,
-                            modifier = Modifier.fillMaxSize().background(backgroundColor),
-                        ) { pageIndex ->
-                            NovelReaderVerticalPage(
-                                page = pages[pageIndex],
-                                pageIndex = pageIndex,
-                                paragraphStep = paragraphStep,
-                                keyboardActive = { pageIndex == pagerState.settledPage },
-                                pageCount = pages.size,
-                                fontSize = fontSize,
-                                lineHeightMultiplier = lineSpacing.multiplier,
-                                textColor = textColor,
-                                fontFamily = fontFamily.fontFamily,
-                                onOpenIllust = viewModel::openIllust,
-                                loadIllustPreviewUrl = viewModel::getIllustPreviewUrl,
-                                onJumpPage = ::jumpToPage,
-                                onToggleControls = { controlsVisible = !controlsVisible },
-                                scrollBehavior = scrollBehavior,
-                                contentPadding = readerPadding,
-                                readingBlockIndex =
-                                    if (currentTtsLocation?.pageIndex == pageIndex) {
-                                        currentTtsLocation.blockIndexInPage
-                                    } else {
-                                        null
-                                    },
-                            )
+                        NovelLayoutMode.Vertical -> {
+                            HorizontalPager(
+                                state = pagerState,
+                                reverseLayout = true,
+                                modifier = Modifier.fillMaxSize().background(backgroundColor),
+                            ) { pageIndex ->
+                                NovelReaderVerticalPage(
+                                    page = pages.getOrNull(pageIndex) ?: return@HorizontalPager,
+                                    pageIndex = pageIndex,
+                                    paragraphStep = paragraphStep,
+                                    keyboardActive = { pageIndex == pagerState.settledPage },
+                                    pageCount = pages.size,
+                                    fontSize = fontSize,
+                                    lineHeightMultiplier = lineSpacing.multiplier,
+                                    textColor = textColor,
+                                    fontFamily = fontFamily.fontFamily,
+                                    onOpenIllust = viewModel::openIllust,
+                                    loadIllustPreviewUrl = viewModel::getIllustPreviewUrl,
+                                    onJumpPage = ::jumpToPage,
+                                    onToggleControls = { controlsVisible = !controlsVisible },
+                                    scrollBehavior = scrollBehavior,
+                                    contentPadding = readerPadding,
+                                    readingBlockIndex =
+                                        if (currentTtsLocation?.pageIndex == pageIndex) {
+                                            currentTtsLocation.blockIndexInPage
+                                        } else {
+                                            null
+                                        },
+                                )
+                            }
                         }
                     }
                 }
-            }
 
-            else -> {
-                Box(
-                    modifier =
-                        Modifier
-                            .fillMaxSize()
-                            .padding(scaffoldPadding),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = stringResource(Res.string.novel_reader_loading),
-                        style = MiuixTheme.textStyles.body1,
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    )
+                else -> {
+                    Box(
+                        modifier =
+                            Modifier
+                                .fillMaxSize()
+                                .padding(scaffoldPadding),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = stringResource(Res.string.novel_reader_loading),
+                            style = MiuixTheme.textStyles.body1,
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        )
+                    }
                 }
             }
         }
-    }
 
-    if (showTocSheet) {
-        NovelTocBottomSheet(
-            show = true,
-            currentPage = currentNovelPage(),
-            pageCount = pages.size,
-            chapters = chapters,
-            seriesPrevId = text?.seriesPrevId,
-            seriesPrevTitle = text?.seriesPrevTitle,
-            seriesNextId = text?.seriesNextId,
-            seriesNextTitle = text?.seriesNextTitle,
-            onJumpPage = ::jumpToPage,
-            onOpenSeriesEpisode = { id, title ->
-                viewModel.openNovelById(id, title)
-                showTocSheet = false
+        if (showTocSheet) {
+            NovelTocBottomSheet(
+                show = true,
+                currentPage = currentNovelPage(),
+                pageCount = pages.size,
+                chapters = chapters,
+                seriesPrevId = text?.seriesPrevId,
+                seriesPrevTitle = text?.seriesPrevTitle,
+                seriesNextId = text?.seriesNextId,
+                seriesNextTitle = text?.seriesNextTitle,
+                onJumpPage = ::jumpToPage,
+                onOpenSeriesEpisode = { id, title ->
+                    viewModel.openNovelById(id, title)
+                    showTocSheet = false
+                },
+                onDismiss = { showTocSheet = false },
+            )
+        }
+
+        NovelSettingsBottomSheet(
+            show = showSettingsSheet,
+            fontSize = fontSize,
+            onFontSizeChange = viewModel::updateNovelFontSize,
+            lineSpacing = lineSpacing,
+            onLineSpacingChange = { viewModel.updateNovelLineSpacing(it.id) },
+            theme = theme,
+            onThemeChange = { viewModel.updateNovelTheme(it.id) },
+            layoutMode = layoutMode,
+            onLayoutModeChange = { newMode ->
+                val current = currentNovelPage()
+                viewModel.updateNovelLayoutMode(newMode.id)
+                jumpToPage(current)
             },
-            onDismiss = { showTocSheet = false },
+            fontFamily = fontFamily,
+            onFontFamilyChange = { viewModel.updateNovelFontFamily(it.id) },
+            onDismiss = { showSettingsSheet = false },
+            isTtsEnabled = isTtsEnabled,
+            ttsSpeechRate = settings.novelTtsSpeechRate,
+            onTtsSpeechRateChange = { rate ->
+                viewModel.updateNovelTtsSpeechRate(rate)
+                ttsPlayer?.setRate(rate)
+            },
+            ttsPitch = settings.novelTtsPitch,
+            onTtsPitchChange = { pitch ->
+                viewModel.updateNovelTtsPitch(pitch)
+                ttsPlayer?.setPitchLevel(pitch)
+            },
+            ttsVoiceName = settings.novelTtsVoiceName,
+            availableVoices = ttsPlayer?.availableVoices.orEmpty(),
+            onTtsVoiceChange = { voice ->
+                viewModel.updateNovelTtsVoiceName(voice)
+                ttsPlayer?.setVoiceSelection(voice)
+            },
+            ttsSkipSymbols = settings.novelTtsSkipSymbols,
+            onTtsSkipSymbolsChange = viewModel::updateNovelTtsSkipSymbols,
+            ttsCustomDictionary = settings.novelTtsCustomDictionary,
+            onAddDictionaryEntry = viewModel::addNovelTtsDictionaryEntry,
+            onRemoveDictionaryEntry = viewModel::removeNovelTtsDictionaryEntry,
         )
     }
-
-    NovelSettingsBottomSheet(
-        show = showSettingsSheet,
-        fontSize = fontSize,
-        onFontSizeChange = viewModel::updateNovelFontSize,
-        lineSpacing = lineSpacing,
-        onLineSpacingChange = { viewModel.updateNovelLineSpacing(it.id) },
-        theme = theme,
-        onThemeChange = { viewModel.updateNovelTheme(it.id) },
-        layoutMode = layoutMode,
-        onLayoutModeChange = { newMode ->
-            val current = currentNovelPage()
-            viewModel.updateNovelLayoutMode(newMode.id)
-            jumpToPage(current)
-        },
-        fontFamily = fontFamily,
-        onFontFamilyChange = { viewModel.updateNovelFontFamily(it.id) },
-        onDismiss = { showSettingsSheet = false },
-        isTtsEnabled = isTtsEnabled,
-        ttsSpeechRate = settings.novelTtsSpeechRate,
-        onTtsSpeechRateChange = { rate ->
-            viewModel.updateNovelTtsSpeechRate(rate)
-            ttsPlayer?.setRate(rate)
-        },
-        ttsPitch = settings.novelTtsPitch,
-        onTtsPitchChange = { pitch ->
-            viewModel.updateNovelTtsPitch(pitch)
-            ttsPlayer?.setPitchLevel(pitch)
-        },
-        ttsVoiceName = settings.novelTtsVoiceName,
-        availableVoices = ttsPlayer?.availableVoices.orEmpty(),
-        onTtsVoiceChange = { voice ->
-            viewModel.updateNovelTtsVoiceName(voice)
-            ttsPlayer?.setVoiceSelection(voice)
-        },
-        ttsSkipSymbols = settings.novelTtsSkipSymbols,
-        onTtsSkipSymbolsChange = viewModel::updateNovelTtsSkipSymbols,
-        ttsCustomDictionary = settings.novelTtsCustomDictionary,
-        onAddDictionaryEntry = viewModel::addNovelTtsDictionaryEntry,
-        onRemoveDictionaryEntry = viewModel::removeNovelTtsDictionaryEntry,
-    )
 }

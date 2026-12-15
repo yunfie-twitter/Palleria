@@ -395,10 +395,13 @@ fun IllustSeriesScreen(
                     }
                     gridItems(processedIllusts, key = { it.id }, contentType = { "illust_card" }) { illust ->
                         val illustId = illust.id
-                        val cardIllust = remember(illustId) { illust.toIllust() }
-                        val onBookmarkClick = remember(illustId) { { onBookmark(illustId, cardIllust) } }
+                        // カードは illustId だけで remember すると、ブックマーク更新やタグミュート
+                        // 変更を掴み続けた古いインスタンス（isBookmarked=false 等）へ送り返してしまう。
+                        // 表示に効く値そのものをキーにする。
+                        val cardIllust = remember(illust, settings) { illust.toIllust() }
+                        val onBookmarkClick = remember(illustId, cardIllust) { { onBookmark(illustId, cardIllust) } }
                         val onClick = remember(illustId) { { onOpenIllust(illustId) } }
-                        val onLongClick = remember(illustId) { { onIllustLongPress(illustId, cardIllust) } }
+                        val onLongClick = remember(illustId, cardIllust) { { onIllustLongPress(illustId, cardIllust) } }
 
                         IllustCard(
                             illust = cardIllust,
@@ -408,7 +411,7 @@ fun IllustSeriesScreen(
                             modifier = Modifier.animateItem(),
                             highQualityImages = feedHighQuality,
                             showAiBadge = showAiBadge,
-                            isMutedByTag = remember(cardIllust) { cardIllust.isMutedByAny(settings) },
+                            isMutedByTag = remember(cardIllust, settings) { cardIllust.isMutedByAny(settings) },
                         )
                     }
                     if (settings.autoLoadMore && state.isPaginating) {

@@ -36,17 +36,23 @@ class FollowDeltaSyncWorker(
                 return@withContext Result.success()
             }
 
-            val repository = IllustiaRepository(store)
+            val sharedRepo = (appContext as? com.yunfie.illustia.IllustiaApplication)?.repository
+            val ownedRepo = if (sharedRepo == null) IllustiaRepository(store) else null
+            val repository = sharedRepo ?: requireNotNull(ownedRepo)
             val failure =
-                runCatching {
-                    val freshPage = repository.followingIllusts(Restrict.Public, forceRefresh = true)
-                    FollowDeltaSyncManager.recordSnapshotAndPrewarmDelta(
-                        context = appContext,
-                        token = auth.refreshToken,
-                        freshItems = freshPage.items,
-                        proxyBaseUrl = settings.pixivImageProxyBaseUrl,
-                    )
-                }.exceptionOrNull()
+                try {
+                    runCatching {
+                        val freshPage = repository.followingIllusts(Restrict.Public, forceRefresh = true)
+                        FollowDeltaSyncManager.recordSnapshotAndPrewarmDelta(
+                            context = appContext,
+                            token = auth.refreshToken,
+                            freshItems = freshPage.items,
+                            proxyBaseUrl = settings.pixivImageProxyBaseUrl,
+                        )
+                    }.exceptionOrNull()
+                } finally {
+                    ownedRepo?.close()
+                }
 
             when (FollowDeltaSyncOutcome.fromFailureOrNull(failure)) {
                 FollowDeltaSyncOutcome.Success -> Result.success()

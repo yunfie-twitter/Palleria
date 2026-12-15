@@ -135,8 +135,19 @@ class IosSettingsStore(
         secure.put(KEY_REFRESH_TOKEN, null)
         secure.put(KEY_CACHED_SESSION, null)
         secure.put(KEY_STARTUP_ACCOUNT_HASH, null)
-        // Saved artwork references no longer point at a signed-in account.
         defaults.removeObjectForKey(KEY_SAVED_ILLUSTS)
+        defaults.stringForKey(KEY_SETTINGS_JSON)?.let { raw ->
+            runCatching { IosSettingsCodec.decode(raw) }.getOrNull()?.let { current ->
+                val scrubbed =
+                    current.copy(
+                        refreshToken = "",
+                        discordToken = "",
+                        accounts = emptyList(),
+                        activeAccountIndex = -1,
+                    )
+                defaults.setObject(IosSettingsCodec.encode(scrubbed), KEY_SETTINGS_JSON)
+            }
+        }
     }
 
     override fun readStartupAccountHash(): String {
@@ -155,7 +166,7 @@ class IosSettingsStore(
      *
      * `requireSession()` がこの値を使うと、毎回リフレッシュトークンでログインし直さずに済む。
      */
-    fun cachedSession(): PixivSession? {
+    override fun cachedSession(): PixivSession? {
         val refreshToken = secure.string(KEY_REFRESH_TOKEN) ?: return null
         val raw = secure.string(KEY_CACHED_SESSION) ?: return null
         return runCatching {

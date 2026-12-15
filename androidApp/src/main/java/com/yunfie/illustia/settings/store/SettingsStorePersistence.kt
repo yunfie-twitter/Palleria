@@ -60,12 +60,14 @@ internal suspend fun clearSensitiveSettings(
     sensitivePreferences
         .edit()
         .remove(KEY_REFRESH_TOKEN)
+        .remove(KEY_DISCORD_TOKEN)
         .remove(KEY_ACCOUNTS)
         .remove(KEY_ACCOUNT_TOKENS)
         .apply()
     legacyPreferences
         .edit()
         .remove(KEY_REFRESH_TOKEN)
+        .remove(KEY_DISCORD_TOKEN)
         .remove(KEY_ACCOUNTS)
         .remove(KEY_ACCOUNT_TOKENS)
         .putBoolean(KEY_STARTUP_IS_LOGGED_IN, false)

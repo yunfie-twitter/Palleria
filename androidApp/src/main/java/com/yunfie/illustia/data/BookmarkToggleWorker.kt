@@ -62,48 +62,52 @@ class BookmarkToggleWorker(
             }
             val followRestrict = queuedFollowRestrict ?: settings.followRestrict
 
-            val repository = IllustiaRepository(settingsStore)
+            val sharedRepo = (applicationContext as? com.yunfie.illustia.IllustiaApplication)?.repository
+            val ownedRepo = if (sharedRepo == null) IllustiaRepository(settingsStore) else null
+            val repository = sharedRepo ?: requireNotNull(ownedRepo)
             try {
-                repository.setBookmarkState(illustId, bookmarked, restrict, bookmarkTags)
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (failure: PixivApiException) {
-                return@withContext if (
-                    failure.statusCode == HTTP_TOO_MANY_REQUESTS ||
-                    failure.statusCode >= HTTP_INTERNAL_SERVER_ERROR
-                ) {
-                    retryOrGiveUp()
-                } else {
-                    Result.failure()
-                }
-            } catch (_: IOException) {
-                return@withContext retryOrGiveUp()
-            } catch (_: Exception) {
-                return@withContext Result.failure()
-            }
-
-            if (bookmarked) {
-                runCatching {
-                    if (settings.followOnLike && artistId > 0L) {
-                        repository.followUser(artistId, followRestrict)
+                try {
+                    repository.setBookmarkState(illustId, bookmarked, restrict, bookmarkTags)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (failure: PixivApiException) {
+                    return@withContext if (
+                        failure.statusCode == HTTP_TOO_MANY_REQUESTS ||
+                        failure.statusCode >= HTTP_INTERNAL_SERVER_ERROR
+                    ) {
+                        retryOrGiveUp()
+                    } else {
+                        Result.failure()
                     }
+                } catch (_: IOException) {
+                    return@withContext retryOrGiveUp()
+                } catch (_: Exception) {
+                    return@withContext Result.failure()
                 }
-                runCatching {
-                    if (settings.autoTagOnBookmark && tags.isNotEmpty()) {
-                        val latest = settingsStore.read()
-                        val nextTags =
-                            (tags.take(MAX_AUTO_TAGS_PER_BOOKMARK) + latest.favoriteTags)
-                                .distinct()
-                                .take(MAX_FAVORITE_TAGS)
-                        if (nextTags != latest.favoriteTags) {
-                            repository.saveSettings(latest.copy(favoriteTags = nextTags), latest)
+
+                if (bookmarked) {
+                    runCatching {
+                        if (settings.followOnLike && artistId > 0L) {
+                            repository.followUser(artistId, followRestrict)
+                        }
+                    }
+                    runCatching {
+                        if (settings.autoTagOnBookmark && tags.isNotEmpty()) {
+                            val latest = settingsStore.read()
+                            val nextTags =
+                                (tags.take(MAX_AUTO_TAGS_PER_BOOKMARK) + latest.favoriteTags)
+                                    .distinct()
+                                    .take(MAX_FAVORITE_TAGS)
+                            if (nextTags != latest.favoriteTags) {
+                                repository.saveSettings(latest.copy(favoriteTags = nextTags), latest)
+                            }
                         }
                     }
                 }
-                // autoDownloadOnBookmark needs the artwork download pipeline and stays a
-                // foreground/UI follow-up; the bookmark itself is already durable here.
+                Result.success()
+            } finally {
+                ownedRepo?.close()
             }
-            Result.success()
         }
 
     private fun retryOrGiveUp(): Result = if (runAttemptCount >= MAX_ATTEMPTS) Result.failure() else Result.retry()

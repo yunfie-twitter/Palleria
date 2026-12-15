@@ -4,11 +4,7 @@ import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -31,16 +27,12 @@ actual fun rememberIsCompactWindow(): Boolean {
     val density = LocalDensity.current
     val activity = remember(context) { context.findActivity() }
 
-    var inMultiWindow by remember(activity) {
-        mutableStateOf(activity?.isInMultiWindowMode == true)
-    }
-
-    // containerSize は構成変更（分割のリサイズ等）で新しい値になるので、
-    // そのたびにマルチウィンドウ状態も取り直す。
-    DisposableEffect(activity, windowInfo.containerSize) {
-        inMultiWindow = activity?.isInMultiWindowMode == true
-        onDispose { }
-    }
+    // containerSize は分割・フリーフォームのリサイズごとに新しい値へ変わる。Activity 側の
+    // フラグも、ウィンドウが変わったときだけ取り直す（毎コンポーズでは呼ばない）。
+    val inMultiWindow =
+        remember(activity, windowInfo.containerSize) {
+            activity?.isInMultiWindowMode == true
+        }
 
     val widthDp = with(density) { windowInfo.containerSize.width.toDp() }
     return inMultiWindow || widthDp < COMPACT_WIDTH_DP

@@ -395,6 +395,7 @@ private fun WidgetPagePickerSheet(
             }.ifEmpty { listOf(illust.imageUrl) }
         }
     var selected by rememberSaveable(illust.id) { mutableIntStateOf(initialPageIndex.coerceIn(0, urls.lastIndex.coerceAtLeast(0))) }
+    val selectedUrl = urls.getOrNull(selected) ?: illust.imageUrl
 
     AppBottomSheet(
         show = true,
@@ -406,7 +407,7 @@ private fun WidgetPagePickerSheet(
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
             CoilPixivImage(
-                url = urls[selected],
+                url = selectedUrl,
                 contentDescription = illust.title,
                 contentScale = ContentScale.Crop,
                 modifier =

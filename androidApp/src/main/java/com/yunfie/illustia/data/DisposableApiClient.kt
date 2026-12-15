@@ -16,6 +16,7 @@ internal class DisposableApiClient(
 ) : AutoCloseable {
     override fun close() {
         runCatching { httpClient.close() }
+        runCatching { httpClient.engine.close() }
         runCatching { okHttpClient.dispatcher.executorService.shutdown() }
         runCatching { okHttpClient.connectionPool.evictAll() }
     }

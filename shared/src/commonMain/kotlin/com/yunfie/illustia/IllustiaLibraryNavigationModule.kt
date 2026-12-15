@@ -265,7 +265,7 @@ abstract class IllustiaLibraryNavigationModule(
                         artistId = targetIllust.artistId,
                         thumbUrl = targetIllust.thumbnailUrl,
                         localCoverPath = filePath,
-                        localPagePathsJson = "[\"${filePath.replace("\\", "\\\\")}\"]",
+                        localPagePathsJson = encodeLocalPagePathsJson(listOf(filePath)),
                         pageCount = 1,
                         savedAt = currentTimeMillis(),
                         saveGroup = targetIllust.artistName,

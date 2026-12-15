@@ -112,11 +112,13 @@ internal object UgoiraCache {
             val entry = entries.nextElement()
             val name = entry.name.replace('\\', '/')
             UgoiraValidation.relativePath(name)
-            UgoiraValidation.entry(count, entry.isDirectory, entry.size, name, required, extracted)
+            val compressedSize = entry.compressedSize.takeIf { it >= 0L } ?: 0L
+            UgoiraValidation.entry(count, entry.isDirectory, entry.size, name, required, extracted, compressedSize)
             if (entry.isDirectory || name !in required) continue
-            totalBytes += entry.size
+            val remainingBudget = (UgoiraValidation.MAX_TOTAL_BYTES - totalBytes).coerceAtMost(UgoiraValidation.MAX_ENTRY_BYTES)
+            val writtenBytes = UgoiraFiles.writeEntry(zip, entry, File(staging, name), maxEntryBytes = remainingBudget)
+            totalBytes += maxOf(entry.size, writtenBytes)
             UgoiraValidation.totalBytes(totalBytes)
-            UgoiraFiles.writeEntry(zip, entry, File(staging, name))
         }
         UgoiraValidation.complete(required, extracted)
     }

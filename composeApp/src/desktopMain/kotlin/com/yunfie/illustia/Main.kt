@@ -249,6 +249,11 @@ fun App(
         viewModel.detailNavigationRequests.collect { illustId -> backStack.add(AppRoute.Detail(illustId)) }
     }
     LaunchedEffect(viewModel) {
+        viewModel.imageViewerNavigationRequests.collect {
+            if (backStack.lastOrNull() != AppRoute.ImageViewer) backStack.add(AppRoute.ImageViewer)
+        }
+    }
+    LaunchedEffect(viewModel) {
         viewModel.userNavigationRequests.collect { userId -> backStack.add(AppRoute.UserProfile(userId)) }
     }
     LaunchedEffect(state.imageViewerIllust?.id, state.imageViewerStartPage) {

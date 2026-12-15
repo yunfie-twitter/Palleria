@@ -371,10 +371,16 @@ abstract class IllustiaViewModelFoundation(
      */
     var imageViewerNavigator: (() -> Unit)? = null
 
+    @Suppress("VariableNaming")
+    protected val _imageViewerNavigationRequests = Channel<Unit>(Channel.BUFFERED)
+    val imageViewerNavigationRequests = _imageViewerNavigationRequests.receiveAsFlow()
+
     protected fun requestImageViewerNavigation() {
         val navigator = imageViewerNavigator
         if (navigator != null && mainThread.isMainThread()) {
             navigator()
+        } else {
+            _imageViewerNavigationRequests.trySend(Unit)
         }
     }
 
@@ -778,18 +784,13 @@ abstract class IllustiaViewModelFoundation(
             _uiState.update { state ->
                 if (filtersUnchanged) state.copy(settings = next) else state.withSettings(next)
             }
-            check(
-                settingsPersistenceRequests
-                    .trySend(
-                        SettingsPersistenceRequest(
-                            settings = next,
-                            baseSettings = previous,
-                            notifyLiveWallpaper = previous.hasLiveWallpaperChangesComparedTo(next),
-                        ),
-                    ).isSuccess,
-            ) {
-                "Settings persistence queue is unavailable"
-            }
+            settingsPersistenceRequests.trySend(
+                SettingsPersistenceRequest(
+                    settings = next,
+                    baseSettings = previous,
+                    notifyLiveWallpaper = previous.hasLiveWallpaperChangesComparedTo(next),
+                ),
+            )
         }
     }
 
@@ -880,9 +881,16 @@ abstract class IllustiaViewModelFoundation(
 
     override fun onCleared() {
         settingsPersistenceRequests.close()
+        downloadSlotReleased.close()
+        _detailNavigationRequests.close()
+        _imageViewerNavigationRequests.close()
         searchJob?.cancel()
         detailExtrasJob?.cancel()
         loadingJob?.cancel()
+        privacyUnlockJob?.cancel()
+        autoLockJob?.cancel()
+        closeUserPageJob?.cancel()
+        savedLibraryJob?.cancel()
         userProfileRequests.close()
         recommendedTagsJob?.cancel()
         recommendedTagsExpiryJob?.cancel()

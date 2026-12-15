@@ -348,6 +348,7 @@ fun IllustDetailHeader(
                         beyondViewportPageCount = if (prefetchImages) 1 else 0,
                         key = { it },
                     ) { page ->
+                        val pageUrl = imageUrls.getOrNull(page) ?: return@HorizontalPager
                         // 共有要素の相手はカードのサムネイル（0.75 比率を Crop で埋める箱）なので、
                         // 1枚目を折りたたみ表示しているあいだは枠と拡大基準をカードに合わせる。
                         // 揃えないと、移動の補間は枠だけで行われるため、アニメ終了の瞬間に
@@ -371,7 +372,7 @@ fun IllustDetailHeader(
                                 // so loading a different tier here would pop the resolution in the
                                 // middle of the grow animation. Once the flight ends this falls back
                                 // to the selected detail tier.
-                                url = if (followsCardBitmap) cardThumbnailUrl.ifBlank { imageUrls[page] } else imageUrls[page],
+                                url = if (followsCardBitmap) cardThumbnailUrl.ifBlank { pageUrl } else pageUrl,
                                 contentDescription = illust.title,
                                 contentScale =
                                     when {

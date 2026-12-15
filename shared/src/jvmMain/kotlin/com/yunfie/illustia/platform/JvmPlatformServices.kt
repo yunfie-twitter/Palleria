@@ -39,7 +39,7 @@ object JvmMonotonicClock : MonotonicClock {
 }
 
 object JvmMainThreadChecker : MainThreadChecker {
-    override fun isMainThread(): Boolean = true
+    override fun isMainThread(): Boolean = javax.swing.SwingUtilities.isEventDispatchThread()
 }
 
 class JvmAppPaths : AppPaths {

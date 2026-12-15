@@ -266,14 +266,12 @@ fun IllustDetailScreen(
 
     // 手動リフレッシュの完了は取得側が知っている。固定 delay で消すと遅い回線で
     // 何も起きていないように見え、続けて引くと前のジョブが取り消されるだけになる。
+    // 外部（キーボードショートカット等）からの要求は既に onRefresh() を実行済みなので、
+    // ここで再度 onRefresh() を呼ぶと通信が二重に走り、進行中のジョブも打ち切られる。
+    // ここはスピナーの表示・非表示だけを外部状態に追従させる。
     LaunchedEffect(isRefreshingExternal) {
-        if (isRefreshingExternal == true) {
-            if (!isRefreshing) {
-                isRefreshing = true
-                onRefresh()
-            }
-        } else if (isRefreshingExternal == false) {
-            isRefreshing = false
+        if (isRefreshingExternal != null) {
+            isRefreshing = isRefreshingExternal
         }
     }
 

@@ -239,6 +239,7 @@ fun DownloadQueueScreen(
             color = MiuixTheme.colorScheme.surface,
         ) {
             LazyColumn(
+                state = listState,
                 modifier = Modifier.fillMaxSize(),
                 contentPadding =
                     PaddingValues(

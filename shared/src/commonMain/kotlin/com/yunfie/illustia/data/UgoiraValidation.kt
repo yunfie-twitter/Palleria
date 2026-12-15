@@ -33,15 +33,17 @@ object UgoiraValidation {
         name: String,
         required: Set<String>,
         extracted: MutableSet<String>,
+        compressedSize: Long = 0L,
     ) {
-        val invalidEntry =
-            count > MAX_ENTRIES ||
-                (!isDirectory && name in required && (!extracted.add(name) || size > MAX_ENTRY_BYTES))
-        if (invalidEntry) throw invalid("ugoira archive contains an invalid entry")
+        val sizeOutOfRange = size !in 0L..MAX_ENTRY_BYTES || compressedSize !in 0L..MAX_TOTAL_BYTES
+        val invalidRequiredEntry = !isDirectory && name in required && (!extracted.add(name) || sizeOutOfRange)
+        if (count > MAX_ENTRIES || invalidRequiredEntry) {
+            throw invalid("ugoira archive contains an invalid entry")
+        }
     }
 
     fun totalBytes(total: Long) {
-        if (total > MAX_TOTAL_BYTES) throw invalid("ugoira archive exceeds the total size limit")
+        if (total !in 0L..MAX_TOTAL_BYTES) throw invalid("ugoira archive exceeds the total size limit")
     }
 
     fun complete(
@@ -62,7 +64,7 @@ object UgoiraValidation {
 
     private fun invalid(detail: String): PixivApiException = PixivApiException(0, detail)
 
-    private const val MAX_ENTRIES = 10_000
-    private const val MAX_ENTRY_BYTES = 32L * 1024 * 1024
-    private const val MAX_TOTAL_BYTES = 512L * 1024 * 1024
+    const val MAX_ENTRIES = 10_000
+    const val MAX_ENTRY_BYTES = 32L * 1024 * 1024
+    const val MAX_TOTAL_BYTES = 512L * 1024 * 1024
 }

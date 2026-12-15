@@ -124,7 +124,10 @@ class JvmSettingsStore(
         settings: AppSettings,
         baseSettings: AppSettings?,
     ): AppSettings {
-        store.put(KEY_REFRESH_TOKEN, settings.refreshToken.takeIf { it.isNotBlank() })
+        store.put(
+            KEY_REFRESH_TOKEN,
+            settings.refreshToken.takeIf { it.isNotBlank() && it != STARTUP_TOKEN_PLACEHOLDER },
+        )
         store.put(KEY_SETTINGS_JSON, JvmSettingsCodec.encode(settings))
         return settings
     }
@@ -147,6 +150,18 @@ class JvmSettingsStore(
         store.put(KEY_CACHED_SESSION, null)
         store.put(KEY_STARTUP_ACCOUNT_HASH, null)
         store.put(KEY_SAVED_ILLUSTS, null)
+        store.string(KEY_SETTINGS_JSON)?.let { raw ->
+            runCatching { JvmSettingsCodec.decode(raw) }.getOrNull()?.let { current ->
+                val scrubbed =
+                    current.copy(
+                        refreshToken = "",
+                        discordToken = "",
+                        accounts = emptyList(),
+                        activeAccountIndex = -1,
+                    )
+                store.put(KEY_SETTINGS_JSON, JvmSettingsCodec.encode(scrubbed))
+            }
+        }
     }
 
     override fun readStartupAccountHash(): String {
@@ -160,7 +175,7 @@ class JvmSettingsStore(
 
     override fun homeCacheDirectory(): String = "$cacheDir/home-feed"
 
-    fun cachedSession(): PixivSession? {
+    override fun cachedSession(): PixivSession? {
         val refreshToken = store.string(KEY_REFRESH_TOKEN) ?: return null
         val raw = store.string(KEY_CACHED_SESSION) ?: return null
         return runCatching {

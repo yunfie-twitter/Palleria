@@ -7,10 +7,10 @@ import android.content.ContentProviderClient
 import android.content.Context
 import android.content.SyncResult
 import android.os.Bundle
+import com.yunfie.illustia.data.DisposableApiClient
 import com.yunfie.illustia.data.PixivApiClient
 import com.yunfie.illustia.data.createKtorPixivClient
 import com.yunfie.illustia.data.createPixivHttpClient
-import com.yunfie.illustia.models.NetworkMode
 import com.yunfie.illustia.settings.SettingsStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
@@ -41,12 +41,12 @@ class PalleriaSyncAdapter(
                         settings.accounts.firstOrNull { it.userId == userId }
                             ?: error("同期対象のPixivアカウントが見つかりません。")
 
-                    val api =
-                        PixivApiClient(
-                            createKtorPixivClient(createPixivHttpClient(NetworkMode.fromCode(settings.pixivNetworkMode))),
-                        )
-                    val session = api.loginWithRefreshToken(storedAccount.refreshToken)
-                    api.notifications(session)
+                    val okHttp = createPixivHttpClient(settings)
+                    DisposableApiClient(createKtorPixivClient(okHttp), okHttp).use { handle ->
+                        val api = PixivApiClient(handle.httpClient)
+                        val session = api.loginWithRefreshToken(storedAccount.refreshToken)
+                        api.notifications(session)
+                    }
                 }.onFailure {
                     syncResult.stats.numIoExceptions++
                 }

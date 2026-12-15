@@ -121,6 +121,11 @@ kotlin {
             implementation libs.serialization.json
             implementation libs.coil.compose
 
+            // `collectAsStateWithLifecycle` in commonMain comes from the multiplatform lifecycle.
+            // Declared explicitly (miuix already pulls it transitively) so shared screens can rely
+            // on it instead of falling back to a plain, never-unsubscribed `collectAsState`.
+            implementation libs.lifecycle.runtime.compose
+
             // Navigation3 + the miuix nav3 host. Both publish iosArm64/iosSimulatorArm64 klibs
             // (androidx.navigation3:navigation3-runtime resolves its native variants from Google
             // Maven), so the nav host can live in commonMain and drive Android and iOS alike.
