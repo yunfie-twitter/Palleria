@@ -49,22 +49,6 @@ object CastSupport {
                     "PalleriaCast",
                     "CastContext initialized; mergedSelector=${runCatching { castContext.mergedSelector }.getOrNull()}",
                 )
-                val router = androidx.mediarouter.media.MediaRouter.getInstance(context.applicationContext)
-                android.util.Log.i("PalleriaCast", "DIAG defaultRoute=${router.defaultRoute?.name}")
-                android.util.Log.i("PalleriaCast", "DIAG routeCount=${router.routes.size}")
-                router.routes.forEach { r ->
-                    android.util.Log.i(
-                        "PalleriaCast",
-                        "DIAG route name=${r.name} desc=${r.description} connState=${r.connectionState} enabled=${r.isEnabled} deviceType=${r.deviceType} playbackType=${r.playbackType}",
-                    )
-                }
-                val selector = runCatching { castContext.mergedSelector }.getOrNull()
-                android.util.Log.i(
-                    "PalleriaCast",
-                    "DIAG selectableByCast=${
-                        selector?.let { s -> router.routes.count { runCatching { it.matchesSelector(s) }.getOrDefault(false) } }
-                    }",
-                )
             }
         if (!ok) android.util.Log.w("PalleriaCast", "CastContext init failed; will retry on next call")
     }
@@ -81,7 +65,9 @@ object CastSupport {
         context: Context,
         selector: androidx.mediarouter.media.MediaRouteSelector,
     ) {
-        val router = androidx.mediarouter.media.MediaRouter.getInstance(context)
+        val router =
+            androidx.mediarouter.media.MediaRouter
+                .getInstance(context)
         discoveryCallback?.let { router.removeCallback(it) }
         val callback =
             object : androidx.mediarouter.media.MediaRouter.Callback() {

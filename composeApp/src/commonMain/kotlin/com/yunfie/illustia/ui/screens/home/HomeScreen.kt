@@ -44,6 +44,7 @@ import com.yunfie.illustia.ui.screens.HomeTabRow
 import com.yunfie.illustia.ui.scroll.ScrollStateKeys
 import com.yunfie.illustia.ui.scroll.ScrollStateRegistry
 import kotlinx.coroutines.launch
+import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.stringResource
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
@@ -130,6 +131,19 @@ fun HomeScreen(
     val scheme = MiuixTheme.colorScheme
     val performHaptic = rememberHapticFeedbackAction()
 
+    val homeTitle = stringResource(Res.string.nav_home)
+    // 1月1日だけ LargeTitle を "Happy New Year!" にする。スクロール後の title は
+    // 通常のホーム表記のまま。端末のタイムゾーンで判定する。
+    val largeTitle =
+        remember(homeTitle) {
+            val today =
+                kotlin.time.Clock.System
+                    .now()
+                    .toLocalDateTime(kotlinx.datetime.TimeZone.currentSystemDefault())
+                    .date
+            HomeLargeTitle.forDate(today, homeTitle)
+        }
+
     ScrollBlurScaffold(
         modifier =
             Modifier
@@ -140,8 +154,8 @@ fun HomeScreen(
         header = {
             AppTopAppBar(
                 color = if (settings.isFeatureEnabled(FeatureFlag.TopScrollBlur)) Color.Transparent else MiuixTheme.colorScheme.surface,
-                title = stringResource(Res.string.nav_home),
-                largeTitle = stringResource(Res.string.nav_home),
+                title = homeTitle,
+                largeTitle = largeTitle,
                 scrollBehavior = scrollBehavior,
                 modifier =
                     Modifier.onTopBarTap(
