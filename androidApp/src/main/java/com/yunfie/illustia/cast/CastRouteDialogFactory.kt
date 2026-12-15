@@ -22,7 +22,9 @@ class CastRouteChooserDialogFragment : MediaRouteChooserDialogFragment() {
         savedInstanceState: Bundle?,
     ): MediaRouteChooserDialog {
         val themed = ContextThemeWrapper(context, R.style.CastMediaRouteButton)
-        return MediaRouteChooserDialog(themed).also { it.setRouteSelector(routeSelector) }
+        // セレクタは親 (onCreateDialog) がこの戻り値に setRouteSelector で設定する。
+        // ここで独自に設定しない（渡せる値が無く、Cast 探索が始まらなくなる）。
+        return MediaRouteChooserDialog(themed)
     }
 }
 

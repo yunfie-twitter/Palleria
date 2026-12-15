@@ -36,6 +36,9 @@ import com.google.android.gms.common.images.WebImage
 object CastSupport {
     private val initGate = CastInitializationGate()
 
+    /** 明示的に開始した探索のコールバック。二重登録を避けるため保持する。 */
+    private var discoveryCallback: androidx.mediarouter.media.MediaRouter.Callback? = null
+
     /** CastContext はプロセスで 1 度だけ初期化する。フラグ OFF でも呼ばれた時だけ動く。 */
     fun ensureInitialized(context: Context) {
         // 初回失敗（MediaRouter 未準備など）で以後ずっと使えなくならないよう、成功時のみ確定する。
@@ -46,8 +49,64 @@ object CastSupport {
                     "PalleriaCast",
                     "CastContext initialized; mergedSelector=${runCatching { castContext.mergedSelector }.getOrNull()}",
                 )
+                val router = androidx.mediarouter.media.MediaRouter.getInstance(context.applicationContext)
+                android.util.Log.i("PalleriaCast", "DIAG defaultRoute=${router.defaultRoute?.name}")
+                android.util.Log.i("PalleriaCast", "DIAG routeCount=${router.routes.size}")
+                router.routes.forEach { r ->
+                    android.util.Log.i(
+                        "PalleriaCast",
+                        "DIAG route name=${r.name} desc=${r.description} connState=${r.connectionState} enabled=${r.isEnabled} deviceType=${r.deviceType} playbackType=${r.playbackType}",
+                    )
+                }
+                val selector = runCatching { castContext.mergedSelector }.getOrNull()
+                android.util.Log.i(
+                    "PalleriaCast",
+                    "DIAG selectableByCast=${
+                        selector?.let { s -> router.routes.count { runCatching { it.matchesSelector(s) }.getOrDefault(false) } }
+                    }",
+                )
             }
         if (!ok) android.util.Log.w("PalleriaCast", "CastContext init failed; will retry on next call")
+    }
+
+    /**
+     * Cast デバイスの探索を明示的に開始する。
+     *
+     * `MediaRouteButton` は自分に合うルートが 0 件のあいだ自身を GONE にして探索も
+     * 止めてしまうため、初回起動時（mDNS 結果がまだ出ていない）に固定されると
+     * 一覧が永久に空になる。MediaRouter のコールバックを直接登録して探索を回し、
+     * 発見できたら止める。
+     */
+    fun startDiscovery(
+        context: Context,
+        selector: androidx.mediarouter.media.MediaRouteSelector,
+    ) {
+        val router = androidx.mediarouter.media.MediaRouter.getInstance(context)
+        discoveryCallback?.let { router.removeCallback(it) }
+        val callback =
+            object : androidx.mediarouter.media.MediaRouter.Callback() {
+                override fun onRouteAdded(
+                    router: androidx.mediarouter.media.MediaRouter,
+                    route: androidx.mediarouter.media.MediaRouter.RouteInfo,
+                ) {
+                    if (!runCatching { route.matchesSelector(selector) }.getOrDefault(false)) return
+                    android.util.Log.i("PalleriaCast", "discovered route: ${route.name}")
+                    // 1 件でも見つかればボタンは自前で表示に切り替わる。探索は止めてよい。
+                    router.removeCallback(this)
+                    if (discoveryCallback === this) discoveryCallback = null
+                }
+            }
+        discoveryCallback = callback
+        runCatching {
+            router.addCallback(
+                selector,
+                callback,
+                androidx.mediarouter.media.MediaRouter.CALLBACK_FLAG_REQUEST_DISCOVERY,
+            )
+            android.util.Log.i("PalleriaCast", "startDiscovery: callback registered")
+        }.onFailure {
+            android.util.Log.e("PalleriaCast", "startDiscovery failed", it)
+        }
     }
 
     /** 現在のキャストセッション（未接続なら null）。未初期化でも安全に null を返す。 */
@@ -209,16 +268,38 @@ fun CastButton(modifier: Modifier = Modifier) {
         factory = {
             MediaRouteButton(themedContext).apply {
                 dialogFactory = CastRouteDialogFactory()
-                // Cast デバイスの探索を有効にする。同期版は CastContext の非同期初期化が
-                // 終わる前に呼ぶと getMergedSelector() が null でセレクタが付かず、
-                // Chromecast が一覧に出ない。Executor 版で初期化完了後に設定させる。
+                // MediaRouteButton は onAttachedToWindow の時点で routeSelector を見て
+                // MediaRouter に探索を登録する。factory 時点ではまだ空セレクタなので、
+                // ここで同期的に Cast のセレクタを入れてからアタッチさせる必要がある。
+                // 空のままアタッチすると探索が登録されず、一覧が永久に空になる。
+                val initialSelector =
+                    runCatching {
+                        CastContext.getSharedInstance(context.applicationContext).mergedSelector
+                    }.getOrNull()
+                if (initialSelector != null) {
+                    setRouteSelector(initialSelector)
+                    // MediaRouteButton は「自分のセレクタに合うルートが1つも無い」間は
+                    // 自分自身を GONE にして探索も止める。初回起動時はまだ mDNS 結果が
+                    // 無いため必ずこの状態に入り、押せない・出ないまま固定されてしまう。
+                    // 探索を明示的に開始して結果が届くようにする（結果が来れば SDK が
+                    // 自身の visible を更新する）。
+                    CastSupport.startDiscovery(context.applicationContext, initialSelector)
+                } else {
+                    android.util.Log.w("PalleriaCast", "mergedSelector unavailable; not set before attach")
+                }
+                // Cast デバイスの探索を有効にする。セレクタは上で同期設定済みだが、
+                // CastContext の初期化タイミング次第では空のことがあるため、
+                // Executor 版でも再設定して取りこぼしを防ぐ。
                 CastButtonFactory
                     .setUpMediaRouteButton(
                         context,
                         ContextCompat.getMainExecutor(context),
                         this,
                     ).addOnSuccessListener {
-                        android.util.Log.i("PalleriaCast", "routeSelector=$routeSelector; visible=$visibility")
+                        android.util.Log.i(
+                            "PalleriaCast",
+                            "setUpMediaRouteButton success: routeSelector=$routeSelector; visible=$visibility attached=$isAttachedToWindow",
+                        )
                     }.addOnFailureListener {
                         android.util.Log.e("PalleriaCast", "setUpMediaRouteButton failed", it)
                     }
