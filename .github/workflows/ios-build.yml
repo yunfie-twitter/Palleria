@@ -148,11 +148,16 @@ jobs:
       - name: Show Xcode version
         run: xcodebuild -version
 
-      # Gradle's `embedAndSignAppleFrameworkForXcode` phase (invoked by the Xcode build) needs the
-      # Kotlin/Native toolchain to be ready; warming it here keeps the xcodebuild log readable.
-      - name: Warm Kotlin/Native toolchain
-        run: ./gradlew :composeApp:linkDebugFrameworkIosArm64 --build-cache
+      # The archive below builds `-configuration Release`, so Xcode's
+      # `embedAndSignAppleFrameworkForXcode` phase links `linkReleaseFrameworkIosArm64` — a
+      # different (and much heavier) task than the Debug link the old warm-up step produced.
+      # Linking it here first means the archive step reuses an up-to-date framework instead of
+      # doing the full Release link while Xcode and the Kotlin daemon compete for 7 GB.
+      - name: Warm Kotlin/Native toolchain (Release)
+        run: ./gradlew :composeApp:linkReleaseFrameworkIosArm64 --build-cache
 
+      # The script phase in `iosApp.xcodeproj` caps Gradle's heap and the Kotlin daemon on its own
+      # (the Xcode phase inherits none of this step's environment), so nothing extra is needed here.
       - name: Build unsigned archive
         shell: bash
         run: |
