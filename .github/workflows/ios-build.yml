@@ -175,12 +175,28 @@ jobs:
       # phase links `linkReleaseFrameworkIosArm64` — a different, much heavier task than the Debug
       # link this step used to warm. Linking it here keeps that one-time cost out of the Xcode log,
       # and the archive then finds the framework up to date.
+      #
+      # The Release link runs Kotlin/Native's LTO in the Kotlin daemon; the repo-wide `-Xmx2g` in
+      # gradle.properties is not enough for it (`OutOfMemoryError: Java heap space` in
+      # StaticInitializersOptimization) and is intentionally left alone so Android builds keep
+      # their headroom. Raise it only for this macOS job.
       - name: Warm Kotlin/Native toolchain (Release)
-        run: ./gradlew :composeApp:linkReleaseFrameworkIosArm64 --build-cache
+        env:
+          # The hosted macOS runner has ~7 GB. Gradle needs little here (Kotlin compilation is
+          # cached), so hand most of the RAM to the Kotlin daemon that runs the Release link.
+          GRADLE_OPTS: "-Dorg.gradle.jvmargs=-Xmx2g -XX:MaxMetaspaceSize=512m"
+          KN_JVMARGS: "-Pkotlin.daemon.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g"
+        run: ./gradlew :composeApp:linkReleaseFrameworkIosArm64 --build-cache $KN_JVMARGS
 
       # The task itself opts out of the configuration cache; see the script phase in the project.
+      # PALLERIA_KN_JVMARGS is read by that script phase, so the embedAndSign link below also gets
+      # the larger Kotlin daemon heap instead of falling back to the repo-wide 2g.
       - name: Build unsigned archive
         shell: bash
+        env:
+          # Same split as the warm-up: a small Gradle daemon, a 4 GB Kotlin daemon for the link.
+          GRADLE_OPTS: "-Dorg.gradle.jvmargs=-Xmx2g -XX:MaxMetaspaceSize=512m"
+          PALLERIA_KN_JVMARGS: "-Pkotlin.daemon.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g"
         run: |
           set -o pipefail
           xcodebuild \
