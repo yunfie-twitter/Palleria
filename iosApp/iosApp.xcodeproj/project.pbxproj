@@ -148,7 +148,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "# The Xcode build phase inherits none of the CI step environment, so it opts out of the\n# configuration cache (this task reads Xcode's own CONFIGURATION/SDK_NAME/ARCHS env vars, which\n# the cache treats as build inputs) and caps the heap on the 7 GB macOS runner.\nexport GRADLE_OPTS=\"${GRADLE_OPTS:--Dorg.gradle.jvmargs=-Xmx3g -XX:MaxMetaspaceSize=768m -Dkotlin.daemon.jvmargs=-Xmx1536m -XX:MaxMetaspaceSize=384m -Dorg.gradle.workers.max=2}\"\ncd \"$SRCROOT/..\"\n./gradlew :composeApp:embedAndSignAppleFrameworkForXcode --no-configuration-cache --stacktrace\n";
+			shellScript = "# `embedAndSignAppleFrameworkForXcode` reads Xcode's CONFIGURATION/SDK_NAME/ARCHS env vars as\n# build inputs, which the configuration cache treats as non-cacheable, so opt this one task out.\n# `--stacktrace` keeps the real Gradle error in the Xcode log when a link fails.\ncd \"$SRCROOT/..\"\n./gradlew :composeApp:embedAndSignAppleFrameworkForXcode --no-configuration-cache --stacktrace\n";
 		};
 /* End PBXShellScriptBuildPhase section */
 

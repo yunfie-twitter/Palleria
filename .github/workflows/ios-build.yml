@@ -60,6 +60,15 @@ jobs:
       - name: Grant execute permission for Gradle wrapper
         run: chmod +x gradlew
 
+      # The Kotlin/Native distribution + LLVM are ~1 GB and are re-downloaded per job otherwise.
+      - name: Cache Kotlin/Native toolchain
+        uses: actions/cache@v6
+        with:
+          path: ~/.konan
+          key: konan-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml', 'settings.gradle', 'build.gradle') }}
+          restore-keys: |
+            konan-${{ runner.os }}-
+
       # Compiling an iosArm64 klib exercises commonMain against the real Apple target. This is what
       # catches JVM-only imports (java.*, androidx.core, lifecycle-compose) that the metadata gate
       # silently accepts.
@@ -128,7 +137,10 @@ jobs:
   unsigned-ipa:
     name: Build unsigned .ipa
     runs-on: macos-latest
-    timeout-minutes: 60
+    # The Release framework link alone regularly takes well over an hour on the hosted
+    # runner (it is a cold Kotlin/Native toolchain + full native link), so the old 60-minute cap
+    # was what actually failed the job — not an OOM.
+    timeout-minutes: 180
     needs: ios-build
 
     steps:
@@ -145,19 +157,28 @@ jobs:
       - name: Grant execute permission for Gradle wrapper
         run: chmod +x gradlew
 
+      # Each job starts on a fresh runner, so without this the Release link (and the archive's
+      # embedAndSign phase) pays for the Kotlin/Native toolchain download and LLVM extraction
+      # again before any Kotlin is compiled.
+      - name: Cache Kotlin/Native toolchain
+        uses: actions/cache@v6
+        with:
+          path: ~/.konan
+          key: konan-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml', 'settings.gradle', 'build.gradle') }}
+          restore-keys: |
+            konan-${{ runner.os }}-
+
       - name: Show Xcode version
         run: xcodebuild -version
 
-      # The archive below builds `-configuration Release`, so Xcode's
-      # `embedAndSignAppleFrameworkForXcode` phase links `linkReleaseFrameworkIosArm64` — a
-      # different (and much heavier) task than the Debug link the old warm-up step produced.
-      # Linking it here first means the archive step reuses an up-to-date framework instead of
-      # doing the full Release link while Xcode and the Kotlin daemon compete for 7 GB.
+      # The archive builds `-configuration Release`, so Xcode's `embedAndSignAppleFrameworkForXcode`
+      # phase links `linkReleaseFrameworkIosArm64` — a different, much heavier task than the Debug
+      # link this step used to warm. Linking it here keeps that one-time cost out of the Xcode log,
+      # and the archive then finds the framework up to date.
       - name: Warm Kotlin/Native toolchain (Release)
         run: ./gradlew :composeApp:linkReleaseFrameworkIosArm64 --build-cache
 
-      # The script phase in `iosApp.xcodeproj` caps Gradle's heap and the Kotlin daemon on its own
-      # (the Xcode phase inherits none of this step's environment), so nothing extra is needed here.
+      # The task itself opts out of the configuration cache; see the script phase in the project.
       - name: Build unsigned archive
         shell: bash
         run: |
