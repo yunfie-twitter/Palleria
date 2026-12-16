@@ -20,7 +20,6 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
@@ -135,19 +134,27 @@ class ViewModelTeardownAndThreadingTest {
                 store.persistAuth(validSession)
 
                 val createdEngines = mutableListOf<HttpClientEngine>()
+                val closedEngines = mutableListOf<HttpClientEngine>()
                 var oauthCalls = 0
                 val repo =
                     object : IllustiaRepositoryCore(
                         persistence = store,
                         fileSystem = fs,
                         engineFactory = { _: NetworkMode ->
-                            MockEngine { request ->
-                                if (request.url.encodedPath.contains("auth/token")) oauthCalls += 1
-                                respond(
-                                    content = """{"illusts":[],"next_url":null}""",
-                                    status = HttpStatusCode.OK,
-                                    headers = headersOf(HttpHeaders.ContentType, "application/json"),
-                                )
+                            val delegate =
+                                MockEngine { request ->
+                                    if (request.url.encodedPath.contains("auth/token")) oauthCalls += 1
+                                    respond(
+                                        content = """{"illusts":[],"next_url":null}""",
+                                        status = HttpStatusCode.OK,
+                                        headers = headersOf(HttpHeaders.ContentType, "application/json"),
+                                    )
+                                }
+                            object : HttpClientEngine by delegate {
+                                override fun close() {
+                                    synchronized(closedEngines) { closedEngines += this }
+                                    delegate.close()
+                                }
                             }.also { createdEngines += it }
                         },
                     ) {
@@ -161,14 +168,21 @@ class ViewModelTeardownAndThreadingTest {
                 repo.loadRanking("day", forceRefresh = true)
                 assertEquals(0, oauthCalls, "valid cachedSession must be reused without oauth refresh")
                 assertEquals(1, createdEngines.size)
-                val firstEngineJob = createdEngines.first().coroutineContext[Job]
+                val firstEngine = createdEngines.first()
 
                 repo.saveSettings(
                     AppSettings(refreshToken = "cached-refresh", pixivNetworkMode = "ech"),
                     AppSettings(refreshToken = "cached-refresh", pixivNetworkMode = "standard"),
                 )
                 assertEquals(2, createdEngines.size)
-                assertTrue(firstEngineJob?.isCompleted == true, "previous Ktor HttpClient engine must be closed on mode switch")
+                // 旧エンジンの close は saveSettings 内で同期的に走る。Job の完了状態は
+                // MockEngine の内部スケジューリングに左右されてフレーキーになるため、
+                // close 呼び出しそのものを観測する。
+                assertEquals(
+                    listOf(firstEngine),
+                    synchronized(closedEngines) { closedEngines.toList() },
+                    "previous Ktor HttpClient engine must be closed on mode switch",
+                )
             } finally {
                 tempDir.deleteRecursively()
             }

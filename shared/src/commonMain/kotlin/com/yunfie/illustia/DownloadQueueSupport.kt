@@ -1,6 +1,8 @@
 package com.yunfie.illustia
 
 import com.yunfie.illustia.platform.currentTimeMillis
+import kotlinx.atomicfu.locks.SynchronizedObject
+import kotlinx.atomicfu.locks.synchronized
 
 /**
  * ダウンロードキュー id の単調増加生成器（H6）。
@@ -11,14 +13,17 @@ import com.yunfie.illustia.platform.currentTimeMillis
  * 同一ミリ秒では +1 して必ず一意・単調増加にする。
  */
 object DownloadQueueId {
+    // `@Synchronized` は JVM 専用で Kotlin/Native (iOS) では解決できない。
+    // 全ターゲット共通なので atomicfu の可搬モニタを使う。
+    private val lock = SynchronizedObject()
     private var last = 0L
 
-    @Synchronized
-    fun next(sameMillis: Long = currentTimeMillis()): Long {
-        val candidate = if (sameMillis > last) sameMillis else last + 1
-        last = candidate
-        return candidate
-    }
+    fun next(sameMillis: Long = currentTimeMillis()): Long =
+        synchronized(lock) {
+            val candidate = if (sameMillis > last) sameMillis else last + 1
+            last = candidate
+            candidate
+        }
 }
 
 /**
