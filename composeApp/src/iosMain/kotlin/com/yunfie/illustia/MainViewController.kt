@@ -17,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.window.ComposeUIViewController
 import androidx.navigation3.runtime.NavKey
 import com.yunfie.illustia.platform.ComposeStringProvider
+import com.yunfie.illustia.platform.IosAppLogger
 import com.yunfie.illustia.ui.app.AppRoute
 import com.yunfie.illustia.ui.app.DetailEntrySnapshot
 import com.yunfie.illustia.ui.app.IllustiaAppStateBundle
@@ -26,6 +27,7 @@ import com.yunfie.illustia.ui.app.SearchEntrySnapshot
 import com.yunfie.illustia.ui.app.mainTabs
 import com.yunfie.illustia.ui.app.startupTabFor
 import com.yunfie.illustia.ui.app.visibleTabs
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -130,7 +132,14 @@ fun App(
  * Swift から呼ばれるエントリ。`MainViewControllerKt.MainViewController()` として公開される。
  */
 fun MainViewController(): UIViewController {
-    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    // 起動直後の `Dispatchers.Default` コルーチンで例外が出ると、Kotlin/Native は未捕捉例外として
+    // `abort()` し、アプリが起動と同時に落ちる。`SupervisorJob` は兄弟のキャンセルを防ぐだけで、
+    // 未捕捉例外は既定で terminate に回る。ここでハンドラを付け、ログに残して生存させる。
+    val exceptionHandler =
+        CoroutineExceptionHandler { _, error ->
+            IosAppLogger.warn("Startup", "Uncaught coroutine exception", error)
+        }
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main + exceptionHandler)
     val strings = ComposeStringProvider()
     scope.launch { strings.preload() }
     val deps = IosViewModelDeps(applicationScope = scope, strings = strings)
