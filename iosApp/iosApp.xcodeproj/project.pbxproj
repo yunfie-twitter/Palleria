@@ -148,7 +148,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "# `embedAndSignAppleFrameworkForXcode` reads Xcode's CONFIGURATION/SDK_NAME/ARCHS env vars as\n# build inputs, which the configuration cache treats as non-cacheable, so opt this one task out.\n# `--stacktrace` keeps the real Gradle error in the Xcode log when a link fails.\n# PALLERIA_KN_JVMARGS (e.g. \"-Pkotlin.daemon.jvmargs=-Xmx4g\") carries a larger heap for the\n# Release LTO link, which does not fit the repo-wide 2g Kotlin daemon setting.\ncd \"$SRCROOT/..\"\n./gradlew :composeApp:embedAndSignAppleFrameworkForXcode --no-configuration-cache --stacktrace $PALLERIA_KN_JVMARGS\n";
+			shellScript = "# `embedAndSignAppleFrameworkForXcode` reads Xcode's CONFIGURATION/SDK_NAME/ARCHS env vars as\n# build inputs, which the configuration cache treats as non-cacheable, so opt this one task out.\n# `--stacktrace` keeps the real Gradle error in the Xcode log when a link fails.\ncd \"$SRCROOT/..\"\n./gradlew :composeApp:embedAndSignAppleFrameworkForXcode --no-configuration-cache --stacktrace\n";
 		};
 /* End PBXShellScriptBuildPhase section */
 

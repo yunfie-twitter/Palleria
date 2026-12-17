@@ -85,8 +85,27 @@ kotlin {
     // iOS targets. Apple's linker only exists on macOS, so these are declared unconditionally but
     // only produce artefacts on a macOS host (the `ios` CI job); elsewhere Kotlin skips them and
     // the Android build is unaffected.
-    iosArm64 { binaries.framework { baseName = "ComposeApp"; isStatic = true } }
-    iosSimulatorArm64 { binaries.framework { baseName = "ComposeApp"; isStatic = true } }
+    //
+    // The release framework link runs Kotlin/Native LTO, whose `StaticInitializersOptimization`
+    // keeps an interprocedural bitset per call site and OOMs (`java.lang.OutOfMemoryError: Java
+    // heap space`) on this module even with a 4 GB daemon. Skipping just that one phase drops the
+    // peak; the remaining LTO passes stay enabled. It is scoped to the iOS framework binaries so
+    // Android and desktop builds are untouched.
+    def iosOnlyCompilerArgs = ["-Xdisable-phases=RemoveRedundantCallsToStaticInitializersPhase"]
+    iosArm64 {
+        binaries.framework {
+            baseName = "ComposeApp"
+            isStatic = true
+            freeCompilerArgs += iosOnlyCompilerArgs
+        }
+    }
+    iosSimulatorArm64 {
+        binaries.framework {
+            baseName = "ComposeApp"
+            isStatic = true
+            freeCompilerArgs += iosOnlyCompilerArgs
+        }
+    }
 
     // Compose Multiplatform デスクトップ（Windows/macOS/Linux の JVM）。
     jvm("desktop") {
