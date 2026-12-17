@@ -32,6 +32,11 @@ on:
       - "gradlew"
       - ".github/workflows/ios-build.yml"
   workflow_dispatch:
+    inputs:
+      retry:
+        description: "Internal: auto-retry counter for runner-capacity / infra failures. Leave 0."
+        required: false
+        default: "0"
 
 permissions:
   contents: read
