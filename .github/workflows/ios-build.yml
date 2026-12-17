@@ -32,6 +32,11 @@ on:
       - "gradlew"
       - ".github/workflows/ios-build.yml"
   workflow_dispatch:
+    inputs:
+      retry:
+        description: "Internal: auto-retry counter for runner-capacity / infra failures. Leave 0."
+        required: false
+        default: "0"
 
 permissions:
   contents: read
@@ -60,6 +65,14 @@ jobs:
       - name: Grant execute permission for Gradle wrapper
         run: chmod +x gradlew
 
+      # The Kotlin/Native distribution + LLVM are ~1 GB and are re-downloaded per job otherwise.
+      - name: Cache Kotlin/Native toolchain
+        uses: actions/cache@v6
+        with:
+          path: ~/.konan
+          key: konan-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml', 'settings.gradle', 'build.gradle') }}
+          restore-keys: |
+            konan-${{ runner.os }}-
       # Compiling an iosArm64 klib exercises commonMain against the real Apple target. This is what
       # catches JVM-only imports (java.*, androidx.core, lifecycle-compose) that the metadata gate
       # silently accepts.
@@ -75,7 +88,6 @@ jobs:
             --stacktrace \
             --build-cache 2>&1 \
             | tee ios-build.log
-
       - name: Run shared tests on the iOS simulator
         if: ${{ !cancelled() }}
         shell: bash
@@ -85,7 +97,6 @@ jobs:
             --stacktrace \
             --build-cache 2>&1 \
             | tee ios-tests.log
-
       - name: Run composeApp tests on the iOS simulator
         if: ${{ !cancelled() }}
         shell: bash
@@ -95,7 +106,6 @@ jobs:
             --stacktrace \
             --build-cache 2>&1 \
             | tee compose-ios-tests.log
-
       - name: Upload logs
         uses: actions/upload-artifact@v7
         if: failure()
@@ -128,7 +138,10 @@ jobs:
   unsigned-ipa:
     name: Build unsigned .ipa
     runs-on: macos-latest
-    timeout-minutes: 60
+    # The Release framework link alone regularly takes well over an hour on the hosted
+    # runner (it is a cold Kotlin/Native toolchain + full native link), so the old 60-minute cap
+    # was what actually failed the job — not an OOM.
+    timeout-minutes: 180
     needs: ios-build
 
     steps:
@@ -145,14 +158,28 @@ jobs:
       - name: Grant execute permission for Gradle wrapper
         run: chmod +x gradlew
 
+      # Each job starts on a fresh runner, so without this the Release link (and the archive's
+      # embedAndSign phase) pays for the Kotlin/Native toolchain download and LLVM extraction
+      # again before any Kotlin is compiled.
+      - name: Cache Kotlin/Native toolchain
+        uses: actions/cache@v6
+        with:
+          path: ~/.konan
+          key: konan-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml', 'settings.gradle', 'build.gradle') }}
+          restore-keys: |
+            konan-${{ runner.os }}-
       - name: Show Xcode version
         run: xcodebuild -version
 
-      # Gradle's `embedAndSignAppleFrameworkForXcode` phase (invoked by the Xcode build) needs the
-      # Kotlin/Native toolchain to be ready; warming it here keeps the xcodebuild log readable.
-      - name: Warm Kotlin/Native toolchain
-        run: ./gradlew :composeApp:linkDebugFrameworkIosArm64 --build-cache
+      # The archive builds `-configuration Release`, so Xcode's `embedAndSignAppleFrameworkForXcode`
+      # phase links `linkReleaseFrameworkIosArm64` — a different, much heavier task than the Debug
+      # link this step used to warm. Linking it here keeps that one-time cost out of the Xcode log,
+      # and the archive then finds the framework up to date. (The OOM that used to hit this link is
+      # fixed in composeApp/build.gradle by skipping `RemoveRedundantCallsToStaticInitializers`.)
+      - name: Warm Kotlin/Native toolchain (Release)
+        run: ./gradlew :composeApp:linkReleaseFrameworkIosArm64 --build-cache
 
+      # The task itself opts out of the configuration cache; see the script phase in the project.
       - name: Build unsigned archive
         shell: bash
         run: |
@@ -173,7 +200,6 @@ jobs:
             PROVISIONING_PROFILE_SPECIFIER="" \
             ENABLE_BITCODE=NO \
             2>&1 | tee ios-archive.log
-
       - name: Package .app into an unsigned .ipa
         shell: bash
         run: |
@@ -202,7 +228,6 @@ jobs:
           (cd build/ipa && zip -qry ../Illustia-unsigned.ipa Payload)
           unzip -l build/Illustia-unsigned.ipa | head -20
           ls -lh build/Illustia-unsigned.ipa
-
       - name: Verify the .ipa is unsigned
         shell: bash
         run: |
@@ -220,7 +245,6 @@ jobs:
             exit 1
           fi
           echo "Confirmed: bundle has no code signature"
-
       - name: Upload unsigned .ipa
         uses: actions/upload-artifact@v7
         with:
