@@ -68,7 +68,6 @@ jobs:
           key: konan-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml', 'settings.gradle', 'build.gradle') }}
           restore-keys: |
             konan-${{ runner.os }}-
-
       # Compiling an iosArm64 klib exercises commonMain against the real Apple target. This is what
       # catches JVM-only imports (java.*, androidx.core, lifecycle-compose) that the metadata gate
       # silently accepts.
@@ -84,7 +83,6 @@ jobs:
             --stacktrace \
             --build-cache 2>&1 \
             | tee ios-build.log
-
       - name: Run shared tests on the iOS simulator
         if: ${{ !cancelled() }}
         shell: bash
@@ -94,7 +92,6 @@ jobs:
             --stacktrace \
             --build-cache 2>&1 \
             | tee ios-tests.log
-
       - name: Run composeApp tests on the iOS simulator
         if: ${{ !cancelled() }}
         shell: bash
@@ -104,7 +101,6 @@ jobs:
             --stacktrace \
             --build-cache 2>&1 \
             | tee compose-ios-tests.log
-
       - name: Upload logs
         uses: actions/upload-artifact@v7
         if: failure()
@@ -167,7 +163,6 @@ jobs:
           key: konan-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml', 'settings.gradle', 'build.gradle') }}
           restore-keys: |
             konan-${{ runner.os }}-
-
       - name: Show Xcode version
         run: xcodebuild -version
 
@@ -186,7 +181,7 @@ jobs:
           # cached), so hand most of the RAM to the Kotlin daemon that runs the Release link.
           GRADLE_OPTS: "-Dorg.gradle.jvmargs=-Xmx2g -XX:MaxMetaspaceSize=512m"
           KN_JVMARGS: "-Pkotlin.daemon.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g"
-        run: ./gradlew :composeApp:linkReleaseFrameworkIosArm64 --build-cache $KN_JVMARGS
+        run: ./gradlew :composeApp:linkReleaseFrameworkIosArm64 --build-cache "$KN_JVMARGS"
 
       # The task itself opts out of the configuration cache; see the script phase in the project.
       # PALLERIA_KN_JVMARGS is read by that script phase, so the embedAndSign link below also gets
@@ -215,7 +210,6 @@ jobs:
             PROVISIONING_PROFILE_SPECIFIER="" \
             ENABLE_BITCODE=NO \
             2>&1 | tee ios-archive.log
-
       - name: Package .app into an unsigned .ipa
         shell: bash
         run: |
@@ -244,7 +238,6 @@ jobs:
           (cd build/ipa && zip -qry ../Illustia-unsigned.ipa Payload)
           unzip -l build/Illustia-unsigned.ipa | head -20
           ls -lh build/Illustia-unsigned.ipa
-
       - name: Verify the .ipa is unsigned
         shell: bash
         run: |
@@ -262,7 +255,6 @@ jobs:
             exit 1
           fi
           echo "Confirmed: bundle has no code signature"
-
       - name: Upload unsigned .ipa
         uses: actions/upload-artifact@v7
         with:
