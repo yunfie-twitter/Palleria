@@ -63,7 +63,7 @@ jobs:
           ninja --version
 
       - name: Cache libjxl source
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: third_party/libjxl
           key: libjxl-${{ env.JXL_VERSION }}-${{ matrix.abi }}
