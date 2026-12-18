@@ -31,7 +31,7 @@ navigation3 = "1.1.4"
 biometric = "1.4.0"
 # miuix は Compose 1.12.2 / Kotlin 2.4.21 に一致する 0.9.5-beta01 系に揃える。
 # miuix-window は 0.9.5-beta01 以降にしか存在せず、miuix-ui 0.9.5-beta01 を要求するため。
-miuix = "0.9.5-beta01"
+miuix = "0.9.5-rc02"
 # navigation3-ui は 0.9.5 系を公開していないため 0.9.3 のまま。
 miuix-navigation3 = "0.9.3"
 miuix-blur = "0.9.5-beta01"
