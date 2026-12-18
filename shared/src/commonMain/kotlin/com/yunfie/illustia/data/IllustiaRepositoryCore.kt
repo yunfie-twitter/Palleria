@@ -39,6 +39,7 @@ import io.ktor.client.engine.HttpClientEngine
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
@@ -123,7 +124,16 @@ abstract class IllustiaRepositoryCore(
 
     // Shared in-flight requests are keyed by cache key, so concurrent callers with the same key
     // join one network round-trip instead of each firing their own and racing the cache write.
-    private val inFlightScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    //
+    // The handler guards Kotlin/Native: a losing caller cancels its `async` before awaiting and the
+    // awaiting caller can be cancelled too, so a `block()` failure can end up unobserved. On JVM an
+    // unobserved failure is dropped, but on Native an exception escaping the scope reaches the
+    // uncaught handler and terminates the process. The real error still reaches callers via
+    // `await()`; this only keeps the unobserved path from taking the whole app down.
+    private val inFlightScope =
+        CoroutineScope(
+            SupervisorJob() + Dispatchers.Default + CoroutineExceptionHandler { _, _ -> },
+        )
 
     private val staleFallbacks = StaleFallbackTracker()
 
