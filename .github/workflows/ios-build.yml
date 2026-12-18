@@ -253,6 +253,35 @@ jobs:
           retention-days: 14
           if-no-files-found: error
 
+      # The Release config builds with DEBUG_INFORMATION_FORMAT=dwarf-with-dsym, so the archive
+      # carries the app's .dSYM under Products/… and the UUID-matched copy in the archive's dSYMs
+      # folder. Shipping them lets a crash .ips be symbolicated back to Kotlin/Swift frames, which
+      # is what the unsymbolicated `imageIndex 0` frames in iOS crash reports need. Zipped so the
+      # nested .dSYM bundle directories survive the artifact round-trip intact.
+      - name: Package dSYMs
+        if: success()
+        shell: bash
+        run: |
+          set -euo pipefail
+          DSYM_ROOT=build/ios-app.xcarchive/dSYMs
+          if [ ! -d "$DSYM_ROOT" ] || [ -z "$(find "$DSYM_ROOT" -maxdepth 1 -name '*.dSYM' -print -quit)" ]; then
+            echo "No dSYMs found under $DSYM_ROOT" >&2
+            find build -name '*.dSYM' -print 2>/dev/null >&2 || true
+            exit 1
+          fi
+          find "$DSYM_ROOT" -maxdepth 1 -name '*.dSYM' -print
+          (cd "$DSYM_ROOT" && zip -qry ../../Illustia-ios-dSYMs.zip ./*.dSYM)
+          unzip -l build/Illustia-ios-dSYMs.zip | head -20
+          ls -lh build/Illustia-ios-dSYMs.zip
+      - name: Upload dSYMs
+        if: success()
+        uses: actions/upload-artifact@v7
+        with:
+          name: illustia-ios-dsyms
+          path: build/Illustia-ios-dSYMs.zip
+          retention-days: 30
+          if-no-files-found: error
+
       - name: Upload Xcode build log
         uses: actions/upload-artifact@v7
         if: failure()
