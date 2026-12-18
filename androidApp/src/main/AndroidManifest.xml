@@ -17,6 +17,17 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Chromecast（実験的）: 近くのキャストデバイスを mDNS で探索するために必要。
+         Android 13+ は NEARBY_WIFI_DEVICES、それ未満は位置情報権限で Wi-Fi 探索を許可する。 -->
+    <uses-permission
+        android:name="android.permission.NEARBY_WIFI_DEVICES"
+        android:usesPermissionFlags="neverForLocation"
+        tools:targetApi="33" />
+    <uses-permission
+        android:name="android.permission.ACCESS_FINE_LOCATION"
+        android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
     <uses-permission android:name="android.permission.SET_WALLPAPER" />
@@ -55,6 +66,8 @@
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:localeConfig="@xml/locales_config"
+        android:networkSecurityConfig="@xml/network_security_config"
+        android:usesCleartextTraffic="false"
         android:requestLegacyExternalStorage="true"
         android:largeHeap="true"
         android:roundIcon="@mipmap/ic_launcher_round"
@@ -75,10 +88,10 @@
 
         <meta-data
             android:name="io.sentry.dsn"
-            android:value="https://b2607da9caa6433b8e0718ebb46d3a2f@glitchtip.yunfi.f5.si/1" />
+            android:value="https://d7cdcfd471c647a9aff07a85059e77cd@app.glitchtip.com/30479" />
         <meta-data
             android:name="io.sentry.traces.sample-rate"
-            android:value="1.0" />
+            android:value="0.01" />
         <!-- Telemetry is opt-in. GlitchTipTelemetry initializes the SDK after consent. -->
         <meta-data
             android:name="io.sentry.auto-init"
@@ -95,6 +108,11 @@
         <meta-data
             android:name="io.sentry.breadcrumbs.user-interaction"
             android:value="false" />
+
+        <!-- Chromecast（実験的フラグ）。Default Media Receiver を使うキャスト設定。 -->
+        <meta-data
+            android:name="com.google.android.gms.cast.framework.OPTIONS_PROVIDER_CLASS_NAME"
+            android:value="com.yunfie.illustia.cast.PalleriaCastOptionsProvider" />
         <service
             android:name=".account.PalleriaAuthenticatorService"
             android:exported="true"

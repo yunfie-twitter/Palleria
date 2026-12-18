@@ -35,6 +35,12 @@
     <string name="feature_flags_summary">開発中および試験的な機能フラグを管理します</string>
     <string name="feature_flags_title">機能フラグ (Feature Flags)</string>
     <string name="feature_flags_unlocked">機能フラグが有効になりました</string>
+    <string name="feature_flags_category_ui">表示・UI</string>
+    <string name="feature_flags_category_performance">スクロール・パフォーマンス</string>
+    <string name="feature_flags_category_media">画像・メディア</string>
+    <string name="feature_flags_category_network">ネットワーク・キャッシュ</string>
+    <string name="feature_flags_category_input">操作・入力</string>
+    <string name="feature_flags_category_other">プライバシー・その他</string>
     <string name="flag_amoled_theme_desc">一般設定に完全な黒背景（AMOLED）テーマの切り替え項目を追加します</string>
     <string name="flag_amoled_theme_title">AMOLED 純黒テーマ</string>
     <string name="flag_artwork_dynamic_theme_desc">一般設定に閲覧中の作品からアクセントカラーを抽出する設定項目を追加します</string>
@@ -78,6 +84,12 @@
     <string name="flag_manga_adaptive_preload_title">マンガ適応型プリロード</string>
     <string name="flag_miuix_quick_peek_desc">長押しプレビューをMiuixガイドラインに沿ったボトムシート表示に作り直します。フォロー中や検索結果のユーザーを長押しすると、ユーザー版のプレビューも表示されます。</string>
     <string name="flag_miuix_quick_peek_title">MiuixデザインのQuickPeek</string>
+    <string name="flag_miuix_glass_desc">ダイアログ・ボトムシート・ヘッダーのアイコン・下部ナビゲーション・トップバーなどの主要UIを miuix-glass のガラス調表示に切り替えます。ハードウェアブラー非対応の端末では通常の Miuix 表示になります。</string>
+    <string name="flag_miuix_glass_title">Miuix Glass（ガラス調UI）</string>
+    <string name="flag_glass_top_app_bar_desc">置き換え可能な画面のトップバーを miuix-glass のガラス調にします。作品ページではスクロールするとガラスのトップバーが重なって表示されます。プロフィール画面とハードウェアブラー非対応の端末では通常表示のままです。</string>
+    <string name="flag_glass_top_app_bar_title">Glass TopAppBar（ガラス調トップバー）</string>
+    <string name="flag_chromecast_title">Chromecast（キャスト）</string>
+    <string name="flag_chromecast_desc">作品ページのキャストボタンから、表示中の作品画像をChromecast対応デバイスへ送信できるようにします。受信機はDefault Media Receiverを使用します。画像がプロキシ未設定だと読み込めない場合があります。</string>
     <string name="flag_navigation_customization_desc">一般設定にナビゲーション形状やタブ順序・表示項目のカスタマイズを追加します</string>
     <string name="flag_navigation_customization_title">ナビゲーションのカスタマイズ</string>
     <string name="flag_navigation_icons_only_desc">標準の下部ナビゲーションバーのラベルを隠します。フローティング表示は元からアイコンのみです。</string>

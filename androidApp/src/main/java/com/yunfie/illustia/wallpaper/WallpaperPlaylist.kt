@@ -6,10 +6,13 @@ import android.app.WallpaperManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import com.yunfie.illustia.settings.SettingsStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import java.io.File
 import java.util.concurrent.TimeUnit
@@ -49,22 +52,67 @@ class WallpaperPlaylistReceiver : BroadcastReceiver() {
         intent: Intent,
     ) {
         val pending = goAsync()
-        CoroutineScope(Dispatchers.IO).launch {
+        // goAsync() の結果は 10s 以内に finish する必要がある。完了時に確実にキャンセルする。
+        val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+        scope.launch {
             try {
                 val store = SettingsStore(context.applicationContext)
                 if (!store.read().wallpaperPlaylistEnabled) return@launch
                 val image = File(store.savedIllustDir()).randomWallpaperFile() ?: return@launch
-                BitmapFactory.decodeFile(image.absolutePath)?.let { bitmap ->
-                    try {
-                        WallpaperManager.getInstance(context).setBitmap(bitmap)
-                    } finally {
-                        bitmap.recycle()
-                    }
+                val bitmap = WallpaperPlaylistDecoder.decodeSampled(image) ?: return@launch
+                try {
+                    WallpaperManager.getInstance(context).setBitmap(bitmap)
+                } finally {
+                    bitmap.recycle()
                 }
+            } catch (_: Throwable) {
+                // レシーバはクラッシュさせない（次周期に再試行される）。
             } finally {
                 pending.finish()
+                scope.cancel()
             }
         }
+    }
+}
+
+/**
+ * 壁紙用ビットマップのデコード。inSampleSize を計算して巨大画像のフル解像度展開を防ぐ（H8）。
+ * ロジック（[computeInSampleSize]）は端末非依存でテスト可能。
+ */
+object WallpaperPlaylistDecoder {
+    private const val MAX_WALLPAPER_DIMENSION = 1920
+
+    fun decodeSampled(image: File): Bitmap? {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(image.absolutePath, bounds)
+        val options =
+            BitmapFactory.Options().apply {
+                inSampleSize =
+                    computeInSampleSize(
+                        srcWidth = bounds.outWidth,
+                        srcHeight = bounds.outHeight,
+                        reqWidth = MAX_WALLPAPER_DIMENSION,
+                        reqHeight = MAX_WALLPAPER_DIMENSION,
+                    )
+            }
+        return BitmapFactory.decodeFile(image.absolutePath, options)
+    }
+
+    /** BitmapFactory が要求する 2 の冪の inSampleSize を返す。寸法不正時は 1。 */
+    fun computeInSampleSize(
+        srcWidth: Int,
+        srcHeight: Int,
+        reqWidth: Int,
+        reqHeight: Int,
+    ): Int {
+        if (intArrayOf(srcWidth, srcHeight, reqWidth, reqHeight).any { it <= 0 }) {
+            return 1
+        }
+        var sampleSize = 1
+        while ((srcWidth / sampleSize) > reqWidth || (srcHeight / sampleSize) > reqHeight) {
+            sampleSize *= 2
+        }
+        return sampleSize
     }
 }
 

@@ -126,6 +126,13 @@ internal fun IllustiaAppRoot(viewModel: IllustiaViewModel) {
     val snackbarHostState = remember { SnackbarHostState() }
     val homeScrollBehavior = MiuixScrollBehavior()
     val context = LocalContext.current
+    // セッション中のガラス有効可否。クラッシュ安全装置による無効化は起動時に一度だけ評価し、
+    // 非同期で設定へ永続化・解除されてもミッドセッションで再びガラスが有効化されないようにする。
+    val glassCrashDisabled =
+        remember {
+            com.yunfie.illustia.GlassCrashGuard
+                .isGlassDisabled(context)
+        }
     val permissionLauncher =
         rememberLauncherForActivityResult(
             ActivityResultContracts.RequestPermission(),
@@ -709,6 +716,12 @@ internal fun IllustiaAppRoot(viewModel: IllustiaViewModel) {
         }
     }
 
+    LaunchedEffect(viewModel) {
+        viewModel.imageViewerNavigationRequests.collect {
+            navigate(AppRoute.ImageViewer)
+        }
+    }
+
     // 作品ページから同じユーザーを再び開く場合、下の showUserPage キーの Effect は
     // 3 つとも値が変わらないため発火しない（プロフィール → 作品 → プロフィールで
     // 戻ると showUserPage=true のまま残る）。作品側と同じく明示的な要求を購読する。
@@ -869,6 +882,12 @@ internal fun IllustiaAppRoot(viewModel: IllustiaViewModel) {
         LocalAppHapticMode provides effectiveHapticMode,
         com.yunfie.illustia.ui.components.LocalHardwareBlurSupported provides
             (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S),
+        com.yunfie.illustia.ui.components.LocalMiuixGlassEnabled provides
+            (settings.isFeatureEnabled(FeatureFlag.MiuixGlass) && !glassCrashDisabled),
+        // GlassTopAppBar は MiuixGlass とは独立した専用フラグ。クラッシュ安全装置は
+        // MiuixGlass 固有のネイティブクラッシュ対策なので、ここでは適用しない。
+        com.yunfie.illustia.ui.components.LocalGlassTopAppBarEnabled provides
+            settings.isFeatureEnabled(FeatureFlag.GlassTopAppBar),
         com.yunfie.illustia.ui.components.LocalAppHapticEffect provides
             rememberPlatformHapticAction(),
         com.yunfie.illustia.ui.components.LocalHapticsSupported provides hapticsSupported,

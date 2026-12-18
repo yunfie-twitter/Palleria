@@ -26,8 +26,8 @@ android {
         targetSdk = 37
         // CI overrides these for nightly builds. The literals below stay the source of
         // truth for releases: .github/scripts/release_pipeline.py parses them.
-        versionCode = (System.getenv("BUILD_VERSION_CODE") ?: "234").toInteger()
-        versionName = System.getenv("BUILD_VERSION_NAME") ?: "7.7.0-beta.1"
+        versionCode = (System.getenv("BUILD_VERSION_CODE") ?: "236").toInteger()
+        versionName = System.getenv("BUILD_VERSION_NAME") ?: "7.7.0-beta.3"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -273,6 +273,51 @@ androidComponents {
     }
 }
 
+// Release ビルド時に R8 が出力する mapping.txt を、リリース成果物として使えるよう
+// build/outputs/release-mapping/ にコピーして残す。難読化されたスタックトレースを
+// GlitchTip / deobfuscate で復号するための対応表を、APK と一緒に配布できるようにする。
+// AGP が管理する build/outputs/apk/release には書き込まず（ListingFileRedirect と衝突する）、
+// 専用フォルダへ mapping.txt と mapping-v<version>.txt の両方を置く。
+def releaseVersionName = providers.provider {
+    project.extensions.getByName("android").defaultConfig.versionName
+}
+def releaseMappingFile = layout.buildDirectory.file("outputs/mapping/release/mapping.txt")
+def releaseMappingOutDir = layout.buildDirectory.dir("outputs/release-mapping")
+
+tasks.register("copyReleaseMapping", Copy) {
+    group = "build"
+    description = "Copies the release R8 mapping.txt into build/outputs/release-mapping/."
+    from(releaseMappingFile)
+    into(releaseMappingOutDir)
+    rename { "mapping.txt" }
+    doFirst {
+        if (!releaseMappingFile.get().asFile.isFile()) {
+            throw new GradleException(
+                "R8 mapping.txt not found at ${releaseMappingFile.get().asFile}. " +
+                    "Ensure the release build runs with minifyEnabled = true.",
+            )
+        }
+    }
+}
+
+tasks.matching { it.name == "assembleRelease" }.configureEach {
+    finalizedBy("copyReleaseMapping")
+}
+
+// versionName 付きの別名（mapping-v<version>.txt）も同時に残す。
+tasks.register("archiveReleaseMapping", Copy) {
+    group = "build"
+    description = "Stores mapping.txt under a version-tagged filename for release archives."
+    from(releaseMappingFile)
+    into(releaseMappingOutDir)
+    rename { "mapping-v${releaseVersionName.get()}.txt" }
+}
+
+tasks.named("copyReleaseMapping").configure {
+    finalizedBy("archiveReleaseMapping")
+}
+
+
 
 
 
@@ -327,8 +372,10 @@ dependencies {
     implementation libs.miuix.icons
     implementation libs.miuix.squircle
     implementation libs.miuix.blur
-    // miuix-glass は miuix-ui を 0.9.5-beta01 に引き上げ、0.9.3 系（preference / navigation3）と
-    // OverlayDialog のシグネチャが食い違って NoSuchMethodError になるため導入しない。
+    // miuix-glass は miuix-ui / miuix-material / miuix-blur 0.9.5-beta01 に揃っており、
+    // navigation3-ui 0.9.3 は miuix-ui に依存しないため ABI 競合は起きない。
+    implementation libs.miuix.glass
+    implementation libs.miuix.glass.icons
     implementation libs.miuix.navigation3.ui
     implementation libs.shizuku.api
     implementation libs.shizuku.provider
@@ -336,6 +383,9 @@ dependencies {
     implementation libs.glance.appwidget
     implementation libs.glance.material3
     implementation libs.work.runtime.ktx
+    // Chromecast サポート（実験的フラグ）。Cast Framework は MediaRouter を要求する。
+    implementation libs.play.services.cast.framework
+    implementation libs.androidx.mediarouter
 
     debugImplementation "androidx.compose.ui:ui-test-manifest"
 
@@ -357,4 +407,8 @@ dependencies {
     androidTestImplementation libs.uiautomator
     androidTestImplementation platform(libs.compose.bom)
     androidTestImplementation "androidx.compose.ui:ui-test-junit4"
+    // Compose UI Test は内部で runTest を使うため必須。ui-test の推移依存だけだと
+    // META-INF/services の CoroutineExceptionHandler プロバイダが APK にマージされず、
+    // 実機で「Exception handler was not found via a ServiceLoader」で落ちる。
+    androidTestImplementation "org.jetbrains.kotlinx:kotlinx-coroutines-test:${libs.versions.coroutines.get()}"
 }

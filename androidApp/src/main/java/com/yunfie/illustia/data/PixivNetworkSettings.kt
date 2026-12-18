@@ -50,51 +50,65 @@ internal object PixivNetworkSettings {
             builder.proxySelector(proxySelector)
         }
 
-        if (mode != NetworkMode.Standard) {
-            builder.configureCompatibleConnection(mode)
+        val fallbackDns = if (!dohUrl.isNullOrBlank()) DohDns(dohUrl) else Dns.SYSTEM
+        if (mode == NetworkMode.Ech) {
+            builder.dns(StaticDns(ECH_DNS_OVERRIDES, fallbackDns))
         } else if (!dohUrl.isNullOrBlank()) {
-            builder.dns(DohDns(dohUrl))
+            builder.dns(fallbackDns)
         }
 
         return builder.build()
     }
+}
 
-    private fun OkHttpClient.Builder.configureCompatibleConnection(mode: NetworkMode) {
-        if (mode == NetworkMode.Ech) {
-            dns(StaticDns(ECH_DNS_OVERRIDES))
-        }
+internal data class PixivNetworkClientConfig(
+    val mode: NetworkMode = NetworkMode.Standard,
+    val dohUrl: String? = null,
+    val proxyEnabled: Boolean = false,
+    val proxyType: String = "socks",
+    val proxyHost: String = "",
+    val proxyPort: Int = 1080,
+    val proxyBypassHosts: String = "",
+) {
+    companion object {
+        fun from(settings: AppSettings): PixivNetworkClientConfig =
+            PixivNetworkClientConfig(
+                mode = NetworkMode.fromCode(settings.pixivNetworkMode),
+                dohUrl = DohDns.resolveUrl(settings.dohProvider, settings.dohCustomUrl),
+                proxyEnabled = settings.internalProxyEnabled,
+                proxyType = settings.internalProxyType,
+                proxyHost = settings.internalProxyHost,
+                proxyPort = settings.internalProxyPort,
+                proxyBypassHosts = settings.internalProxyBypassHosts,
+            )
     }
 }
 
 private class StaticDns(
     private val overrides: Map<String, List<String>>,
+    private val fallbackDns: Dns = Dns.SYSTEM,
 ) : Dns {
     override fun lookup(hostname: String): List<InetAddress> {
         overrides[hostname]?.let { ips ->
             return ips.map { InetAddress.getByName(it) }
         }
-        return Dns.SYSTEM.lookup(hostname)
+        return fallbackDns.lookup(hostname)
     }
 }
 
 internal fun createPixivHttpClient(mode: NetworkMode = NetworkMode.Standard): OkHttpClient =
     PixivNetworkSettings.createPixivHttpClient(mode)
 
-internal fun createPixivHttpClient(settings: AppSettings): OkHttpClient {
-    val mode =
-        when (settings.pixivNetworkMode.lowercase()) {
-            "compat" -> NetworkMode.Compat
-            "ech" -> NetworkMode.Ech
-            else -> NetworkMode.Standard
-        }
-    val dohUrl = DohDns.resolveUrl(settings.dohProvider, settings.dohCustomUrl)
+internal fun createPixivHttpClient(config: PixivNetworkClientConfig): OkHttpClient {
     val proxySelector =
         InternalProxySelector.create(
-            enabled = settings.internalProxyEnabled,
-            type = settings.internalProxyType,
-            host = settings.internalProxyHost,
-            port = settings.internalProxyPort,
-            bypassHostsStr = settings.internalProxyBypassHosts,
+            enabled = config.proxyEnabled,
+            type = config.proxyType,
+            host = config.proxyHost,
+            port = config.proxyPort,
+            bypassHostsStr = config.proxyBypassHosts,
         )
-    return PixivNetworkSettings.createPixivHttpClient(mode, dohUrl, proxySelector)
+    return PixivNetworkSettings.createPixivHttpClient(config.mode, config.dohUrl, proxySelector)
 }
+
+internal fun createPixivHttpClient(settings: AppSettings): OkHttpClient = createPixivHttpClient(PixivNetworkClientConfig.from(settings))

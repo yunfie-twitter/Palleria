@@ -14,6 +14,7 @@ import com.yunfie.illustia.platform.StringKey
 import com.yunfie.illustia.platform.TransportFailure
 import com.yunfie.illustia.platform.ViewModelDepsApi
 import com.yunfie.illustia.platform.currentTimeMillis
+import com.yunfie.illustia.security.AppLockRecoveryPolicy
 import com.yunfie.illustia.settings.FeatureFlag
 import com.yunfie.illustia.ui.app.SearchEntrySnapshot
 import kotlinx.atomicfu.locks.SynchronizedObject
@@ -87,36 +88,35 @@ abstract class IllustiaAuthFeedModule(
         val wasRecovery = appLockRecoveryLogin && _uiState.value.appLocked
         appLockRecoveryLogin = false
         runLoading {
-            val session = repository.loginWithAuthorizationCode(code, request.codeVerifier)
-            if (wasRecovery) {
-                val state = _uiState.value
-                val currentAccId = state.currentAccount?.id
-                val settings = state.settings
-                val resolvedAccount = settings.resolveLoggedInAccount()
-                val resolvedId = resolvedAccount?.id
-                val accounts = settings.accounts
-                val firstAccount = accounts.firstOrNull()
-                val firstStoredId = firstAccount?.userId
-                val expectedUserId = currentAccId ?: resolvedId ?: firstStoredId
-                val isMatchingUser =
-                    if (expectedUserId != null) {
-                        session.userId == expectedUserId
-                    } else if (accounts.isNotEmpty()) {
-                        val sessionUserId = session.userId
-                        sessionUserId != null && accounts.any { it.userId == sessionUserId }
-                    } else {
-                        true
-                    }
-                if (!isMatchingUser) {
-                    _uiState.update {
-                        it.copy(
-                            webLoginRequest = null,
-                            message = str(StringKey.AppLockRecoveryAccountMismatch),
+            val session =
+                if (wasRecovery) {
+                    val candidate = repository.exchangeAuthorizationCode(code, request.codeVerifier)
+                    val state = _uiState.value
+                    val settings = state.settings
+                    val startupHash = repository.readStartupAccountHash()
+                    val isMatchingUser =
+                        AppLockRecoveryPolicy.isAuthorizedRecoverySession(
+                            session = candidate,
+                            currentAccountId = state.currentAccount?.id,
+                            resolvedAccountId = settings.resolveLoggedInAccount()?.id,
+                            bookmarkUserId = settings.bookmarkUserId,
+                            accounts = settings.accounts,
+                            startupAccountHash = startupHash,
                         )
+                    if (!isMatchingUser) {
+                        _uiState.update {
+                            it.copy(
+                                webLoginRequest = null,
+                                message = str(StringKey.AppLockRecoveryAccountMismatch),
+                            )
+                        }
+                        return@runLoading
                     }
-                    return@runLoading
+                    repository.adoptAuthorizedSession(candidate)
+                    candidate
+                } else {
+                    repository.loginWithAuthorizationCode(code, request.codeVerifier)
                 }
-            }
             applyLoggedInSession(session.accessToken.isNotBlank(), str(StringKey.MsgWebLoginComplete))
             loadHomeInternal(_uiState.value.homeKind)
             if (wasRecovery) {
@@ -1004,7 +1004,7 @@ abstract class IllustiaAuthFeedModule(
     }
 
     fun handleClipboardText(value: String) {
-        if (_uiState.value.appLocked) return
+        if (_uiState.value.appLocked || _uiState.value.privacyLocked) return
         when (val event = NativeIntentRouter.parseText(value)) {
             is NativeIntentEvent.Artwork -> openIllust(event.id)
             is NativeIntentEvent.User -> openUserPage(event.id)

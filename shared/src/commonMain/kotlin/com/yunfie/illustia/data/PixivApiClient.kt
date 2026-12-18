@@ -178,7 +178,6 @@ class PixivApiClient(
                 "duration" to duration.apiValue,
                 "filter" to if (includeR18) "for_android" else "for_ios",
                 "merge_plain_keyword_results" to "true",
-                "include_translated_tag_results" to "true",
             ),
         )
     }

@@ -9,6 +9,7 @@ import com.yunfie.illustia.models.Restrict
 import com.yunfie.illustia.settings.FeatureFlag
 import com.yunfie.illustia.settings.SettingsStore
 import com.yunfie.illustia.settings.isFeatureEnabled
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -35,18 +36,29 @@ class FollowDeltaSyncWorker(
                 return@withContext Result.success()
             }
 
-            val repository = IllustiaRepository(store)
-            runCatching {
-                val freshPage = repository.followingIllusts(Restrict.Public, forceRefresh = true)
-                FollowDeltaSyncManager.recordSnapshotAndPrewarmDelta(
-                    context = appContext,
-                    token = auth.refreshToken,
-                    freshItems = freshPage.items,
-                    proxyBaseUrl = settings.pixivImageProxyBaseUrl,
-                )
-            }
+            val sharedRepo = (appContext as? com.yunfie.illustia.IllustiaApplication)?.repository
+            val ownedRepo = if (sharedRepo == null) IllustiaRepository(store) else null
+            val repository = sharedRepo ?: requireNotNull(ownedRepo)
+            val failure =
+                try {
+                    runCatching {
+                        val freshPage = repository.followingIllusts(Restrict.Public, forceRefresh = true)
+                        FollowDeltaSyncManager.recordSnapshotAndPrewarmDelta(
+                            context = appContext,
+                            token = auth.refreshToken,
+                            freshItems = freshPage.items,
+                            proxyBaseUrl = settings.pixivImageProxyBaseUrl,
+                        )
+                    }.exceptionOrNull()
+                } finally {
+                    ownedRepo?.close()
+                }
 
-            Result.success()
+            when (FollowDeltaSyncOutcome.fromFailureOrNull(failure)) {
+                FollowDeltaSyncOutcome.Success -> Result.success()
+                FollowDeltaSyncOutcome.Cancelled -> throw (failure as CancellationException)
+                FollowDeltaSyncOutcome.Failure -> Result.retry()
+            }
         }
 
     private fun isConnectedToWifi(context: Context): Boolean {

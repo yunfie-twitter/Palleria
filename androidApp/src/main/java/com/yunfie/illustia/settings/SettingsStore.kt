@@ -101,6 +101,46 @@ internal fun hasNewCredentialValues(
     return hasRefreshTokenUpdate || hasDiscordTokenUpdate || hasAccountTokenUpdate
 }
 
+internal fun resolveRebasedSettingsForWrite(
+    settings: AppSettings,
+    base: AppSettings,
+    persisted: AppSettings,
+): AppSettings {
+    val isStartupSnapshot = settings.refreshToken == STARTUP_LOGGED_IN_TOKEN
+    val resolvedRefreshToken =
+        if (isStartupSnapshot || settings.refreshToken == base.refreshToken) {
+            persisted.refreshToken
+        } else {
+            settings.refreshToken
+        }
+    val resolvedDiscordToken =
+        if ((isStartupSnapshot && settings.discordToken.isBlank()) || settings.discordToken == base.discordToken) {
+            persisted.discordToken
+        } else {
+            settings.discordToken
+        }
+    val resolvedAccounts =
+        if ((isStartupSnapshot && settings.accounts.isEmpty()) || settings.accounts == base.accounts) {
+            persisted.accounts
+        } else {
+            settings.accounts.map { account ->
+                val previous = base.accounts.firstOrNull { it.userId == account.userId }
+                val current = persisted.accounts.firstOrNull { it.userId == account.userId }
+                if (account.refreshToken == previous?.refreshToken && current != null) {
+                    account.copy(refreshToken = current.refreshToken)
+                } else {
+                    account
+                }
+            }
+        }
+    return settings.copy(
+        refreshToken = resolvedRefreshToken,
+        bookmarkUserId = if (settings.bookmarkUserId == base.bookmarkUserId) persisted.bookmarkUserId else settings.bookmarkUserId,
+        discordToken = resolvedDiscordToken,
+        accounts = resolvedAccounts,
+    )
+}
+
 @Suppress("TooManyFunctions")
 class SettingsStore internal constructor(
     context: Context,
@@ -284,6 +324,13 @@ class SettingsStore internal constructor(
         }
     }
 
+    /**
+     * 起動直後に同期的に読める画像キャッシュサイズ (MB)。
+     * Coil のシングルトンは最初の get より前に setSafe する必要があるため、
+     * コルーチンに頼らず onCreate 内で同期的に初期化するために使う。
+     */
+    internal fun readStartupImageCacheSizeMb(): Int = legacyPreferences.getInt(KEY_IMAGE_CACHE_SIZE_MB, DEFAULT_IMAGE_CACHE_SIZE_MB)
+
     suspend fun readStartupWithRecentHistory(limit: Int = STARTUP_VIEW_HISTORY_LIMIT): AppSettings {
         ensureMigrated()
         return readAppSettingsImpl(dataStore, sensitivePreferences, dao, limit)
@@ -323,41 +370,7 @@ class SettingsStore internal constructor(
         settings: AppSettings,
         base: AppSettings,
         persisted: AppSettings,
-    ): AppSettings {
-        val resolvedRefreshToken =
-            if (settings.refreshToken == STARTUP_LOGGED_IN_TOKEN || settings.refreshToken == base.refreshToken) {
-                persisted.refreshToken
-            } else {
-                settings.refreshToken
-            }
-        val resolvedDiscordToken =
-            if (settings.discordToken.isBlank() && persisted.discordToken.isNotBlank()) {
-                persisted.discordToken
-            } else {
-                settings.discordToken
-            }
-        val resolvedAccounts =
-            if (settings.accounts == base.accounts || (settings.accounts.isEmpty() && persisted.accounts.isNotEmpty())) {
-                persisted.accounts
-            } else {
-                settings.accounts.map { account ->
-                    val previous = base.accounts.firstOrNull { it.userId == account.userId }
-                    val current = persisted.accounts.firstOrNull { it.userId == account.userId }
-                    if (account.refreshToken == previous?.refreshToken && current != null) {
-                        account.copy(refreshToken = current.refreshToken)
-                    } else {
-                        account
-                    }
-                }
-            }
-        return settings
-            .copy(
-                refreshToken = resolvedRefreshToken,
-                bookmarkUserId = if (settings.bookmarkUserId == base.bookmarkUserId) persisted.bookmarkUserId else settings.bookmarkUserId,
-                discordToken = resolvedDiscordToken,
-                accounts = resolvedAccounts,
-            )
-    }
+    ): AppSettings = resolveRebasedSettingsForWrite(settings, base, persisted)
 
     private fun writeStartupMirror(
         rebased: AppSettings,
@@ -632,6 +645,7 @@ class SettingsStore internal constructor(
         }
 
         private const val KEY_IMAGE_CACHE_SIZE_MB = "startup_image_cache_size_mb"
+        private const val DEFAULT_IMAGE_CACHE_SIZE_MB = 300
         private const val KEY_STARTUP_PRIVACY_MODE = "startup_privacy_mode_enabled"
         private const val DUMMY_LAUNCHER_ALIAS = "com.yunfie.illustia.MainActivityDummy"
         const val STARTUP_VIEW_HISTORY_LIMIT = com.yunfie.illustia.settings.STARTUP_VIEW_HISTORY_LIMIT

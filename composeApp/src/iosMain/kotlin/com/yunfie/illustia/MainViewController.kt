@@ -17,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.window.ComposeUIViewController
 import androidx.navigation3.runtime.NavKey
 import com.yunfie.illustia.platform.ComposeStringProvider
+import com.yunfie.illustia.platform.IosAppLogger
 import com.yunfie.illustia.ui.app.AppRoute
 import com.yunfie.illustia.ui.app.DetailEntrySnapshot
 import com.yunfie.illustia.ui.app.IllustiaAppStateBundle
@@ -26,6 +27,7 @@ import com.yunfie.illustia.ui.app.SearchEntrySnapshot
 import com.yunfie.illustia.ui.app.mainTabs
 import com.yunfie.illustia.ui.app.startupTabFor
 import com.yunfie.illustia.ui.app.visibleTabs
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -34,6 +36,8 @@ import kotlinx.coroutines.launch
 import platform.UIKit.UIViewController
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.SnackbarHostState
+import kotlin.native.ExperimentalNativeApi
+import kotlin.native.setUnhandledExceptionHook
 
 /**
  * iOS アプリのルート画面。
@@ -129,8 +133,22 @@ fun App(
 /**
  * Swift から呼ばれるエントリ。`MainViewControllerKt.MainViewController()` として公開される。
  */
+@OptIn(ExperimentalNativeApi::class)
 fun MainViewController(): UIViewController {
-    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    // 未捕捉例外がどこで出ても、terminate される直前に本当の型とメッセージを NSLog へ出す。
+    // 起動直後のクラッシュはスタックに Kotlin のフレーム名が無く（シンボル未解決）、原因の
+    // 特定にこれが要る。フックは既定の terminate 挙動を置き換えてログだけ残す。
+    setUnhandledExceptionHook { error ->
+        IosAppLogger.warn("Unhandled", "Fatal Kotlin exception at startup", error)
+    }
+    // 起動直後の `Dispatchers.Default` コルーチンで例外が出ると、Kotlin/Native は未捕捉例外として
+    // `abort()` し、アプリが起動と同時に落ちる。`SupervisorJob` は兄弟のキャンセルを防ぐだけで、
+    // 未捕捉例外は既定で terminate に回る。ここでハンドラを付け、ログに残して生存させる。
+    val exceptionHandler =
+        CoroutineExceptionHandler { _, error ->
+            IosAppLogger.warn("Startup", "Uncaught coroutine exception", error)
+        }
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main + exceptionHandler)
     val strings = ComposeStringProvider()
     scope.launch { strings.preload() }
     val deps = IosViewModelDeps(applicationScope = scope, strings = strings)

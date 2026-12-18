@@ -49,6 +49,7 @@ import com.yunfie.illustia.resources.mute_user_id
 import com.yunfie.illustia.resources.mute_users_empty
 import com.yunfie.illustia.resources.mute_works_empty
 import com.yunfie.illustia.settings.AppSettings
+import com.yunfie.illustia.ui.components.AppTopAppBar
 import com.yunfie.illustia.ui.components.BackNavigationHandler
 import com.yunfie.illustia.ui.components.HeaderIcon
 import com.yunfie.illustia.ui.components.Section
@@ -65,7 +66,6 @@ import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Switch
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextField
-import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Add
 import top.yukonga.miuix.kmp.icon.extended.Back
@@ -88,7 +88,7 @@ fun MuteSettingsScreen(
     Scaffold(
         containerColor = MiuixTheme.colorScheme.surface,
         topBar = {
-            TopAppBar(
+            AppTopAppBar(
                 title = stringResource(Res.string.mute_settings_title),
                 largeTitle = stringResource(Res.string.mute_settings_title),
                 scrollBehavior = scrollBehavior,

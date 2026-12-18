@@ -13,7 +13,8 @@ object UgoiraFiles {
     fun copyLimited(
         input: InputStream,
         output: OutputStream,
-    ) {
+        maxBytes: Long = MAX_ARCHIVE_BYTES,
+    ): Long {
         input.use {
             output.use {
                 var total = 0L
@@ -22,9 +23,10 @@ object UgoiraFiles {
                     val read = input.read(buffer)
                     if (read < 0) break
                     total += read
-                    if (total > MAX_ARCHIVE_BYTES) throw PixivApiException(0, "ugoira archive exceeds the download limit")
+                    if (total > maxBytes) throw PixivApiException(0, "ugoira archive exceeds the download limit")
                     output.write(buffer, 0, read)
                 }
+                return total
             }
         }
     }
@@ -33,11 +35,10 @@ object UgoiraFiles {
         zip: ZipFile,
         entry: ZipEntry,
         target: File,
-    ) {
+        maxEntryBytes: Long = UgoiraValidation.MAX_ENTRY_BYTES,
+    ): Long {
         target.parentFile?.mkdirs()
-        zip.getInputStream(entry).use { input ->
-            target.outputStream().use { output -> input.copyTo(output) }
-        }
+        return copyLimited(zip.getInputStream(entry), target.outputStream(), maxBytes = maxEntryBytes)
     }
 
     fun publish(

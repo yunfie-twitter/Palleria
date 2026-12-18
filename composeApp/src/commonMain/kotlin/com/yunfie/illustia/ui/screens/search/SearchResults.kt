@@ -167,7 +167,9 @@ internal fun SearchResultGrid(
             if (isNovelResult) {
                 gridItems(state.searchNovelItems, key = { it.id }, contentType = { "novel_card" }) { novel ->
                     val novelId = novel.id
-                    val onClick = remember(novelId) { { actions.openNovel(novel) } }
+                    // ブックマーク状態は novel 側で更新される。id だけをキーにすると古い
+                    // isBookmarked を渡してしまうため、作品そのものをキーにする。
+                    val onClick = remember(novel) { { actions.openNovel(novel) } }
                     NovelCard(
                         novel = novel,
                         onClick = onClick,

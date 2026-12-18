@@ -24,18 +24,20 @@ import com.yunfie.illustia.settings.AppSettings
 import com.yunfie.illustia.settings.FeatureFlag
 import com.yunfie.illustia.settings.descRes
 import com.yunfie.illustia.settings.titleRes
+import com.yunfie.illustia.ui.components.AppTopAppBar
 import com.yunfie.illustia.ui.components.BackNavigationHandler
 import com.yunfie.illustia.ui.components.DividerLine
 import com.yunfie.illustia.ui.components.ElevatedPanel
 import com.yunfie.illustia.ui.components.HeaderIcon
 import com.yunfie.illustia.ui.components.MiuixConfirmDialog
+import com.yunfie.illustia.ui.components.MiuixSpacing
 import com.yunfie.illustia.ui.components.Section
 import com.yunfie.illustia.ui.components.SettingSwitchRow
 import com.yunfie.illustia.ui.screens.settings.SettingsActions
+import com.yunfie.illustia.ui.screens.settings.groupedFeatureFlags
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Back
 import top.yukonga.miuix.kmp.icon.extended.Delete
@@ -55,7 +57,7 @@ fun FeatureFlagsScreen(
     Scaffold(
         containerColor = MiuixTheme.colorScheme.surface,
         topBar = {
-            TopAppBar(
+            AppTopAppBar(
                 title = resString(Res.string.feature_flags_title),
                 largeTitle = resString(Res.string.feature_flags_title),
                 scrollBehavior = scrollBehavior,
@@ -72,6 +74,7 @@ fun FeatureFlagsScreen(
             )
         },
     ) { scaffoldPadding ->
+        val groups = remember { groupedFeatureFlags() }
         LazyColumn(
             modifier =
                 Modifier
@@ -80,37 +83,38 @@ fun FeatureFlagsScreen(
                     .background(MiuixTheme.colorScheme.surface),
             contentPadding =
                 PaddingValues(
-                    start = 16.dp,
-                    end = 16.dp,
-                    top = scaffoldPadding.calculateTopPadding() + 16.dp,
+                    start = MiuixSpacing.ScreenHorizontal,
+                    end = MiuixSpacing.ScreenHorizontal,
+                    top = scaffoldPadding.calculateTopPadding() + MiuixSpacing.ListTop,
                     bottom = 96.dp,
                 ),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(MiuixSpacing.ItemGap),
         ) {
             item {
                 Text(
                     text = resString(Res.string.feature_flags_section_desc),
                     style = MiuixTheme.textStyles.footnote1,
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
+                    modifier = Modifier.padding(horizontal = 4.dp, vertical = MiuixSpacing.SectionTitleGap),
                 )
             }
 
-            item {
-                Section(resString(Res.string.feature_flags_title)) {
-                    ElevatedPanel {
-                        val flags = FeatureFlag.entries
-                        flags.forEachIndexed { index, flag ->
-                            SettingSwitchRow(
-                                title = resString(flag.titleRes),
-                                summary = resString(flag.descRes),
-                                checked = flag.resolve(settings),
-                                onCheckedChange = { enabled ->
-                                    viewModel.updateFeatureFlag(flag, enabled)
-                                },
-                            )
-                            if (index < flags.lastIndex) {
-                                DividerLine()
+            groups.forEach { (category, flags) ->
+                item(key = category.name) {
+                    Section(resString(category.titleRes)) {
+                        ElevatedPanel(contentPadding = PaddingValues(0.dp)) {
+                            flags.forEachIndexed { index, flag ->
+                                SettingSwitchRow(
+                                    title = resString(flag.titleRes),
+                                    summary = resString(flag.descRes),
+                                    checked = flag.resolve(settings),
+                                    onCheckedChange = { enabled ->
+                                        viewModel.updateFeatureFlag(flag, enabled)
+                                    },
+                                )
+                                if (index < flags.lastIndex) {
+                                    DividerLine()
+                                }
                             }
                         }
                     }

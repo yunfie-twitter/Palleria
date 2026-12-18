@@ -6,8 +6,10 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.Composable
@@ -34,16 +36,17 @@ import com.yunfie.illustia.resources.feature_flags_unlocked
 import com.yunfie.illustia.resources.settings_footer
 import com.yunfie.illustia.resources.settings_title
 import com.yunfie.illustia.settings.AppSettings
+import com.yunfie.illustia.ui.components.AppTopAppBar
 import com.yunfie.illustia.ui.components.BackNavigationHandler
 import com.yunfie.illustia.ui.components.ElevatedPanel
 import com.yunfie.illustia.ui.components.HeaderIcon
+import com.yunfie.illustia.ui.components.MiuixSpacing
 import com.yunfie.illustia.ui.components.SettingLinkRow
 import org.jetbrains.compose.resources.stringResource
 import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Back
 import top.yukonga.miuix.kmp.icon.extended.Contacts
@@ -174,7 +177,7 @@ fun SettingsScreen(
     Scaffold(
         containerColor = MiuixTheme.colorScheme.surface,
         topBar = {
-            TopAppBar(
+            AppTopAppBar(
                 title = stringResource(Res.string.settings_title),
                 largeTitle = stringResource(Res.string.settings_title),
                 scrollBehavior = scrollBehavior,
@@ -192,15 +195,22 @@ fun SettingsScreen(
                     .background(MiuixTheme.colorScheme.surface),
             contentPadding =
                 PaddingValues(
-                    start = 16.dp,
-                    end = 16.dp,
-                    top = scaffoldPadding.calculateTopPadding() + 16.dp,
+                    start = MiuixSpacing.ScreenHorizontal,
+                    end = MiuixSpacing.ScreenHorizontal,
+                    top = scaffoldPadding.calculateTopPadding() + MiuixSpacing.ListTop,
                     bottom = 96.dp,
                 ),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(MiuixSpacing.ItemGap),
         ) {
             item {
+                // 実験的機能がオフのときは一覧が 6 項目に縮むため、パネル上下の端に
+                // 少しだけ余白を足して行がカード端に密着しないようにする。
+                val addEdgePadding = !hasActiveFeatureFlags
+
                 ElevatedPanel(contentPadding = PaddingValues(0.dp)) {
+                    if (addEdgePadding) {
+                        Spacer(Modifier.height(MiuixSpacing.EdgePadding))
+                    }
                     categories.forEachIndexed { index, cat ->
                         if (index > 0) {
                             HorizontalDivider(
@@ -215,12 +225,15 @@ fun SettingsScreen(
                             onClick = cat.route,
                         )
                     }
+                    if (addEdgePadding) {
+                        Spacer(Modifier.height(MiuixSpacing.EdgePadding))
+                    }
                 }
             }
 
             item {
                 Column(
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp),
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Text(

@@ -4,6 +4,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.DpSize
+import top.yukonga.miuix.kmp.glass.GlassBottomSheet
+import top.yukonga.miuix.kmp.glass.GlassDialog
 import top.yukonga.miuix.kmp.layout.BottomSheetDefaults
 import top.yukonga.miuix.kmp.layout.DialogDefaults
 import top.yukonga.miuix.kmp.overlay.OverlayBottomSheet
@@ -12,10 +14,9 @@ import top.yukonga.miuix.kmp.overlay.OverlayDialog
 /**
  * アプリ共通のダイアログ。
  *
- * 以前は miuix-glass の GlassDialog を切り替えていたが、miuix-glass が miuix-ui を
- * 0.9.5-beta01 へ引き上げ、miuix-preference 0.9.3 との間で `OverlayDialog` の
- * シグネチャ不整合（NoSuchMethodError）を起こすため撤去した。依存を全モジュール
- * 0.9.3 に揃えるため、ここでは常に従来の [OverlayDialog] で表示する。
+ * 実験的機能「Miuix Glass」が有効（かつハードウェアブラー対応）な時は
+ * miuix-glass の [GlassDialog] でガラス調に表示し、それ以外は従来の [OverlayDialog] を使う。
+ * ガラス表示は [LocalAppBackdrop] をサンプリングする。
  */
 @Composable
 fun AppDialog(
@@ -28,6 +29,20 @@ fun AppDialog(
     defaultWindowInsetsPadding: Boolean = true,
     content: @Composable () -> Unit,
 ) {
+    if (LocalMiuixGlassActive) {
+        val backdrop = LocalAppBackdrop.current
+        GlassDialog(
+            show = show,
+            modifier = modifier,
+            title = title,
+            summary = summary,
+            onDismissRequest = onDismissRequest ?: {},
+            defaultWindowInsetsPadding = defaultWindowInsetsPadding,
+            backdrop = backdrop,
+            content = content,
+        )
+        return
+    }
     OverlayDialog(
         show = show,
         modifier = modifier,
@@ -43,7 +58,7 @@ fun AppDialog(
 /**
  * アプリ共通のボトムシート。
  *
- * miuix-glass 撤去に伴い、常に従来の [OverlayBottomSheet] で表示する。
+ * Miuix Glass が有効な時は [GlassBottomSheet] でガラス調に表示する。
  */
 @Composable
 fun AppBottomSheet(
@@ -58,6 +73,22 @@ fun AppBottomSheet(
     defaultWindowInsetsPadding: Boolean = true,
     content: @Composable () -> Unit,
 ) {
+    if (LocalMiuixGlassActive) {
+        val backdrop = LocalAppBackdrop.current
+        GlassBottomSheet(
+            show = show,
+            modifier = modifier,
+            title = title,
+            startAction = startAction,
+            endAction = endAction,
+            onDismissRequest = onDismissRequest ?: {},
+            insideMargin = insideMargin ?: BottomSheetDefaults.insideMargin,
+            defaultWindowInsetsPadding = defaultWindowInsetsPadding,
+            backdrop = backdrop,
+            content = content,
+        )
+        return
+    }
     OverlayBottomSheet(
         show = show,
         modifier = modifier,

@@ -104,6 +104,24 @@ interface UserProfilePlatform {
     ) {
         Box(modifier)
     }
+
+    /**
+     * Chromecast の接続ボタン。レシーバーが検出できない環境では何も描かない。
+     * 実験的フラグ OFF のときは呼び出し側がそもそも呼ばない。
+     */
+    @Composable
+    fun CastButton(modifier: Modifier = Modifier) = Unit
+
+    /** キャスト接続中かどうか（接続状態が変わると再コンポーズする）。未対応環境では常に false。 */
+    @Composable
+    fun rememberCastConnected(): Boolean = false
+
+    /** キャスト中のレシーバーへ現在の画像を送る。未接続/未対応環境では false。 */
+    fun castImage(
+        title: String,
+        url: String,
+        contentType: String,
+    ): Boolean = false
 }
 
 enum class ViewerShortcut { ToggleFullscreen, SaveCurrentPage }

@@ -11,7 +11,7 @@ import java.io.File
 import java.security.MessageDigest
 
 internal fun computeAccountKey(token: String): String =
-    MessageDigest.getInstance("SHA-256").digest(token.toByteArray()).joinToString("") {
+    MessageDigest.getInstance("SHA-256").digest(token.encodeToByteArray()).joinToString("") {
         "%02x".format(it)
     }
 
@@ -62,7 +62,7 @@ internal class HomeFeedSnapshot(
     ) {
         if (token.isBlank()) return
         runCatching {
-            val bytes = json.encodeToString(Snapshot(computeAccountKey(token), now, page.items.take(MAX_ITEMS))).toByteArray()
+            val bytes = json.encodeToString(Snapshot(computeAccountKey(token), now, page.items.take(MAX_ITEMS))).encodeToByteArray()
             if (bytes.size > MAX_BYTES) return
             directory.mkdirs()
             val target = file(kind)

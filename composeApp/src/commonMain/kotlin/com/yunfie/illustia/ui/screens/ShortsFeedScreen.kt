@@ -99,7 +99,9 @@ fun ShortsFeedScreen(
         snapshotFlow { pagerState.currentPage }
             .distinctUntilChanged()
             .collect { page ->
-                val nowMark = kotlin.time.TimeSource.Monotonic.markNow()
+                val nowMark =
+                    kotlin.time.TimeSource.Monotonic
+                        .markNow()
                 val dwellMs = lastChangeMark?.elapsedNow()?.inWholeMilliseconds ?: 0L
                 val pageDelta = kotlin.math.abs(page - lastPage)
                 val swipeSpeed = if (dwellMs > 0L) pageDelta * 1000.0 / dwellMs else 0.0

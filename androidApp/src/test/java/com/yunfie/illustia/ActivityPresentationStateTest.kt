@@ -18,6 +18,7 @@ class ActivityPresentationStateTest {
     @Test fun observesThemeLockAndWindowTitleChanges() {
         val state = IllustiaUiState()
         assertNotEquals(state.activityPresentation(), state.copy(appLocked = true).activityPresentation())
+        assertNotEquals(state.activityPresentation(), state.copy(privacyLocked = true).activityPresentation())
         assertNotEquals(state.activityPresentation(), state.copy(activeSearchWord = "query").activityPresentation())
         assertNotEquals(state.activityPresentation(), state.copy(settings = state.settings.copy(themeMode = "dark")).activityPresentation())
     }

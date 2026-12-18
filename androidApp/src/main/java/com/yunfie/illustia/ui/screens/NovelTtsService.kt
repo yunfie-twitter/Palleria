@@ -26,7 +26,7 @@ import com.yunfie.illustia.ui.screens.novel.NovelTtsTextSanitizer
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.launch
 import java.util.Locale
 
 /**
@@ -75,6 +75,11 @@ class NovelTtsService :
     private var customDictionary: Map<String, String> = emptyMap()
     private var availableVoices: List<String> = emptyList()
 
+    // H9: onBecomingNoisy はメインループで呼ばれるため、ここで DataStore を runBlocking すると ANR になる。
+    // フェード可否をサービス起動時に非同期でキャッシュし、コールバックでは volatile を読むだけにする。
+    @Volatile
+    private var courtesyFadeEnabled = true
+
     private val mediaSessionCallback =
         object : MediaSession.Callback() {
             override fun onPlay() {
@@ -106,6 +111,7 @@ class NovelTtsService :
         super.onCreate()
         NovelTtsNotificationHelper.createNotificationChannel(this)
         setupMediaSession()
+        loadCourtesyFadeSetting()
         audioHelper =
             NovelTtsAudioHelper(
                 context = this,
@@ -343,13 +349,23 @@ class NovelTtsService :
         updateNotification()
     }
 
+    private val serviceScope =
+        kotlinx.coroutines.CoroutineScope(
+            kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO,
+        )
+
+    private fun loadCourtesyFadeSetting() {
+        val app = applicationContext as? com.yunfie.illustia.IllustiaApplication ?: return
+        serviceScope.launch {
+            runCatching { app.settingsStore.readStartup() }
+                .getOrNull()
+                ?.let { courtesyFadeEnabled = it.isFeatureEnabled(FeatureFlag.CourtesyAudioFade) }
+        }
+    }
+
     private fun handleBecomingNoisy() {
-        val app = applicationContext as? com.yunfie.illustia.IllustiaApplication
-        val isFadeEnabled =
-            runCatching {
-                runBlocking { app?.settingsStore?.readStartup() }
-            }.getOrNull()?.isFeatureEnabled(FeatureFlag.CourtesyAudioFade) != false
-        if (isFadeEnabled) {
+        // H9: ここはメインループで呼ばれる。DataStore を読まずにキャッシュ値のみ参照する。
+        if (courtesyFadeEnabled) {
             courtesyFadeAndPauseReading()
         } else {
             pauseReading()
@@ -533,6 +549,7 @@ class NovelTtsService :
     }
 
     override fun onDestroy() {
+        serviceScope.coroutineContext[kotlinx.coroutines.Job]?.cancel()
         progress.reset()
         mainHandler.removeCallbacksAndMessages(null)
         tts?.stop()

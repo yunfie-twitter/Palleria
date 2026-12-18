@@ -53,8 +53,17 @@ class DiscordRpcManager(
     private val appContext: Context? = null,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val okHttpClient =
+        okhttp3.OkHttpClient
+            .Builder()
+            .connectTimeout(GATEWAY_SOCKET_TIMEOUT_SEC, java.util.concurrent.TimeUnit.SECONDS)
+            .readTimeout(GATEWAY_SOCKET_TIMEOUT_SEC, java.util.concurrent.TimeUnit.SECONDS)
+            .build()
     private val mutex = Mutex()
     private var updateJob: Job? = null
+
+    internal val isScopeActiveForTesting: Boolean
+        get() = scope.coroutineContext[Job]?.isActive != false
 
     private var gateway: Gateway? = null
     private var activeToken: String = ""
@@ -227,7 +236,14 @@ class DiscordRpcManager(
         tearDown()
         recordDiagnostic("Discord Gateway に接続を開始しました (Application ID: $appId)")
         try {
-            val newGateway = Gateway(token = token, scope = scope)
+            val newGateway =
+                Gateway(
+                    token = token,
+                    okHttpClient = okHttpClient,
+                    scope = scope,
+                    ownsHttpClient = false,
+                    ownsScope = false,
+                )
             gateway = newGateway
             activeToken = token
 
@@ -273,11 +289,10 @@ class DiscordRpcManager(
 
     fun close() {
         updateJob?.cancel()
-        scope.launch {
-            mutex.withLock {
-                tearDown()
-            }
-        }
+        tearDown()
+        scope.coroutineContext[Job]?.cancel()
+        runCatching { okHttpClient.dispatcher.executorService.shutdown() }
+        runCatching { okHttpClient.connectionPool.evictAll() }
     }
 
     private fun tearDown() {
@@ -301,6 +316,7 @@ class DiscordRpcManager(
 
     companion object {
         private const val TAG = "DiscordRpcManager"
+        private const val GATEWAY_SOCKET_TIMEOUT_SEC = 15L
         const val DEFAULT_APP_ID = "1544652855233744926"
         const val DEFAULT_ASSET_PALLERIA_LOGO = "1544722572242067458"
         const val DEFAULT_ASSET_APP_ICON = "1544653988580827199"

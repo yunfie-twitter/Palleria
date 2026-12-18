@@ -12,20 +12,21 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
-import coil3.compose.AsyncImage
 import com.yunfie.illustia.IllustiaUiState
 import com.yunfie.illustia.resources.Res
 import com.yunfie.illustia.resources.data_items_count
 import com.yunfie.illustia.resources.offline_library_title
+import com.yunfie.illustia.ui.components.AppTopAppBar
 import com.yunfie.illustia.ui.components.BackNavigationHandler
 import com.yunfie.illustia.ui.components.HeaderIcon
+import com.yunfie.illustia.ui.components.PixivImage
 import com.yunfie.illustia.ui.screens.library.LibraryActions
 import org.jetbrains.compose.resources.stringResource
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Back
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -46,7 +47,7 @@ fun SavedIllustViewerScreen(
     Scaffold(
         containerColor = MiuixTheme.colorScheme.surface,
         topBar = {
-            TopAppBar(
+            AppTopAppBar(
                 title = item?.title ?: stringResource(Res.string.offline_library_title),
                 largeTitle = item?.title ?: stringResource(Res.string.offline_library_title),
                 scrollBehavior = scrollBehavior,
@@ -82,9 +83,10 @@ fun SavedIllustViewerScreen(
                 }
             }
             item {
-                AsyncImage(
-                    model = imageUrl,
+                PixivImage(
+                    url = imageUrl,
                     contentDescription = item?.title,
+                    contentScale = ContentScale.Fit,
                     modifier =
                         Modifier
                             .fillMaxWidth()

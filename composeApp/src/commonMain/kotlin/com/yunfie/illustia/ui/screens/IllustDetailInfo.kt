@@ -687,11 +687,11 @@ fun RelatedIllustCard(
                 null
             }
         }
-    val onClick = remember(related.id) { { onOpenIllust(related) } }
+    val onClick = remember(related) { { onOpenIllust(related) } }
     // アプリ内の他のカードは長押しで触覚が返る。ここだけ無反応だったので揃える。
     val performHaptic = rememberHapticFeedbackAction()
     val onLongClick =
-        remember(related.id) {
+        remember(related) {
             {
                 performHaptic(AppHapticEffect.Click)
                 onLongPressIllust(related)

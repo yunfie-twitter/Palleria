@@ -85,8 +85,27 @@ kotlin {
     // iOS targets. Apple's linker only exists on macOS, so these are declared unconditionally but
     // only produce artefacts on a macOS host (the `ios` CI job); elsewhere Kotlin skips them and
     // the Android build is unaffected.
-    iosArm64 { binaries.framework { baseName = "ComposeApp"; isStatic = true } }
-    iosSimulatorArm64 { binaries.framework { baseName = "ComposeApp"; isStatic = true } }
+    //
+    // The release framework link runs Kotlin/Native LTO, whose `StaticInitializersOptimization`
+    // keeps an interprocedural bitset per call site and OOMs (`java.lang.OutOfMemoryError: Java
+    // heap space`) on this module even with a 4 GB daemon. Skipping just that one phase drops the
+    // peak; the remaining LTO passes stay enabled. It is scoped to the iOS framework binaries so
+    // Android and desktop builds are untouched.
+    def iosOnlyCompilerArgs = ["-Xdisable-phases=RemoveRedundantCallsToStaticInitializersPhase"]
+    iosArm64 {
+        binaries.framework {
+            baseName = "ComposeApp"
+            isStatic = true
+            freeCompilerArgs += iosOnlyCompilerArgs
+        }
+    }
+    iosSimulatorArm64 {
+        binaries.framework {
+            baseName = "ComposeApp"
+            isStatic = true
+            freeCompilerArgs += iosOnlyCompilerArgs
+        }
+    }
 
     // Compose Multiplatform デスクトップ（Windows/macOS/Linux の JVM）。
     jvm("desktop") {
@@ -112,10 +131,19 @@ kotlin {
             implementation libs.miuix.preference
             // Publishes iosArm64/iosSimulatorArm64 variants, so the Liquid Glass surface is shared.
             implementation libs.miuix.blur
+            // miuix-glass は実験的機能フラグ (MiuixGlass) がオンの時だけ UI をガラス調に切り替える。
+            // miuix-ui / miuix-material / miuix-blur の 0.9.5-beta01 に揃っており全ターゲットに variant がある。
+            implementation libs.miuix.glass
+            implementation libs.miuix.glass.icons
 
             implementation libs.kotlinx.coroutines.core
             implementation libs.serialization.json
             implementation libs.coil.compose
+
+            // `collectAsStateWithLifecycle` in commonMain comes from the multiplatform lifecycle.
+            // Declared explicitly (miuix already pulls it transitively) so shared screens can rely
+            // on it instead of falling back to a plain, never-unsubscribed `collectAsState`.
+            implementation libs.lifecycle.runtime.compose
 
             // Navigation3 + the miuix nav3 host. Both publish iosArm64/iosSimulatorArm64 klibs
             // (androidx.navigation3:navigation3-runtime resolves its native variants from Google

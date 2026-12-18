@@ -70,10 +70,12 @@ import com.yunfie.illustia.resources.viewer_page_mode
 import com.yunfie.illustia.resources.wallpaper_playlist
 import com.yunfie.illustia.resources.wallpaper_playlist_desc
 import com.yunfie.illustia.settings.AppSettings
+import com.yunfie.illustia.ui.components.AppTopAppBar
 import com.yunfie.illustia.ui.components.BackNavigationHandler
 import com.yunfie.illustia.ui.components.DividerLine
 import com.yunfie.illustia.ui.components.ElevatedPanel
 import com.yunfie.illustia.ui.components.HeaderIcon
+import com.yunfie.illustia.ui.components.MiuixSpacing
 import com.yunfie.illustia.ui.components.Section
 import com.yunfie.illustia.ui.components.SettingDropdownRow
 import com.yunfie.illustia.ui.components.SettingLinkRow
@@ -83,7 +85,6 @@ import com.yunfie.illustia.ui.components.isWideColorGamutDisplaySupported
 import org.jetbrains.compose.resources.stringResource
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
-import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Back
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -108,7 +109,7 @@ fun ImageSettingsScreen(
     Scaffold(
         containerColor = MiuixTheme.colorScheme.surface,
         topBar = {
-            TopAppBar(
+            AppTopAppBar(
                 title = stringResource(Res.string.image_settings_title),
                 largeTitle = stringResource(Res.string.image_settings_title),
                 scrollBehavior = scrollBehavior,
@@ -127,10 +128,10 @@ fun ImageSettingsScreen(
                 PaddingValues(
                     start = 16.dp,
                     end = 16.dp,
-                    top = scaffoldPadding.calculateTopPadding() + 16.dp,
+                    top = scaffoldPadding.calculateTopPadding() + MiuixSpacing.ListTop,
                     bottom = 96.dp,
                 ),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(MiuixSpacing.ItemGap),
         ) {
             item {
                 Section(stringResource(Res.string.image_section_quality)) {

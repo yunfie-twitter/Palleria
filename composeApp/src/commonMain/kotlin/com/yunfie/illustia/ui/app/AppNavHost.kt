@@ -88,6 +88,7 @@ import com.yunfie.illustia.ui.screens.profile.UserProfileSkeletonScreen
 import com.yunfie.illustia.ui.scroll.ScrollStateKeys
 import com.yunfie.illustia.ui.scroll.ScrollStateRegistry
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
+import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import com.yunfie.illustia.ui.screens.search.SearchScreen as SharedSearchScreen
 import com.yunfie.illustia.ui.screens.settings.SettingsScreen as SharedSettingsScreen
@@ -423,6 +424,7 @@ fun AppNavHost(
                                     progressiveQuality = appState.state.settings.isFeatureEnabled(FeatureFlag.ProgressiveImageQuality),
                                     relatedSectionInitiallyReady = viewModel.isIllustDetailRelatedSectionReady(illust.id),
                                     initialPage = viewModel.illustDetailPage(illust.id),
+                                    chromecastEnabled = appState.state.settings.isFeatureEnabled(FeatureFlag.Chromecast),
                                 ),
                             onRelatedSectionReady = { viewModel.markIllustDetailRelatedSectionReady(illust.id) },
                             onPageChanged = { viewModel.updateIllustDetailPage(illust.id, it) },
@@ -854,7 +856,19 @@ fun AppNavHost(
             backStack = backStack,
             entryProvider = entryProvider,
         )
-    CompositionLocalProvider(LocalNavigationPrefetchEnabled provides !artworkPopSettling) {
+    // ガラス UI はアプリ背面の同一バックドロップを共有する。以前は MainSurface 内だけで
+    // LocalAppBackdrop を provide していたため、Main 以外のルート（設定・履歴・シリーズ等）では
+    // null のままになり、ガラス有効時でもポップアップがガラス化しなかった。全ルートを包む
+    // この階層で provide することで、どの画面のポップアップも GlassTransformPopup /
+    // GlassSecondaryPopup へ切り替えられる。録画は MainSurface の pager 本体が行う。
+    val appBackdrop = rememberLayerBackdrop()
+    val glassActive =
+        com.yunfie.illustia.ui.components.LocalMiuixGlassActive ||
+            com.yunfie.illustia.ui.components.LocalGlassTopAppBarActive
+    CompositionLocalProvider(
+        LocalNavigationPrefetchEnabled provides !artworkPopSettling,
+        com.yunfie.illustia.ui.components.LocalAppBackdrop provides if (glassActive) appBackdrop else null,
+    ) {
         if (sharedArtworkTransitionsEnabled) {
             SharedTransitionLayout(modifier = Modifier.fillMaxSize()) {
                 CompositionLocalProvider(
@@ -883,19 +897,19 @@ fun AppNavHost(
                 transitionEffects = navTransitionEffects,
             )
         }
-    }
 
-    AppOverlayHost(
-        appState = appState,
-        viewModel = viewModel,
-        repository = repository,
-        showTokenLogin = showTokenLogin,
-        onDismissTokenLogin = { onShowTokenLoginChange(false) },
-        selectedCommentTarget = selectedCommentTarget,
-        onDismissComments = { onSelectedCommentTargetChange(null) },
-        onSearchTag = onSearchTag,
-        currentRoute = backStack.lastOrNull() ?: AppRoute.Main,
-    )
+        AppOverlayHost(
+            appState = appState,
+            viewModel = viewModel,
+            repository = repository,
+            showTokenLogin = showTokenLogin,
+            onDismissTokenLogin = { onShowTokenLoginChange(false) },
+            selectedCommentTarget = selectedCommentTarget,
+            onDismissComments = { onSelectedCommentTargetChange(null) },
+            onSearchTag = onSearchTag,
+            currentRoute = backStack.lastOrNull() ?: AppRoute.Main,
+        )
+    }
 }
 
 private const val ARTWORK_TRANSITION_DURATION = 320

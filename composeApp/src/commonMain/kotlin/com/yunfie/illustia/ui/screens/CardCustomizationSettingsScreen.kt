@@ -31,17 +31,18 @@ import com.yunfie.illustia.resources.setting_quick_peek_shared_element_transitio
 import com.yunfie.illustia.resources.setting_quick_peek_shared_element_transition_title
 import com.yunfie.illustia.resources.setting_quick_peek_title
 import com.yunfie.illustia.settings.AppSettings
+import com.yunfie.illustia.ui.components.AppTopAppBar
 import com.yunfie.illustia.ui.components.BackNavigationHandler
 import com.yunfie.illustia.ui.components.DividerLine
 import com.yunfie.illustia.ui.components.ElevatedPanel
 import com.yunfie.illustia.ui.components.HeaderIcon
+import com.yunfie.illustia.ui.components.MiuixSpacing
 import com.yunfie.illustia.ui.components.Section
 import com.yunfie.illustia.ui.components.SettingSwitchRow
 import com.yunfie.illustia.ui.screens.settings.CardCustomizationActions
 import org.jetbrains.compose.resources.stringResource
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
-import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Back
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -58,7 +59,7 @@ fun CardCustomizationSettingsScreen(
     Scaffold(
         containerColor = MiuixTheme.colorScheme.surface,
         topBar = {
-            TopAppBar(
+            AppTopAppBar(
                 title = stringResource(Res.string.card_customization_settings_title),
                 largeTitle = stringResource(Res.string.card_customization_settings_title),
                 scrollBehavior = scrollBehavior,
@@ -78,10 +79,10 @@ fun CardCustomizationSettingsScreen(
                 PaddingValues(
                     start = 16.dp,
                     end = 16.dp,
-                    top = scaffoldPadding.calculateTopPadding() + 16.dp,
+                    top = scaffoldPadding.calculateTopPadding() + MiuixSpacing.ListTop,
                     bottom = 96.dp,
                 ),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(MiuixSpacing.ItemGap),
         ) {
             item {
                 Section(stringResource(Res.string.card_customization_section_elements)) {

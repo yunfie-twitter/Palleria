@@ -135,13 +135,14 @@ fun CommentItemSkeleton(
     val shimmerModifier = rememberSkeletonShimmer(shimmerValue)
     ElevatedPanel(
         modifier = modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(0.dp),
     ) {
         Column(
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,

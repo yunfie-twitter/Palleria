@@ -40,6 +40,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.yunfie.illustia.IllustiaUiState
+import com.yunfie.illustia.isMutedByAny
 import com.yunfie.illustia.models.LoadState
 import com.yunfie.illustia.models.isEmptyAfterLoad
 import com.yunfie.illustia.resources.Res
@@ -55,6 +56,7 @@ import com.yunfie.illustia.resources.favorite_tags_no_selection
 import com.yunfie.illustia.resources.favorite_tags_title
 import com.yunfie.illustia.resources.favorite_tags_works_not_found
 import com.yunfie.illustia.ui.components.AppHapticEffect
+import com.yunfie.illustia.ui.components.AppTopAppBar
 import com.yunfie.illustia.ui.components.AutoLoadMoreEffect
 import com.yunfie.illustia.ui.components.BackNavigationHandler
 import com.yunfie.illustia.ui.components.CenteredErrorState
@@ -83,7 +85,6 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Back
 import top.yukonga.miuix.kmp.icon.extended.Background
@@ -163,7 +164,7 @@ fun FavoriteTagsScreen(
     Scaffold(
         containerColor = MiuixTheme.colorScheme.surface,
         topBar = {
-            TopAppBar(
+            AppTopAppBar(
                 title = stringResource(Res.string.favorite_tags_title),
                 largeTitle = stringResource(Res.string.favorite_tags_title),
                 subtitle = subtitle,
@@ -295,6 +296,8 @@ fun FavoriteTagsScreen(
                             onLongClick = { viewModel.onIllustLongPressById(illust.id) },
                             highQualityImages = feedHighQuality,
                             showAiBadge = showAiBadge,
+                            // 他の一覧と同じく、ミュートしたタグを含む作品は伏せる。
+                            isMutedByTag = illust.isMutedByAny(state.settings),
                         )
                     }
 

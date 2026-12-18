@@ -114,6 +114,7 @@ class MainActivity : FragmentActivity() {
     private companion object {
         const val LEGACY_STORAGE_PERMISSION_REQUEST_CODE = 25
         const val STARTUP_POST_WORK_DELAY_MS = 400L
+        const val CRASH_GUARD_STABLE_UPTIME_MS = 8_000L
         const val SPLASH_EXIT_ANIMATION_DURATION_MS = 140L
         const val SPLASH_MIN_ANIMATION_DURATION_MS = 60L
         const val SPLASH_ICON_EXIT_TARGET_SCALE = 1.15f
@@ -298,9 +299,9 @@ class MainActivity : FragmentActivity() {
             // Force FLAG_SECURE while locked so the app is obscured in recents
             // and screenshots are blocked, regardless of secureWindow setting.
             // Also clear the clipboard to prevent sensitive data leakage.
-            LaunchedEffect(settingsLoaded, appLocked, settings.secureWindow, settings.appLockEnabled) {
+            LaunchedEffect(settingsLoaded, appLocked, uiState.privacyLocked, settings.secureWindow, settings.appLockEnabled) {
                 if (!settingsLoaded) return@LaunchedEffect
-                if (appLocked && settings.appLockEnabled) {
+                if ((appLocked && settings.appLockEnabled) || uiState.privacyLocked) {
                     setWindowSecureFlag(true)
                     val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
                     if (PlatformCapabilities.supportsClipboardClear()) {
@@ -367,6 +368,9 @@ class MainActivity : FragmentActivity() {
 
             LaunchedEffect(
                 settingsLoaded,
+                appLocked,
+                uiState.privacyLocked,
+                settings.dummyAppName,
                 uiState.selectedIllust?.title,
                 uiState.selectedUserName,
                 uiState.activeSearchWord,
@@ -376,6 +380,14 @@ class MainActivity : FragmentActivity() {
                 val appName = AppStrings.get(StringKey.AppName)
                 val pageTitle =
                     when {
+                        uiState.privacyLocked -> {
+                            settings.dummyAppName.ifBlank { appName }
+                        }
+
+                        appLocked -> {
+                            appName
+                        }
+
                         uiState.selectedIllust != null -> {
                             val illustTitle = uiState.selectedIllust?.title.orEmpty()
                             val artist = uiState.selectedIllust?.artistName.orEmpty()
@@ -407,6 +419,11 @@ class MainActivity : FragmentActivity() {
                     kotlinx.coroutines.delay(STARTUP_POST_WORK_DELAY_MS)
                     viewModel.loadDeferredStartupData()
                     (application as IllustiaApplication).startPostStartupWork()
+                    // 起動直後のフレームだけでなく、レイアウト確定後もしばらく安定して動いていることを
+                    // 確認できたら「正常起動」とみなして連続クラッシュ判定をリセットする。
+                    // （ガラス UI のネイティブクラッシュは初回フレーム後に起きることがあるため）
+                    kotlinx.coroutines.delay(CRASH_GUARD_STABLE_UPTIME_MS)
+                    GlassCrashGuard.markHealthy(this@MainActivity)
                 }
             }
 
@@ -628,7 +645,8 @@ class MainActivity : FragmentActivity() {
     }
 
     private fun openPixivUrlFromClipboardIfNeeded() {
-        if (!viewModel.uiState.value.settings.autoDetectClipboard) return
+        val currentState = viewModel.uiState.value
+        if (currentState.appLocked || currentState.privacyLocked || !currentState.settings.autoDetectClipboard) return
         clipboardDetectionJob?.cancel()
         clipboardDetectionJob =
             lifecycleScope.launch {

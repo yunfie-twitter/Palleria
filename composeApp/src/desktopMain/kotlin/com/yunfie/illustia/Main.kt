@@ -41,6 +41,8 @@ import com.yunfie.illustia.platform.ComposeStringProvider
 import com.yunfie.illustia.platform.DocumentIo
 import com.yunfie.illustia.platform.JvmGallerySaver
 import com.yunfie.illustia.settings.AppSettings
+import com.yunfie.illustia.settings.FeatureFlag
+import com.yunfie.illustia.settings.isFeatureEnabled
 import com.yunfie.illustia.ui.app.AppHostServices
 import com.yunfie.illustia.ui.app.AppPlatformScreens
 import com.yunfie.illustia.ui.app.AppRoute
@@ -247,6 +249,11 @@ fun App(
         viewModel.detailNavigationRequests.collect { illustId -> backStack.add(AppRoute.Detail(illustId)) }
     }
     LaunchedEffect(viewModel) {
+        viewModel.imageViewerNavigationRequests.collect {
+            if (backStack.lastOrNull() != AppRoute.ImageViewer) backStack.add(AppRoute.ImageViewer)
+        }
+    }
+    LaunchedEffect(viewModel) {
         viewModel.userNavigationRequests.collect { userId -> backStack.add(AppRoute.UserProfile(userId)) }
     }
     LaunchedEffect(state.imageViewerIllust?.id, state.imageViewerStartPage) {
@@ -333,6 +340,10 @@ fun App(
         LocalAppHostServices provides hostServices,
         LocalTabUiState provides tabUiState,
         LocalAppIconPainter provides palleriaWindowIcon(),
+        com.yunfie.illustia.ui.components.LocalMiuixGlassEnabled provides
+            settings.isFeatureEnabled(FeatureFlag.MiuixGlass),
+        com.yunfie.illustia.ui.components.LocalGlassTopAppBarEnabled provides
+            settings.isFeatureEnabled(FeatureFlag.GlassTopAppBar),
     ) {
         ProvideDesktopPlatform(
             viewModel = viewModel,

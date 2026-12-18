@@ -4,9 +4,6 @@ import android.content.Context
 import androidx.glance.appwidget.GlanceAppWidget
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.appwidget.updateAll
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 import java.io.File
 
 class IllustWidgetProvider : GlanceAppWidgetReceiver() {
@@ -28,8 +25,9 @@ class IllustWidgetProvider : GlanceAppWidgetReceiver() {
         const val ACTION_REFRESH_ILLUST_WIDGET = "com.yunfie.illustia.widget.ACTION_REFRESH_ILLUST_WIDGET"
 
         fun refreshAll(context: Context) {
-            CoroutineScope(Dispatchers.IO).launch {
-                refreshAllSuspend(context)
+            val appContext = context.applicationContext
+            WidgetRefreshScope.launchSafe("IllustWidget") {
+                refreshAllSuspend(appContext)
             }
         }
 

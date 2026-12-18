@@ -178,6 +178,29 @@ fun androidUserProfilePlatform(): UserProfilePlatform {
                     onTap = onTap,
                 )
             }
+
+            @Composable
+            override fun CastButton(modifier: Modifier) {
+                com.yunfie.illustia.cast
+                    .CastButton(modifier = modifier)
+            }
+
+            @Composable
+            override fun rememberCastConnected(): Boolean =
+                com.yunfie.illustia.cast.CastSupport
+                    .rememberCastConnected(context)
+
+            override fun castImage(
+                title: String,
+                url: String,
+                contentType: String,
+            ): Boolean =
+                com.yunfie.illustia.cast.CastSupport.castImage(
+                    context = context,
+                    title = title,
+                    url = url,
+                    contentType = contentType,
+                )
         }
     }
 }

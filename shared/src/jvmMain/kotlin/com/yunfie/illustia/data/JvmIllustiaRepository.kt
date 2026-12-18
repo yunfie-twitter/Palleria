@@ -23,21 +23,37 @@ class JvmUgoiraArchive(
         fileSystem.makeDirectories(stagingDir)
         val extracted = HashSet<String>()
         var totalBytes = 0L
+        var count = 0
         ZipInputStream(ByteArrayInputStream(bytes)).use { zip ->
             var entry = zip.nextEntry
             while (entry != null) {
+                count += 1
                 val name = entry.name.replace('\\', '/')
-                if (!entry.isDirectory && name in requiredFiles && extracted.add(name)) {
-                    if (name.startsWith("/") || name.split('/').any { it == ".." }) {
-                        throw PixivApiException(0, "invalid ugoira entry")
-                    }
+                UgoiraValidation.relativePath(name)
+                val declaredSize = entry.size.takeIf { it >= 0L } ?: 0L
+                val declaredCompressed = entry.compressedSize.takeIf { it >= 0L } ?: 0L
+                UgoiraValidation.entry(
+                    count = count,
+                    isDirectory = entry.isDirectory,
+                    size = declaredSize,
+                    name = name,
+                    required = requiredFiles,
+                    extracted = extracted,
+                    compressedSize = declaredCompressed,
+                )
+                if (!entry.isDirectory && name in requiredFiles) {
+                    var entryBytes = 0L
                     fileSystem.openWrite("$stagingDir/$name").use { handle ->
-                        val buffer = ByteArray(64 * 1024)
+                        val buffer = ByteArray(STREAM_BUFFER_SIZE)
                         while (true) {
                             val read = zip.read(buffer)
                             if (read < 0) break
+                            entryBytes += read
                             totalBytes += read
-                            if (totalBytes > MAX_ENTRY_BYTES) throw PixivApiException(0, "ugoira archive too large")
+                            if (entryBytes > UgoiraValidation.MAX_ENTRY_BYTES) {
+                                throw PixivApiException(0, "ugoira frame exceeds the entry size limit")
+                            }
+                            UgoiraValidation.totalBytes(totalBytes)
                             handle.write(buffer, 0, read)
                         }
                     }
@@ -46,10 +62,11 @@ class JvmUgoiraArchive(
                 entry = zip.nextEntry
             }
         }
+        UgoiraValidation.complete(requiredFiles, extracted)
     }
 
     private companion object {
-        const val MAX_ENTRY_BYTES = 64L * 1024 * 1024
+        const val STREAM_BUFFER_SIZE = 64 * 1024
     }
 }
 

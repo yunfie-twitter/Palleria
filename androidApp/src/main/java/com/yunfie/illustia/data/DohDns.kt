@@ -220,12 +220,31 @@ class DohDns(
             customUrl: String,
         ): String? =
             when (provider) {
-                "cloudflare" -> KNOWN_PROVIDERS["cloudflare"]
-                "google" -> KNOWN_PROVIDERS["google"]
-                "quad9" -> KNOWN_PROVIDERS["quad9"]
-                "adguard" -> KNOWN_PROVIDERS["adguard"]
-                "custom" -> customUrl.trim().takeIf { it.isNotBlank() }
-                else -> null
+                "cloudflare" -> {
+                    KNOWN_PROVIDERS["cloudflare"]
+                }
+
+                "google" -> {
+                    KNOWN_PROVIDERS["google"]
+                }
+
+                "quad9" -> {
+                    KNOWN_PROVIDERS["quad9"]
+                }
+
+                "adguard" -> {
+                    KNOWN_PROVIDERS["adguard"]
+                }
+
+                "custom" -> {
+                    customUrl
+                        .trim()
+                        .takeIf { it.startsWith("https://", ignoreCase = true) }
+                }
+
+                else -> {
+                    null
+                }
             }
     }
 }

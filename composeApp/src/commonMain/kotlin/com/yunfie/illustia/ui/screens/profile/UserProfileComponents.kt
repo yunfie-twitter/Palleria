@@ -113,6 +113,7 @@ import com.yunfie.illustia.ui.components.IllustCard
 import com.yunfie.illustia.ui.components.IllustCardSkeleton
 import com.yunfie.illustia.ui.components.LiquidGlassIconButton
 import com.yunfie.illustia.ui.components.LoadingIndicator
+import com.yunfie.illustia.ui.components.OverlayIconCascadingDropdownMenu
 import com.yunfie.illustia.ui.components.PixivImage
 import com.yunfie.illustia.ui.components.PixivReportDialog
 import com.yunfie.illustia.ui.components.PrefetchIllustGridImages
@@ -142,7 +143,6 @@ import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Back
 import top.yukonga.miuix.kmp.icon.extended.Close
 import top.yukonga.miuix.kmp.icon.extended.More
-import top.yukonga.miuix.kmp.overlay.OverlayCascadingListPopup
 import top.yukonga.miuix.kmp.squircle.squircleBorder
 import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -417,7 +417,6 @@ internal fun UserProfileSmallTopAppBar(
             onMessage = onMessage,
         )
     }
-    var showMoreMenu by remember { mutableStateOf(false) }
 
     val performHaptic =
         com.yunfie.illustia.ui.components
@@ -631,36 +630,35 @@ internal fun UserProfileSmallTopAppBar(
                         .weight(1f)
                         .padding(horizontal = 16.dp),
             )
-            Box {
-                if (liquidGlassBackdrop != null) {
-                    LiquidGlassIconButton(
-                        icon = MiuixIcons.More,
-                        contentDescription = null,
-                        onClick = {
-                            performHaptic(com.yunfie.illustia.ui.components.AppHapticEffect.Click)
-                            showMoreMenu = true
-                        },
-                        iconTint = buttonContentColor,
-                        surfaceColor = buttonBgColor.copy(alpha = buttonBgColor.alpha * 0.55f),
-                        performHaptic = false,
-                    )
-                } else {
-                    HeaderOverlayIcon(
-                        icon = MiuixIcons.More,
-                        onClick = {
-                            performHaptic(com.yunfie.illustia.ui.components.AppHapticEffect.Click)
-                            showMoreMenu = true
-                        },
-                        backgroundColor = buttonBgColor,
-                        contentColor = buttonContentColor,
-                    )
-                }
-                OverlayCascadingListPopup(
-                    show = showMoreMenu,
-                    entries = menuEntries,
-                    onDismissRequest = { showMoreMenu = false },
-                )
-            }
+            OverlayIconCascadingDropdownMenu(
+                entries = menuEntries,
+                icon = MiuixIcons.More,
+                trigger = { onOpen ->
+                    if (liquidGlassBackdrop != null) {
+                        LiquidGlassIconButton(
+                            icon = MiuixIcons.More,
+                            contentDescription = null,
+                            onClick = {
+                                performHaptic(com.yunfie.illustia.ui.components.AppHapticEffect.Click)
+                                onOpen()
+                            },
+                            iconTint = buttonContentColor,
+                            surfaceColor = buttonBgColor.copy(alpha = buttonBgColor.alpha * 0.55f),
+                            performHaptic = false,
+                        )
+                    } else {
+                        HeaderOverlayIcon(
+                            icon = MiuixIcons.More,
+                            onClick = {
+                                performHaptic(com.yunfie.illustia.ui.components.AppHapticEffect.Click)
+                                onOpen()
+                            },
+                            backgroundColor = buttonBgColor,
+                            contentColor = buttonContentColor,
+                        )
+                    }
+                },
+            )
         }
     }
 }

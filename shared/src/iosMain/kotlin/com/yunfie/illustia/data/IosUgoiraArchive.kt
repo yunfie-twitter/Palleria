@@ -44,7 +44,15 @@ class IosUgoiraArchive(
             count += 1
             val name = entry.name.replace('\\', '/')
             UgoiraValidation.relativePath(name)
-            UgoiraValidation.entry(count, entry.isDirectory, entry.uncompressedSize, name, requiredFiles, extracted)
+            UgoiraValidation.entry(
+                count = count,
+                isDirectory = entry.isDirectory,
+                size = entry.uncompressedSize,
+                name = name,
+                required = requiredFiles,
+                extracted = extracted,
+                compressedSize = entry.compressedSize,
+            )
             if (entry.isDirectory || name !in requiredFiles) continue
             totalBytes += entry.uncompressedSize
             UgoiraValidation.totalBytes(totalBytes)
@@ -59,10 +67,16 @@ class IosUgoiraArchive(
     private fun readCentralDirectory(bytes: ByteArray): List<Entry> {
         val eocd = findEndOfCentralDirectory(bytes)
         val entryCount = u16(bytes, eocd + 10)
-        var offset = u32(bytes, eocd + 16).toInt()
+        val centralOffsetLong = u32(bytes, eocd + 16)
+        if (centralOffsetLong !in 0L..bytes.size.toLong()) {
+            throw PixivApiException(0, "ugoira archive has an out-of-range central directory offset")
+        }
+        var offset = centralOffsetLong.toInt()
         val entries = ArrayList<Entry>(entryCount)
         repeat(entryCount) {
-            if (u32(bytes, offset) != 0x02014b50L) throw PixivApiException(0, "ugoira archive has a corrupt central directory")
+            if (offset < 0 || offset + 46 > bytes.size || u32(bytes, offset) != 0x02014b50L) {
+                throw PixivApiException(0, "ugoira archive has a corrupt central directory")
+            }
             val method = u16(bytes, offset + 10)
             val compressedSize = u32(bytes, offset + 20)
             val uncompressedSize = u32(bytes, offset + 24)
@@ -70,6 +84,10 @@ class IosUgoiraArchive(
             val extraLength = u16(bytes, offset + 30)
             val commentLength = u16(bytes, offset + 32)
             val localHeaderOffset = u32(bytes, offset + 42)
+            val entryEnd = offset.toLong() + 46L + nameLength + extraLength + commentLength
+            if (localHeaderOffset !in 0L..bytes.size.toLong() || entryEnd > bytes.size.toLong()) {
+                throw PixivApiException(0, "ugoira archive has a truncated central directory entry")
+            }
             val name = bytes.decodeToString(offset + 46, offset + 46 + nameLength)
             entries +=
                 Entry(
@@ -80,7 +98,7 @@ class IosUgoiraArchive(
                     uncompressedSize = uncompressedSize,
                     localHeaderOffset = localHeaderOffset.toInt(),
                 )
-            offset += 46 + nameLength + extraLength + commentLength
+            offset = entryEnd.toInt()
         }
         return entries
     }
@@ -99,12 +117,23 @@ class IosUgoiraArchive(
         entry: Entry,
     ): ByteArray {
         val header = entry.localHeaderOffset
-        if (u32(bytes, header) != 0x04034b50L) throw PixivApiException(0, "ugoira archive has a corrupt local header")
+        if (header < 0 || header + 30 > bytes.size || u32(bytes, header) != 0x04034b50L) {
+            throw PixivApiException(0, "ugoira archive has a corrupt local header")
+        }
+        if (entry.compressedSize !in 0L..UgoiraValidation.MAX_TOTAL_BYTES ||
+            entry.uncompressedSize !in 0L..UgoiraValidation.MAX_ENTRY_BYTES
+        ) {
+            throw PixivApiException(0, "ugoira archive entry exceeds size bounds")
+        }
         val nameLength = u16(bytes, header + 26)
         val extraLength = u16(bytes, header + 28)
-        val dataStart = header + 30 + nameLength + extraLength
-        val dataEnd = dataStart + entry.compressedSize.toInt()
-        if (dataEnd > bytes.size) throw PixivApiException(0, "ugoira archive entry is truncated")
+        val dataStartLong = header.toLong() + 30L + nameLength + extraLength
+        val dataEndLong = dataStartLong + entry.compressedSize
+        if (dataStartLong < 0L || dataEndLong > bytes.size.toLong()) {
+            throw PixivApiException(0, "ugoira archive entry is truncated")
+        }
+        val dataStart = dataStartLong.toInt()
+        val dataEnd = dataEndLong.toInt()
         return when (entry.compressionMethod) {
             0 -> bytes.copyOfRange(dataStart, dataEnd)
             8 -> inflateEntry(bytes, dataStart, entry.compressedSize.toInt(), entry.uncompressedSize.toInt())
@@ -119,9 +148,13 @@ class IosUgoiraArchive(
         offset: Int,
         compressedLength: Int,
         uncompressedLength: Int,
-    ): ByteArray =
-        memScoped {
-            val output = ByteArray(uncompressedLength)
+    ): ByteArray {
+        if (uncompressedLength == 0 && compressedLength == 0) return ByteArray(0)
+        if (compressedLength <= 0 || offset + compressedLength > source.size) {
+            throw PixivApiException(0, "ugoira archive entry has invalid compressed bounds")
+        }
+        return memScoped {
+            val output = ByteArray(uncompressedLength.coerceAtLeast(1))
             val stream = alloc<z_stream>()
             val init = inflateInit2(stream.ptr, -MAX_WBITS)
             if (init != Z_OK) {
@@ -134,18 +167,19 @@ class IosUgoiraArchive(
                             stream.next_in = inPinned.addressOf(offset).reinterpret()
                             stream.avail_in = compressedLength.convert()
                             stream.next_out = outPinned.addressOf(0).reinterpret()
-                            stream.avail_out = output.size.convert()
+                            stream.avail_out = uncompressedLength.convert()
                             inflate(stream.ptr, Z_FINISH)
                         }
                     }
                 } finally {
                     inflateEnd(stream.ptr)
                 }
-            if (result != Z_STREAM_END && result != Z_OK) {
+            if (result != Z_STREAM_END) {
                 throw PixivApiException(0, "ugoira archive entry could not be decompressed")
             }
-            output
+            if (uncompressedLength == 0) ByteArray(0) else output
         }
+    }
 
     // --- little endian helpers --------------------------------------------
 

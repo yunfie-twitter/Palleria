@@ -136,6 +136,18 @@ enum class FeatureFlag(
         key = "flag_hide_empty_comment_send_button",
         defaultEnabled = false,
     ),
+    MiuixGlass(
+        key = "flag_miuix_glass",
+        defaultEnabled = false,
+    ),
+    GlassTopAppBar(
+        key = "flag_glass_top_app_bar",
+        defaultEnabled = false,
+    ),
+    Chromecast(
+        key = "flag_chromecast",
+        defaultEnabled = false,
+    ),
     ;
 
     /** 設定値があればそれ、無ければ既定値を返す。 */

@@ -49,17 +49,20 @@ import com.yunfie.illustia.settings.JvmSettingsStore
 import com.yunfie.illustia.settings.SettingsFacade
 import com.yunfie.illustia.updater.AppUpdateService
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.cancel
+import java.io.File
 
 /** JVM(デスクトップ) 側の [ViewModelDepsApi] 実装。 */
 class JvmViewModelDeps(
     applicationScope: CoroutineScope,
     override val strings: StringProvider,
+    storeDirectory: File = File(System.getProperty("user.home"), ".palleria"),
 ) : ViewModelDepsApi {
     override val scope: CoroutineScope = applicationScope
 
     private val appFileSystem: FileSystem = JvmFileSystem()
     private val jvmAppPaths: AppPaths = JvmAppPaths()
-    private val settingsStore = JvmSettingsStore(appFileSystem, jvmAppPaths.cacheDir())
+    private val settingsStore = JvmSettingsStore(appFileSystem, jvmAppPaths.cacheDir(), storeDirectory)
     private val repositoryImpl: JvmIllustiaRepository =
         JvmIllustiaRepository(
             persistence = settingsStore,
@@ -101,8 +104,11 @@ class JvmViewModelDeps(
 class JvmIllustiaViewModel(
     deps: ViewModelDepsApi,
 ) : IllustiaViewModelCore(deps) {
+    private val ownedScope: CoroutineScope = deps.scope
+
     /** アプリ終了時にリソースを解放する。 */
     fun dispose() {
         onCleared()
+        ownedScope.cancel()
     }
 }

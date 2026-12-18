@@ -68,7 +68,8 @@ object GlitchTipTelemetry {
 
             if (shouldEnable) {
                 SentryAndroid.init(context.applicationContext) { options ->
-                    options.tracesSampleRate = 1.0
+                    // tracesSampleRate / dsn は AndroidManifest の meta-data から読み込まれる
+                    // （io.sentry.dsn, io.sentry.traces.sample-rate）。ここで上書きしない。
                     options.isAttachStacktrace = true
                     options.isAttachThreads = true
                     options.isPrintUncaughtStackTrace = true

@@ -13,12 +13,12 @@ actual fun randomUrlSafeString(byteCount: Int): String {
 }
 
 actual fun String.sha256Base64Url(): String {
-    val digest = MessageDigest.getInstance("SHA-256").digest(toByteArray())
+    val digest = MessageDigest.getInstance("SHA-256").digest(encodeToByteArray())
     return base64UrlEncoder.encodeToString(digest)
 }
 
 actual fun String.sha256Hex(): String =
     MessageDigest
         .getInstance("SHA-256")
-        .digest(toByteArray())
+        .digest(encodeToByteArray())
         .joinToString("") { byte -> (byte.toInt() and 0xFF).toString(16).padStart(2, '0') }

@@ -24,12 +24,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -42,11 +46,19 @@ import com.yunfie.illustia.resources.offline_retry_button
 import org.jetbrains.compose.resources.stringResource
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.DropdownEntry
+import top.yukonga.miuix.kmp.basic.DropdownItem
 import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.blur.Backdrop
+import top.yukonga.miuix.kmp.glass.GlassPopupItem
+import top.yukonga.miuix.kmp.glass.GlassPopupSizing
+import top.yukonga.miuix.kmp.glass.GlassSecondaryPopup
+import top.yukonga.miuix.kmp.glass.GlassTransformPopup
+import top.yukonga.miuix.kmp.glass.glassPopupAnchor
+import top.yukonga.miuix.kmp.glass.rememberGlassPopupAnchor
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.More
 import top.yukonga.miuix.kmp.icon.extended.Refresh
@@ -214,6 +226,32 @@ fun HeaderIcon(
     contentDescription: String? = null,
 ) {
     val performHaptic = rememberHapticFeedbackAction()
+    // GlassTopAppBar 専用フラグだけが有効な場合でも、トップバーのアイコンはガラス調ボタンで
+    // 表示する（MiuixGlass と GlassTopAppBar のどちらかが有効ならガラス）。
+    if (LocalMiuixGlassActive || LocalGlassTopAppBarActive) {
+        top.yukonga.miuix.kmp.glass.GlassIconButton(
+            onClick = {
+                if (onClick != null) {
+                    performHaptic(AppHapticEffect.Click)
+                    onClick()
+                }
+            },
+            backdrop = LocalAppBackdrop.current,
+            // ガラス調トップバーの中でだけそのマテリアルを継承する。通常の TopAppBar 上で
+            // inheritTopBarMaterial=true にすると継承元が無く「うっすら」しか描けないため、
+            // トップバーが実際にガラスの時だけ true にする。
+            inheritTopBarMaterial = LocalGlassTopAppBarActive,
+            modifier = modifier.then(if (onClick != null) Modifier.pointerHoverIcon(PointerIcon.Hand) else Modifier),
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = contentDescription,
+                tint = MiuixTheme.colorScheme.onBackground,
+                modifier = Modifier.size(24.dp),
+            )
+        }
+        return
+    }
     IconButton(
         onClick = {
             if (onClick != null) {
@@ -266,10 +304,14 @@ fun HeaderOverlayIcon(
 }
 
 /**
- * OverlayIconCascadingDropdownMenu is an IconButton wrapper that opens an OverlayCascadingListPopup when clicked.
+ * OverlayIconCascadingDropdownMenu is an IconButton wrapper that opens a menu when clicked.
  * It is intended for toolbar action slots — such as the actions area of TopAppBar — where a single icon needs to expand
  * into a menu that contains submenus. Items whose DropdownItem.children is non-empty become submenu triggers; cascading depth
  * is limited to 2.
+ *
+ * Miuix Glass が有効（かつアプリ背面バックドロップが利用可能）なときは、主メニューを
+ * [GlassTransformPopup]、子メニューを [GlassSecondaryPopup] で描画する。無効時のみ従来の
+ * [OverlayCascadingListPopup] にフォールバックする。
  */
 @Composable
 fun OverlayIconCascadingDropdownMenu(
@@ -280,16 +322,35 @@ fun OverlayIconCascadingDropdownMenu(
     contentColor: Color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.9f),
     contentDescription: String? = null,
     onPopupDismiss: (() -> Unit)? = null,
+    trigger: (@Composable (onClick: () -> Unit) -> Unit)? = null,
 ) {
     var expanded by remember { mutableStateOf(false) }
-    Box(modifier = modifier) {
-        HeaderOverlayIcon(
+    val glassActive = LocalMiuixGlassActive
+    val glassBackdrop = LocalAppBackdrop.current
+    if (glassActive && glassBackdrop != null) {
+        GlassIconCascadingDropdownMenu(
+            entries = entries,
+            modifier = modifier,
+            backdrop = glassBackdrop,
             icon = icon,
-            onClick = { expanded = true },
-            backgroundColor = backgroundColor,
-            contentColor = contentColor,
             contentDescription = contentDescription,
+            onPopupDismiss = onPopupDismiss,
+            trigger = trigger,
         )
+        return
+    }
+    Box(modifier = modifier) {
+        if (trigger != null) {
+            trigger { expanded = true }
+        } else {
+            HeaderOverlayIcon(
+                icon = icon,
+                onClick = { expanded = true },
+                backgroundColor = backgroundColor,
+                contentColor = contentColor,
+                contentDescription = contentDescription,
+            )
+        }
         OverlayCascadingListPopup(
             show = expanded,
             entries = entries,
@@ -298,6 +359,133 @@ fun OverlayIconCascadingDropdownMenu(
                 onPopupDismiss?.invoke()
             },
         )
+    }
+}
+
+/**
+ * Miuix Glass 有効時のカスケーディングメニュー。
+ *
+ * miuix-glass の [GlassTransformPopup] を主メニューに、子項目（`children`）を持つ行は
+ * [GlassSecondaryPopup] でサブメニューを開く。[backdrop] はトリガーとポップアップの
+ * 両方がサンプリングするアプリ背面。
+ */
+@Composable
+private fun GlassIconCascadingDropdownMenu(
+    entries: List<DropdownEntry>,
+    modifier: Modifier,
+    backdrop: Backdrop,
+    icon: ImageVector,
+    contentDescription: String?,
+    onPopupDismiss: (() -> Unit)?,
+    trigger: (@Composable (onClick: () -> Unit) -> Unit)?,
+) {
+    val anchor = rememberGlassPopupAnchor()
+    val density = LocalDensity.current
+    var showPrimary by remember { mutableStateOf(false) }
+    var showSecondary by remember { mutableStateOf(false) }
+    var secondaryPresent by remember { mutableStateOf(false) }
+    var rowBounds by remember { mutableStateOf(Rect.Zero) }
+    var frozenBounds by remember { mutableStateOf(Rect.Zero) }
+    var menuWidth by remember { mutableStateOf(200.dp) }
+    var activeChildren by remember { mutableStateOf<List<DropdownItem>>(emptyList()) }
+
+    fun dismissAll() {
+        showPrimary = false
+        showSecondary = false
+        onPopupDismiss?.invoke()
+    }
+
+    Box(modifier = modifier.glassPopupAnchor(anchor, cornerRadius = 19.dp, floating = true)) {
+        if (trigger != null) {
+            trigger { showPrimary = true }
+        } else {
+            HeaderOverlayIcon(
+                icon = icon,
+                onClick = { showPrimary = true },
+                contentDescription = contentDescription,
+            )
+        }
+        GlassTransformPopup(
+            show = showPrimary,
+            onDismissRequest = { dismissAll() },
+            anchor = anchor,
+            backdrop = backdrop,
+            simplified = true,
+            stacked = secondaryPresent,
+            onMeasured = { menuWidth = with(density) { it.width.toDp() } },
+            anchorContent = {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    modifier = Modifier.size(24.dp),
+                    tint = MiuixTheme.colorScheme.onSurface,
+                )
+            },
+        ) {
+            entries.forEach { entry ->
+                entry.items.forEach { item ->
+                    val children = item.children
+                    if (children.isNullOrEmpty()) {
+                        GlassPopupItem(
+                            text = item.text,
+                            onClick = {
+                                item.onClick?.invoke()
+                                dismissAll()
+                            },
+                            enabled = entry.enabled && item.enabled,
+                            selected = item.selected,
+                            summary = item.summary,
+                        )
+                    } else {
+                        GlassPopupItem(
+                            text = item.text,
+                            onClick = {
+                                activeChildren = children
+                                frozenBounds = rowBounds
+                                secondaryPresent = true
+                                showSecondary = true
+                            },
+                            enabled = entry.enabled && item.enabled,
+                            selected = item.selected,
+                            summary = item.summary,
+                            showArrow = true,
+                            arrowRotation = {
+                                if (secondaryPresent) 90f * (1f - anchor.secondaryBackProgress) else 0f
+                            },
+                            modifier =
+                                Modifier.onGloballyPositioned {
+                                    if (!secondaryPresent) rowBounds = it.boundsInWindow()
+                                },
+                        )
+                    }
+                }
+            }
+        }
+        GlassSecondaryPopup(
+            show = showSecondary,
+            onDismissRequest = { showSecondary = false },
+            anchorBounds = frozenBounds,
+            backdrop = backdrop,
+            materialAnchor = anchor,
+            sizing = GlassPopupSizing(minWidth = menuWidth),
+            onDismissFinished = {
+                secondaryPresent = false
+                activeChildren = emptyList()
+            },
+        ) {
+            activeChildren.forEach { child ->
+                GlassPopupItem(
+                    text = child.text,
+                    onClick = {
+                        child.onClick?.invoke()
+                        dismissAll()
+                    },
+                    enabled = child.enabled,
+                    selected = child.selected,
+                    summary = child.summary,
+                )
+            }
+        }
     }
 }
 

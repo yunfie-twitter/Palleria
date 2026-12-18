@@ -183,12 +183,12 @@ fun ImageViewerScreen(
 
     val comicListState =
         androidx.compose.foundation.lazy
-            .rememberLazyListState(initialFirstVisibleItemIndex = startPage)
+            .rememberLazyListState(initialFirstVisibleItemIndex = startPage.coerceIn(0, imageUrls.lastIndex.coerceAtLeast(0)))
     // Keep the pager/list position out of the screen's composition scope. Reading it directly
     // here used to invalidate the whole viewer on every scroll boundary or page change. The
     // derived state is only read where the current page is actually displayed.
     val currentPageState =
-        remember(comicMode) {
+        remember(comicMode, comicListState, pagerState) {
             derivedStateOf {
                 if (comicMode) comicListState.firstVisibleItemIndex else pagerState.currentPage
             }
@@ -797,7 +797,7 @@ fun ImageViewerScreen(
                     ) { page ->
                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                             ZoomablePixivImage(
-                                url = imageUrls[page],
+                                url = imageUrls.getOrNull(page) ?: return@HorizontalPager,
                                 contentDescription = illust.title,
                                 placeholderUrl = placeholderUrls.getOrNull(page),
                                 isActive = pagerState.currentPage == page,

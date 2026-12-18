@@ -37,7 +37,14 @@ class Gateway(
             .readTimeout(DEFAULT_TIMEOUT_SECONDS, TimeUnit.SECONDS)
             .build(),
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
+    private val ownsHttpClient: Boolean = true,
+    private val ownsScope: Boolean = true,
 ) {
+    internal val isDispatcherShutdownForTesting: Boolean
+        get() = okHttpClient.dispatcher.executorService.isShutdown
+
+    internal val isScopeActiveForTesting: Boolean
+        get() = scope.coroutineContext[Job]?.isActive != false
     private var webSocket: WebSocket? = null
     private var heartbeatJob: Job? = null
     private var lastSequence: Int? = null
@@ -341,6 +348,13 @@ class Gateway(
 
     fun close() {
         disconnect()
+        if (ownsScope) {
+            scope.coroutineContext[Job]?.cancel()
+        }
+        if (ownsHttpClient) {
+            runCatching { okHttpClient.dispatcher.executorService.shutdown() }
+            runCatching { okHttpClient.connectionPool.evictAll() }
+        }
     }
 
     private fun updateState(newState: GatewayConnectionState) {

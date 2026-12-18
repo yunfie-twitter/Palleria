@@ -20,4 +20,5 @@ class IllustDetailSettings(
     val progressiveQuality: Boolean = false,
     val relatedSectionInitiallyReady: Boolean = false,
     val initialPage: Int = 0,
+    val chromecastEnabled: Boolean = false,
 )

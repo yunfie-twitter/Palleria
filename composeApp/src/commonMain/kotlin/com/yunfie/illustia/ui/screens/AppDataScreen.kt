@@ -65,11 +65,13 @@ import com.yunfie.illustia.resources.data_view_history
 import com.yunfie.illustia.resources.data_view_history_badge
 import com.yunfie.illustia.resources.data_watchlist_tags
 import com.yunfie.illustia.resources.data_watchlist_tags_badge
+import com.yunfie.illustia.ui.components.AppTopAppBar
 import com.yunfie.illustia.ui.components.BackNavigationHandler
 import com.yunfie.illustia.ui.components.DividerLine
 import com.yunfie.illustia.ui.components.ElevatedPanel
 import com.yunfie.illustia.ui.components.HeaderIcon
 import com.yunfie.illustia.ui.components.MiuixConfirmDialog
+import com.yunfie.illustia.ui.components.MiuixSpacing
 import com.yunfie.illustia.ui.components.Section
 import com.yunfie.illustia.ui.components.SettingLinkRow
 import com.yunfie.illustia.ui.components.SettingRow
@@ -80,7 +82,6 @@ import org.jetbrains.compose.resources.stringResource
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Back
 import top.yukonga.miuix.kmp.icon.extended.Background
@@ -142,7 +143,7 @@ fun AppDataScreen(
         modifier = Modifier.semantics { paneTitle = pageTitle },
         containerColor = MiuixTheme.colorScheme.surface,
         topBar = {
-            TopAppBar(
+            AppTopAppBar(
                 title = pageTitle,
                 largeTitle = pageTitle,
                 scrollBehavior = scrollBehavior,
@@ -162,10 +163,10 @@ fun AppDataScreen(
                 PaddingValues(
                     start = 16.dp,
                     end = 16.dp,
-                    top = scaffoldPadding.calculateTopPadding() + 16.dp,
+                    top = scaffoldPadding.calculateTopPadding() + MiuixSpacing.ListTop,
                     bottom = adaptiveMainNavigationContentPadding(),
                 ),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(MiuixSpacing.ItemGap),
         ) {
             item {
                 val loadingSize = stringResource(Res.string.data_storage_calculating)

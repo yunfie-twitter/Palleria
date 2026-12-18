@@ -52,6 +52,7 @@ class PalleriaLiveWallpaperService : WallpaperService() {
         private var surfaceHeight = 0
         private var current: Bitmap? = null
         private var previous: Bitmap? = null
+        private var crossfadeRunnable: Runnable? = null
         private var currentPath: String? = null
         private var currentSettings: AppSettings? = null
         private var lastTapAt = 0L
@@ -130,6 +131,15 @@ class PalleriaLiveWallpaperService : WallpaperService() {
             renderSurface()
         }
 
+        private fun cancelCrossfade(recyclePrevious: Boolean = true) {
+            crossfadeRunnable?.let { handler.removeCallbacks(it) }
+            crossfadeRunnable = null
+            if (recyclePrevious) {
+                previous?.recycle()
+                previous = null
+            }
+        }
+
         override fun onVisibilityChanged(isVisible: Boolean) {
             visible = isVisible
             handler.removeCallbacks(intervalRunnable)
@@ -138,6 +148,7 @@ class PalleriaLiveWallpaperService : WallpaperService() {
                     renderSurface()
                 }
             } else {
+                cancelCrossfade(recyclePrevious = true)
                 loadJob?.cancel()
                 lastOffset = Float.NaN
             }
@@ -146,6 +157,7 @@ class PalleriaLiveWallpaperService : WallpaperService() {
         override fun onSurfaceDestroyed(holder: SurfaceHolder) {
             surfaceReady = false
             handler.removeCallbacks(intervalRunnable)
+            cancelCrossfade(recyclePrevious = true)
             loadJob?.cancel()
             super.onSurfaceDestroyed(holder)
         }
@@ -176,7 +188,7 @@ class PalleriaLiveWallpaperService : WallpaperService() {
             val now = System.currentTimeMillis()
             if (now - lastTapAt <= 350L) {
                 scope.launch {
-                    val settings = withContext(Dispatchers.IO) { SettingsStore(applicationContext).read() }
+                    val settings = withContext(Dispatchers.IO) { settingsStore.read() }
                     if (settings.liveWallpaperChangeMode == "double_tap") {
                         loadNext(forceDifferent = true)
                     }
@@ -298,7 +310,7 @@ class PalleriaLiveWallpaperService : WallpaperService() {
             bitmap: Bitmap,
             settings: AppSettings,
         ) {
-            previous?.recycle()
+            cancelCrossfade(recyclePrevious = true)
             previous = current
             current = bitmap
             currentBlurred?.recycle()
@@ -314,17 +326,22 @@ class PalleriaLiveWallpaperService : WallpaperService() {
             val animate =
                 object : Runnable {
                     override fun run() {
-                        if (!visible || current !== bitmap) return
+                        if (!visible || current !== bitmap) {
+                            cancelCrossfade(recyclePrevious = true)
+                            return
+                        }
                         val progress = ((System.currentTimeMillis() - startedAt).toFloat() / duration).coerceIn(0f, 1f)
                         drawCrossfade(previous, bitmap, progress, settings)
                         if (progress < 1f) {
                             handler.postDelayed(this, 16L)
                         } else {
+                            crossfadeRunnable = null
                             previous?.recycle()
                             previous = null
                         }
                     }
                 }
+            crossfadeRunnable = animate
             handler.post(animate)
         }
 

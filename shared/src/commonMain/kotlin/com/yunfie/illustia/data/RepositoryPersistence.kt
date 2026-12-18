@@ -58,6 +58,9 @@ interface RepositoryPersistence {
     /** 起動時のログイン判定に使うアカウントハッシュ。 */
     fun readStartupAccountHash(): String
 
+    /** 永続化済みの有効な OAuth セッション（無ければ null）。 */
+    fun cachedSession(): PixivSession? = null
+
     /** ホームフィードのスナップショットを置くディレクトリの絶対パス。 */
     fun homeCacheDirectory(): String
 }

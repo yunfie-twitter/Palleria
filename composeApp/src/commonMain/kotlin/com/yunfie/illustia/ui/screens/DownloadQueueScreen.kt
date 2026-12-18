@@ -69,10 +69,12 @@ import com.yunfie.illustia.resources.download_queue_title
 import com.yunfie.illustia.resources.download_queue_waiting
 import com.yunfie.illustia.resources.user_filter_category
 import com.yunfie.illustia.ui.components.AppHapticEffect
+import com.yunfie.illustia.ui.components.AppTopAppBar
 import com.yunfie.illustia.ui.components.BackNavigationHandler
 import com.yunfie.illustia.ui.components.EmptyState
 import com.yunfie.illustia.ui.components.HeaderIcon
 import com.yunfie.illustia.ui.components.MiuixConfirmDialog
+import com.yunfie.illustia.ui.components.OverlayIconCascadingDropdownMenu
 import com.yunfie.illustia.ui.components.onTopBarTap
 import com.yunfie.illustia.ui.components.rememberHapticFeedbackAction
 import com.yunfie.illustia.ui.components.smoothScrollToTop
@@ -84,19 +86,16 @@ import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CardDefaults
-import top.yukonga.miuix.kmp.basic.DropdownImpl
-import top.yukonga.miuix.kmp.basic.ListPopupColumn
+import top.yukonga.miuix.kmp.basic.DropdownEntry
+import top.yukonga.miuix.kmp.basic.DropdownItem
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
-import top.yukonga.miuix.kmp.basic.PopupPositionProvider
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Surface
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Back
 import top.yukonga.miuix.kmp.icon.extended.Delete
 import top.yukonga.miuix.kmp.icon.extended.More
-import top.yukonga.miuix.kmp.overlay.OverlayListPopup
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.PressFeedbackType
 import kotlin.time.Instant
@@ -129,7 +128,6 @@ fun DownloadQueueScreen(
     val coroutineScope = rememberCoroutineScope()
     val performHaptic = rememberHapticFeedbackAction()
     var selectedTab by remember { mutableIntStateOf(0) }
-    var showCategoryPopup by remember { mutableStateOf(false) }
     var showClearConfirmation by remember { mutableStateOf(false) }
     val groups =
         remember(state.downloadQueue) {
@@ -182,7 +180,7 @@ fun DownloadQueueScreen(
     Scaffold(
         containerColor = MiuixTheme.colorScheme.surface,
         topBar = {
-            TopAppBar(
+            AppTopAppBar(
                 title = stringResource(Res.string.download_queue_title),
                 largeTitle = stringResource(Res.string.download_queue_title),
                 scrollBehavior = scrollBehavior,
@@ -212,33 +210,23 @@ fun DownloadQueueScreen(
                             contentDescription = stringResource(Res.string.download_queue_clear),
                         )
                     }
-                    Box {
-                        HeaderIcon(
-                            icon = MiuixIcons.More,
-                            onClick = { showCategoryPopup = true },
-                            contentDescription = stringResource(Res.string.user_filter_category),
-                        )
-                        OverlayListPopup(
-                            show = showCategoryPopup,
-                            alignment = PopupPositionProvider.Align.TopEnd,
-                            onDismissRequest = { showCategoryPopup = false },
-                        ) {
-                            ListPopupColumn {
-                                categoryOptions.forEachIndexed { index, title ->
-                                    DropdownImpl(
-                                        text = title,
-                                        optionSize = categoryOptions.size,
-                                        isSelected = selectedTab == index,
-                                        index = index,
-                                        onSelectedIndexChange = {
-                                            selectedTab = index
-                                            showCategoryPopup = false
+                    OverlayIconCascadingDropdownMenu(
+                        entries =
+                            listOf(
+                                DropdownEntry(
+                                    items =
+                                        categoryOptions.mapIndexed { index, title ->
+                                            DropdownItem(
+                                                text = title,
+                                                selected = selectedTab == index,
+                                                onClick = { selectedTab = index },
+                                            )
                                         },
-                                    )
-                                }
-                            }
-                        }
-                    }
+                                ),
+                            ),
+                        icon = MiuixIcons.More,
+                        contentDescription = stringResource(Res.string.user_filter_category),
+                    )
                 },
             )
         },
@@ -251,6 +239,7 @@ fun DownloadQueueScreen(
             color = MiuixTheme.colorScheme.surface,
         ) {
             LazyColumn(
+                state = listState,
                 modifier = Modifier.fillMaxSize(),
                 contentPadding =
                     PaddingValues(

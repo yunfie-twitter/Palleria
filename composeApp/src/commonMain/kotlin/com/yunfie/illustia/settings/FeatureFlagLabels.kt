@@ -7,6 +7,8 @@ import com.yunfie.illustia.resources.flag_bookmark_haptic_burst_desc
 import com.yunfie.illustia.resources.flag_bookmark_haptic_burst_title
 import com.yunfie.illustia.resources.flag_byte_range_resume_desc
 import com.yunfie.illustia.resources.flag_byte_range_resume_title
+import com.yunfie.illustia.resources.flag_chromecast_desc
+import com.yunfie.illustia.resources.flag_chromecast_title
 import com.yunfie.illustia.resources.flag_courtesy_audio_fade_desc
 import com.yunfie.illustia.resources.flag_courtesy_audio_fade_title
 import com.yunfie.illustia.resources.flag_custom_download_path_desc
@@ -17,6 +19,8 @@ import com.yunfie.illustia.resources.flag_disable_adaptive_refresh_rate_desc
 import com.yunfie.illustia.resources.flag_disable_adaptive_refresh_rate_title
 import com.yunfie.illustia.resources.flag_fast_scroll_rendering_desc
 import com.yunfie.illustia.resources.flag_fast_scroll_rendering_title
+import com.yunfie.illustia.resources.flag_glass_top_app_bar_desc
+import com.yunfie.illustia.resources.flag_glass_top_app_bar_title
 import com.yunfie.illustia.resources.flag_hide_empty_comment_send_button_desc
 import com.yunfie.illustia.resources.flag_hide_empty_comment_send_button_title
 import com.yunfie.illustia.resources.flag_hide_home_novel_button_desc
@@ -29,6 +33,8 @@ import com.yunfie.illustia.resources.flag_liquid_glass_follow_button_desc
 import com.yunfie.illustia.resources.flag_liquid_glass_follow_button_title
 import com.yunfie.illustia.resources.flag_manga_adaptive_preload_desc
 import com.yunfie.illustia.resources.flag_manga_adaptive_preload_title
+import com.yunfie.illustia.resources.flag_miuix_glass_desc
+import com.yunfie.illustia.resources.flag_miuix_glass_title
 import com.yunfie.illustia.resources.flag_miuix_quick_peek_desc
 import com.yunfie.illustia.resources.flag_miuix_quick_peek_title
 import com.yunfie.illustia.resources.flag_navigation_customization_desc
@@ -106,6 +112,9 @@ val FeatureFlag.titleRes: StringResource
             FeatureFlag.MiuixQuickPeek -> Res.string.flag_miuix_quick_peek_title
             FeatureFlag.TagMenuRedesign -> Res.string.flag_tag_menu_redesign_title
             FeatureFlag.HideEmptyCommentSendButton -> Res.string.flag_hide_empty_comment_send_button_title
+            FeatureFlag.MiuixGlass -> Res.string.flag_miuix_glass_title
+            FeatureFlag.GlassTopAppBar -> Res.string.flag_glass_top_app_bar_title
+            FeatureFlag.Chromecast -> Res.string.flag_chromecast_title
         }
 
 val FeatureFlag.descRes: StringResource
@@ -144,4 +153,7 @@ val FeatureFlag.descRes: StringResource
             FeatureFlag.MiuixQuickPeek -> Res.string.flag_miuix_quick_peek_desc
             FeatureFlag.TagMenuRedesign -> Res.string.flag_tag_menu_redesign_desc
             FeatureFlag.HideEmptyCommentSendButton -> Res.string.flag_hide_empty_comment_send_button_desc
+            FeatureFlag.MiuixGlass -> Res.string.flag_miuix_glass_desc
+            FeatureFlag.GlassTopAppBar -> Res.string.flag_glass_top_app_bar_desc
+            FeatureFlag.Chromecast -> Res.string.flag_chromecast_desc
         }
