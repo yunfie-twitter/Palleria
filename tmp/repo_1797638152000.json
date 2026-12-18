@@ -9,12 +9,12 @@
     "icon": {
       "en-US": {
         "name": "/icons/icon.png",
-        "sha256": "a73b359dc4c6f5cae03c6337660b55c94af12fb5a3a015e6928c284000355c9f",
-        "size": 714
+        "sha256": "cd58a26967c37dea01ffac20a2328e101d739fb7a49cce9c4b0450f35af8743d",
+        "size": 716
       }
     },
     "address": "https://palleria.yunfie.date/repo",
-    "timestamp": 1796385387000,
+    "timestamp": 1797638152000,
     "categories": {
       "Graphics": {
         "name": {
@@ -36,7 +36,7 @@
   "packages": {
     "com.yunfie.illustia": {
       "metadata": {
-        "added": 1796297776000,
+        "added": 1796855048000,
         "categories": [
           "Multimedia",
           "Graphics",
@@ -44,7 +44,7 @@
         ],
         "changelog": "https://github.com/yunfie-twitter/Illustia-dev/releases",
         "issueTracker": "https://github.com/yunfie-twitter/Illustia-dev/issues",
-        "lastUpdated": 1796385379000,
+        "lastUpdated": 1797638147000,
         "license": "GPL-3.0-only",
         "sourceCode": "https://github.com/yunfie-twitter/Illustia-dev",
         "webSite": "https://github.com/yunfie-twitter/Illustia-dev",
@@ -116,19 +116,19 @@
         "preferredSigner": "28a7f64f373ac1ad5fbb4822870e2e07b2b204c7ec71e58ce40f9d54ef2727d9"
       },
       "versions": {
-        "1a7eefe01984ef7fba66d64d2bcb14839b8f9e743551926e7fcd468f3686fbdf": {
-          "added": 1796385377000,
+        "031041471f24912625756e75de8771df589dfdff413881c6439a126f3b442944": {
+          "added": 1797638145000,
           "file": {
-            "name": "/Palleria-v7.5.0-beta.1-release-arm64-v8a.apk",
-            "sha256": "1a7eefe01984ef7fba66d64d2bcb14839b8f9e743551926e7fcd468f3686fbdf",
-            "size": 51790817
+            "name": "/Palleria-v7.7.0-release-arm64-v8a.apk",
+            "sha256": "031041471f24912625756e75de8771df589dfdff413881c6439a126f3b442944",
+            "size": 53103534
           },
           "manifest": {
             "nativecode": [
               "arm64-v8a"
             ],
-            "versionName": "7.5.0-beta.1",
-            "versionCode": 226,
+            "versionName": "7.7.0",
+            "versionCode": 237,
             "usesSdk": {
               "minSdkVersion": 24,
               "targetSdkVersion": 37
@@ -159,6 +159,19 @@
               },
               {
                 "name": "android.permission.ACCESS_NETWORK_STATE"
+              },
+              {
+                "name": "android.permission.NEARBY_WIFI_DEVICES"
+              },
+              {
+                "name": "android.permission.ACCESS_FINE_LOCATION",
+                "maxSdkVersion": 32
+              },
+              {
+                "name": "android.permission.CHANGE_WIFI_MULTICAST_STATE"
+              },
+              {
+                "name": "android.permission.ACCESS_WIFI_STATE"
               },
               {
                 "name": "android.permission.POST_NOTIFICATIONS"
@@ -208,24 +221,21 @@
               "en-US": "Depends on Pixiv, which is proprietary.",
               "ja-JP": "このアプリは、公開されていないPixiv APIに依存しています。"
             }
-          },
-          "releaseChannels": [
-            "Beta"
-          ]
+          }
         },
-        "96bfb5a001978c48d00e85d286ad6619f6957fa3c3c4475ecc5e396ca2418e4b": {
-          "added": 1796385378000,
+        "90b80c984384b36e18b9bfff8767c574b21de4b5279be8b3c380cbe8de2c3544": {
+          "added": 1797638146000,
           "file": {
-            "name": "/Palleria-v7.5.0-beta.1-release-armeabi-v7a.apk",
-            "sha256": "96bfb5a001978c48d00e85d286ad6619f6957fa3c3c4475ecc5e396ca2418e4b",
-            "size": 51474309
+            "name": "/Palleria-v7.7.0-release-armeabi-v7a.apk",
+            "sha256": "90b80c984384b36e18b9bfff8767c574b21de4b5279be8b3c380cbe8de2c3544",
+            "size": 52786734
           },
           "manifest": {
             "nativecode": [
               "armeabi-v7a"
             ],
-            "versionName": "7.5.0-beta.1",
-            "versionCode": 226,
+            "versionName": "7.7.0",
+            "versionCode": 237,
             "usesSdk": {
               "minSdkVersion": 24,
               "targetSdkVersion": 37
@@ -256,6 +266,19 @@
               },
               {
                 "name": "android.permission.ACCESS_NETWORK_STATE"
+              },
+              {
+                "name": "android.permission.NEARBY_WIFI_DEVICES"
+              },
+              {
+                "name": "android.permission.ACCESS_FINE_LOCATION",
+                "maxSdkVersion": 32
+              },
+              {
+                "name": "android.permission.CHANGE_WIFI_MULTICAST_STATE"
+              },
+              {
+                "name": "android.permission.ACCESS_WIFI_STATE"
               },
               {
                 "name": "android.permission.POST_NOTIFICATIONS"
@@ -305,17 +328,14 @@
               "en-US": "Depends on Pixiv, which is proprietary.",
               "ja-JP": "このアプリは、公開されていないPixiv APIに依存しています。"
             }
-          },
-          "releaseChannels": [
-            "Beta"
-          ]
+          }
         },
-        "85642324b2d8419f843bfaa91dc0e80a2558c0d98ffa1e7398913484b6e66dee": {
-          "added": 1796385378000,
+        "1cc6bf77874e934fe365fd060cd6811dc90a6aff397b8043f1ee7b1cac1802a7": {
+          "added": 1797638146000,
           "file": {
-            "name": "/Palleria-v7.5.0-beta.1-release-universal.apk",
-            "sha256": "85642324b2d8419f843bfaa91dc0e80a2558c0d98ffa1e7398913484b6e66dee",
-            "size": 54381307
+            "name": "/Palleria-v7.7.0-release-universal.apk",
+            "sha256": "1cc6bf77874e934fe365fd060cd6811dc90a6aff397b8043f1ee7b1cac1802a7",
+            "size": 55710392
           },
           "manifest": {
             "nativecode": [
@@ -324,8 +344,8 @@
               "x86",
               "x86_64"
             ],
-            "versionName": "7.5.0-beta.1",
-            "versionCode": 226,
+            "versionName": "7.7.0",
+            "versionCode": 237,
             "usesSdk": {
               "minSdkVersion": 24,
               "targetSdkVersion": 37
@@ -356,6 +376,19 @@
               },
               {
                 "name": "android.permission.ACCESS_NETWORK_STATE"
+              },
+              {
+                "name": "android.permission.NEARBY_WIFI_DEVICES"
+              },
+              {
+                "name": "android.permission.ACCESS_FINE_LOCATION",
+                "maxSdkVersion": 32
+              },
+              {
+                "name": "android.permission.CHANGE_WIFI_MULTICAST_STATE"
+              },
+              {
+                "name": "android.permission.ACCESS_WIFI_STATE"
               },
               {
                 "name": "android.permission.POST_NOTIFICATIONS"
@@ -405,24 +438,21 @@
               "en-US": "Depends on Pixiv, which is proprietary.",
               "ja-JP": "このアプリは、公開されていないPixiv APIに依存しています。"
             }
-          },
-          "releaseChannels": [
-            "Beta"
-          ]
+          }
         },
-        "c6a1d45a2efe0640e718648c393500fbed95f31d76d032d38c2e9d982cbce5ee": {
-          "added": 1796385379000,
+        "8aec6ade18403783c51c77f08a669ae40663a12c7c4c052760ff6d2bebdb3631": {
+          "added": 1797638147000,
           "file": {
-            "name": "/Palleria-v7.5.0-beta.1-release-x86_64.apk",
-            "sha256": "c6a1d45a2efe0640e718648c393500fbed95f31d76d032d38c2e9d982cbce5ee",
-            "size": 51775277
+            "name": "/Palleria-v7.7.0-release-x86_64.apk",
+            "sha256": "8aec6ade18403783c51c77f08a669ae40663a12c7c4c052760ff6d2bebdb3631",
+            "size": 53087978
           },
           "manifest": {
             "nativecode": [
               "x86_64"
             ],
-            "versionName": "7.5.0-beta.1",
-            "versionCode": 226,
+            "versionName": "7.7.0",
+            "versionCode": 237,
             "usesSdk": {
               "minSdkVersion": 24,
               "targetSdkVersion": 37
@@ -453,6 +483,19 @@
               },
               {
                 "name": "android.permission.ACCESS_NETWORK_STATE"
+              },
+              {
+                "name": "android.permission.NEARBY_WIFI_DEVICES"
+              },
+              {
+                "name": "android.permission.ACCESS_FINE_LOCATION",
+                "maxSdkVersion": 32
+              },
+              {
+                "name": "android.permission.CHANGE_WIFI_MULTICAST_STATE"
+              },
+              {
+                "name": "android.permission.ACCESS_WIFI_STATE"
               },
               {
                 "name": "android.permission.POST_NOTIFICATIONS"
@@ -502,24 +545,21 @@
               "en-US": "Depends on Pixiv, which is proprietary.",
               "ja-JP": "このアプリは、公開されていないPixiv APIに依存しています。"
             }
-          },
-          "releaseChannels": [
-            "Beta"
-          ]
+          }
         },
-        "40c078b8c2afc76ad8c79673ce08df882dc253a281d34d6bece9c37c929e5d19": {
-          "added": 1796385201000,
+        "c9f4254aed02d7e879c6dd94373ebbdb1b66430b27b92219561786c0d88b88c5": {
+          "added": 1797239182000,
           "file": {
-            "name": "/Palleria-v7.4.5-release-arm64-v8a.apk",
-            "sha256": "40c078b8c2afc76ad8c79673ce08df882dc253a281d34d6bece9c37c929e5d19",
-            "size": 51790733
+            "name": "/Palleria-v7.7.0-beta.3-release-arm64-v8a.apk",
+            "sha256": "c9f4254aed02d7e879c6dd94373ebbdb1b66430b27b92219561786c0d88b88c5",
+            "size": 53103538
           },
           "manifest": {
             "nativecode": [
               "arm64-v8a"
             ],
-            "versionName": "7.4.5",
-            "versionCode": 225,
+            "versionName": "7.7.0-beta.3",
+            "versionCode": 236,
             "usesSdk": {
               "minSdkVersion": 24,
               "targetSdkVersion": 37
@@ -550,6 +590,19 @@
               },
               {
                 "name": "android.permission.ACCESS_NETWORK_STATE"
+              },
+              {
+                "name": "android.permission.NEARBY_WIFI_DEVICES"
+              },
+              {
+                "name": "android.permission.ACCESS_FINE_LOCATION",
+                "maxSdkVersion": 32
+              },
+              {
+                "name": "android.permission.CHANGE_WIFI_MULTICAST_STATE"
+              },
+              {
+                "name": "android.permission.ACCESS_WIFI_STATE"
               },
               {
                 "name": "android.permission.POST_NOTIFICATIONS"
@@ -601,19 +654,19 @@
             }
           }
         },
-        "821a3846b34203e34b93fb312cd541dd65aaf06c576032cb9f63752ab69aff25": {
-          "added": 1796385201000,
+        "b44b24b481474af95f4bacddeebc2bc1cdc85ab723856f3ad8ff1cb4b7884b4e": {
+          "added": 1797239183000,
           "file": {
-            "name": "/Palleria-v7.4.5-release-armeabi-v7a.apk",
-            "sha256": "821a3846b34203e34b93fb312cd541dd65aaf06c576032cb9f63752ab69aff25",
-            "size": 51474225
+            "name": "/Palleria-v7.7.0-beta.3-release-armeabi-v7a.apk",
+            "sha256": "b44b24b481474af95f4bacddeebc2bc1cdc85ab723856f3ad8ff1cb4b7884b4e",
+            "size": 52786738
           },
           "manifest": {
             "nativecode": [
               "armeabi-v7a"
             ],
-            "versionName": "7.4.5",
-            "versionCode": 225,
+            "versionName": "7.7.0-beta.3",
+            "versionCode": 236,
             "usesSdk": {
               "minSdkVersion": 24,
               "targetSdkVersion": 37
@@ -644,6 +697,19 @@
               },
               {
                 "name": "android.permission.ACCESS_NETWORK_STATE"
+              },
+              {
+                "name": "android.permission.NEARBY_WIFI_DEVICES"
+              },
+              {
+                "name": "android.permission.ACCESS_FINE_LOCATION",
+                "maxSdkVersion": 32
+              },
+              {
+                "name": "android.permission.CHANGE_WIFI_MULTICAST_STATE"
+              },
+              {
+                "name": "android.permission.ACCESS_WIFI_STATE"
               },
               {
                 "name": "android.permission.POST_NOTIFICATIONS"
@@ -695,12 +761,12 @@
             }
           }
         },
-        "1fe1aa934b160c5271fe3fbab9e2704c4da30c5d17d9b9508900f249632498bd": {
-          "added": 1796385202000,
+        "7321f539233d838061041718326b0505ab601674d6c395f66b859881aa7e9b89": {
+          "added": 1797239183000,
           "file": {
-            "name": "/Palleria-v7.4.5-release-universal.apk",
-            "sha256": "1fe1aa934b160c5271fe3fbab9e2704c4da30c5d17d9b9508900f249632498bd",
-            "size": 54381223
+            "name": "/Palleria-v7.7.0-beta.3-release-universal.apk",
+            "sha256": "7321f539233d838061041718326b0505ab601674d6c395f66b859881aa7e9b89",
+            "size": 55710396
           },
           "manifest": {
             "nativecode": [
@@ -709,8 +775,8 @@
               "x86",
               "x86_64"
             ],
-            "versionName": "7.4.5",
-            "versionCode": 225,
+            "versionName": "7.7.0-beta.3",
+            "versionCode": 236,
             "usesSdk": {
               "minSdkVersion": 24,
               "targetSdkVersion": 37
@@ -741,6 +807,19 @@
               },
               {
                 "name": "android.permission.ACCESS_NETWORK_STATE"
+              },
+              {
+                "name": "android.permission.NEARBY_WIFI_DEVICES"
+              },
+              {
+                "name": "android.permission.ACCESS_FINE_LOCATION",
+                "maxSdkVersion": 32
+              },
+              {
+                "name": "android.permission.CHANGE_WIFI_MULTICAST_STATE"
+              },
+              {
+                "name": "android.permission.ACCESS_WIFI_STATE"
               },
               {
                 "name": "android.permission.POST_NOTIFICATIONS"
@@ -792,19 +871,19 @@
             }
           }
         },
-        "d9d8bd6958a38ef0f50abf16eb00ff2bcf712bd4c294877664f27d231edff7fd": {
-          "added": 1796385202000,
+        "d51d277be6ca93775edef76e3c04305ed2dfc929946984a702b631f3f195979d": {
+          "added": 1797239184000,
           "file": {
-            "name": "/Palleria-v7.4.5-release-x86_64.apk",
-            "sha256": "d9d8bd6958a38ef0f50abf16eb00ff2bcf712bd4c294877664f27d231edff7fd",
-            "size": 51775193
+            "name": "/Palleria-v7.7.0-beta.3-release-x86_64.apk",
+            "sha256": "d51d277be6ca93775edef76e3c04305ed2dfc929946984a702b631f3f195979d",
+            "size": 53087982
           },
           "manifest": {
             "nativecode": [
               "x86_64"
             ],
-            "versionName": "7.4.5",
-            "versionCode": 225,
+            "versionName": "7.7.0-beta.3",
+            "versionCode": 236,
             "usesSdk": {
               "minSdkVersion": 24,
               "targetSdkVersion": 37
@@ -835,6 +914,19 @@
               },
               {
                 "name": "android.permission.ACCESS_NETWORK_STATE"
+              },
+              {
+                "name": "android.permission.NEARBY_WIFI_DEVICES"
+              },
+              {
+                "name": "android.permission.ACCESS_FINE_LOCATION",
+                "maxSdkVersion": 32
+              },
+              {
+                "name": "android.permission.CHANGE_WIFI_MULTICAST_STATE"
+              },
+              {
+                "name": "android.permission.ACCESS_WIFI_STATE"
               },
               {
                 "name": "android.permission.POST_NOTIFICATIONS"
@@ -886,19 +978,19 @@
             }
           }
         },
-        "d9d5ab8a7c6443a6b82f0d3050d446bbbea8274a8e8bd3b608292136dac629eb": {
-          "added": 1796299649000,
+        "d8fb0756ddb9018f797bd22e9bcac3c6d5ec0907fc094f26140af09c4c29e113": {
+          "added": 1797239014000,
           "file": {
-            "name": "/Palleria-v7.4.4-release-arm64-v8a.apk",
-            "sha256": "d9d5ab8a7c6443a6b82f0d3050d446bbbea8274a8e8bd3b608292136dac629eb",
-            "size": 51790713
+            "name": "/Palleria-v7.7.0-beta.2-release-arm64-v8a.apk",
+            "sha256": "d8fb0756ddb9018f797bd22e9bcac3c6d5ec0907fc094f26140af09c4c29e113",
+            "size": 53103538
           },
           "manifest": {
             "nativecode": [
               "arm64-v8a"
             ],
-            "versionName": "7.4.4",
-            "versionCode": 224,
+            "versionName": "7.7.0-beta.2",
+            "versionCode": 235,
             "usesSdk": {
               "minSdkVersion": 24,
               "targetSdkVersion": 37
@@ -929,6 +1021,19 @@
               },
               {
                 "name": "android.permission.ACCESS_NETWORK_STATE"
+              },
+              {
+                "name": "android.permission.NEARBY_WIFI_DEVICES"
+              },
+              {
+                "name": "android.permission.ACCESS_FINE_LOCATION",
+                "maxSdkVersion": 32
+              },
+              {
+                "name": "android.permission.CHANGE_WIFI_MULTICAST_STATE"
+              },
+              {
+                "name": "android.permission.ACCESS_WIFI_STATE"
               },
               {
                 "name": "android.permission.POST_NOTIFICATIONS"
@@ -980,19 +1085,19 @@
             }
           }
         },
-        "5018e39e2dc8cd15944274a2f166949cdbb20da9408e3a41675abc39fcc8c76b": {
-          "added": 1796299649000,
+        "1b2a03b09a7e996dc28d371a8cc62a2672216ff24ba0714af2432a81c45cb0f7": {
+          "added": 1797239015000,
           "file": {
-            "name": "/Palleria-v7.4.4-release-armeabi-v7a.apk",
-            "sha256": "5018e39e2dc8cd15944274a2f166949cdbb20da9408e3a41675abc39fcc8c76b",
-            "size": 51474205
+            "name": "/Palleria-v7.7.0-beta.2-release-armeabi-v7a.apk",
+            "sha256": "1b2a03b09a7e996dc28d371a8cc62a2672216ff24ba0714af2432a81c45cb0f7",
+            "size": 52786738
           },
           "manifest": {
             "nativecode": [
               "armeabi-v7a"
             ],
-            "versionName": "7.4.4",
-            "versionCode": 224,
+            "versionName": "7.7.0-beta.2",
+            "versionCode": 235,
             "usesSdk": {
               "minSdkVersion": 24,
               "targetSdkVersion": 37
@@ -1023,6 +1128,19 @@
               },
               {
                 "name": "android.permission.ACCESS_NETWORK_STATE"
+              },
+              {
+                "name": "android.permission.NEARBY_WIFI_DEVICES"
+              },
+              {
+                "name": "android.permission.ACCESS_FINE_LOCATION",
+                "maxSdkVersion": 32
+              },
+              {
+                "name": "android.permission.CHANGE_WIFI_MULTICAST_STATE"
+              },
+              {
+                "name": "android.permission.ACCESS_WIFI_STATE"
               },
               {
                 "name": "android.permission.POST_NOTIFICATIONS"
@@ -1074,12 +1192,12 @@
             }
           }
         },
-        "aedc088331552a4a3366a495b89f01f8204672b084858795311773efc5c2e968": {
-          "added": 1796299650000,
+        "6ea9ed1a6679b27e69dfeff8a12aa49542dec2670bf5e4b96790b63cee22548b": {
+          "added": 1797239016000,
           "file": {
-            "name": "/Palleria-v7.4.4-release-universal.apk",
-            "sha256": "aedc088331552a4a3366a495b89f01f8204672b084858795311773efc5c2e968",
-            "size": 54381203
+            "name": "/Palleria-v7.7.0-beta.2-release-universal.apk",
+            "sha256": "6ea9ed1a6679b27e69dfeff8a12aa49542dec2670bf5e4b96790b63cee22548b",
+            "size": 55710396
           },
           "manifest": {
             "nativecode": [
@@ -1088,8 +1206,8 @@
               "x86",
               "x86_64"
             ],
-            "versionName": "7.4.4",
-            "versionCode": 224,
+            "versionName": "7.7.0-beta.2",
+            "versionCode": 235,
             "usesSdk": {
               "minSdkVersion": 24,
               "targetSdkVersion": 37
@@ -1120,6 +1238,19 @@
               },
               {
                 "name": "android.permission.ACCESS_NETWORK_STATE"
+              },
+              {
+                "name": "android.permission.NEARBY_WIFI_DEVICES"
+              },
+              {
+                "name": "android.permission.ACCESS_FINE_LOCATION",
+                "maxSdkVersion": 32
+              },
+              {
+                "name": "android.permission.CHANGE_WIFI_MULTICAST_STATE"
+              },
+              {
+                "name": "android.permission.ACCESS_WIFI_STATE"
               },
               {
                 "name": "android.permission.POST_NOTIFICATIONS"
@@ -1171,19 +1302,19 @@
             }
           }
         },
-        "a1a5a5df203caad86ced75a8faedad6b873a4455ba1ef0685e81d13b7fe4f2b9": {
-          "added": 1796299650000,
+        "c2210e7d3ced77da2ead7b721483595514b8f15779b1e7f46d74df9ea32668a7": {
+          "added": 1797239016000,
           "file": {
-            "name": "/Palleria-v7.4.4-release-x86_64.apk",
-            "sha256": "a1a5a5df203caad86ced75a8faedad6b873a4455ba1ef0685e81d13b7fe4f2b9",
-            "size": 51775173
+            "name": "/Palleria-v7.7.0-beta.2-release-x86_64.apk",
+            "sha256": "c2210e7d3ced77da2ead7b721483595514b8f15779b1e7f46d74df9ea32668a7",
+            "size": 53087982
           },
           "manifest": {
             "nativecode": [
               "x86_64"
             ],
-            "versionName": "7.4.4",
-            "versionCode": 224,
+            "versionName": "7.7.0-beta.2",
+            "versionCode": 235,
             "usesSdk": {
               "minSdkVersion": 24,
               "targetSdkVersion": 37
@@ -1214,6 +1345,19 @@
               },
               {
                 "name": "android.permission.ACCESS_NETWORK_STATE"
+              },
+              {
+                "name": "android.permission.NEARBY_WIFI_DEVICES"
+              },
+              {
+                "name": "android.permission.ACCESS_FINE_LOCATION",
+                "maxSdkVersion": 32
+              },
+              {
+                "name": "android.permission.CHANGE_WIFI_MULTICAST_STATE"
+              },
+              {
+                "name": "android.permission.ACCESS_WIFI_STATE"
               },
               {
                 "name": "android.permission.POST_NOTIFICATIONS"
@@ -1265,19 +1409,19 @@
             }
           }
         },
-        "fe2ba404186c2b745efa62634b673111d74d7f3baff99fd98de29766a8b6992b": {
-          "added": 1796297776000,
+        "1b0502d78784ee62bd33f0416990a326a95c3f65b80a394b1b1dc8957cb38934": {
+          "added": 1796855048000,
           "file": {
-            "name": "/Palleria-v7.4.3-release-arm64-v8a.apk",
-            "sha256": "fe2ba404186c2b745efa62634b673111d74d7f3baff99fd98de29766a8b6992b",
-            "size": 51790713
+            "name": "/Palleria-v7.7.0-beta.1-release-arm64-v8a.apk",
+            "sha256": "1b0502d78784ee62bd33f0416990a326a95c3f65b80a394b1b1dc8957cb38934",
+            "size": 51926061
           },
           "manifest": {
             "nativecode": [
               "arm64-v8a"
             ],
-            "versionName": "7.4.3",
-            "versionCode": 223,
+            "versionName": "7.7.0-beta.1",
+            "versionCode": 234,
             "usesSdk": {
               "minSdkVersion": 24,
               "targetSdkVersion": 37
@@ -1359,19 +1503,19 @@
             }
           }
         },
-        "0c7a5ac7c7c8cafd43ae9e73721a5e38096a2c3460e64d30d6653fdade9ca13b": {
-          "added": 1796297776000,
+        "4d06bf86808a2c6704c2d94a9c68c808237d78284131b819c8827566272cf1f3": {
+          "added": 1796855049000,
           "file": {
-            "name": "/Palleria-v7.4.3-release-armeabi-v7a.apk",
-            "sha256": "0c7a5ac7c7c8cafd43ae9e73721a5e38096a2c3460e64d30d6653fdade9ca13b",
-            "size": 51474205
+            "name": "/Palleria-v7.7.0-beta.1-release-armeabi-v7a.apk",
+            "sha256": "4d06bf86808a2c6704c2d94a9c68c808237d78284131b819c8827566272cf1f3",
+            "size": 51609261
           },
           "manifest": {
             "nativecode": [
               "armeabi-v7a"
             ],
-            "versionName": "7.4.3",
-            "versionCode": 223,
+            "versionName": "7.7.0-beta.1",
+            "versionCode": 234,
             "usesSdk": {
               "minSdkVersion": 24,
               "targetSdkVersion": 37
@@ -1453,12 +1597,12 @@
             }
           }
         },
-        "c90fbcae4ea1237d6f807f4faa9c3d5fe643808fbd4e1d73d4530224b59cc699": {
-          "added": 1796297777000,
+        "2540e61f3136f0fedd36bc04773c6299bc7626cb08f05bab2e9a7b2b5ef25c79": {
+          "added": 1796855050000,
           "file": {
-            "name": "/Palleria-v7.4.3-release-universal.apk",
-            "sha256": "c90fbcae4ea1237d6f807f4faa9c3d5fe643808fbd4e1d73d4530224b59cc699",
-            "size": 54381203
+            "name": "/Palleria-v7.7.0-beta.1-release-universal.apk",
+            "sha256": "2540e61f3136f0fedd36bc04773c6299bc7626cb08f05bab2e9a7b2b5ef25c79",
+            "size": 54532919
           },
           "manifest": {
             "nativecode": [
@@ -1467,8 +1611,8 @@
               "x86",
               "x86_64"
             ],
-            "versionName": "7.4.3",
-            "versionCode": 223,
+            "versionName": "7.7.0-beta.1",
+            "versionCode": 234,
             "usesSdk": {
               "minSdkVersion": 24,
               "targetSdkVersion": 37
@@ -1550,19 +1694,19 @@
             }
           }
         },
-        "1beef4a300f0014d1273dcd1219b262912cbf54ea1ff32f378234db58aea8bce": {
-          "added": 1796297777000,
+        "6ae1ecc8a438beff19da98c056a79050275eaf8f283ed83ae8724a4ed06d5342": {
+          "added": 1796855050000,
           "file": {
-            "name": "/Palleria-v7.4.3-release-x86_64.apk",
-            "sha256": "1beef4a300f0014d1273dcd1219b262912cbf54ea1ff32f378234db58aea8bce",
-            "size": 51775173
+            "name": "/Palleria-v7.7.0-beta.1-release-x86_64.apk",
+            "sha256": "6ae1ecc8a438beff19da98c056a79050275eaf8f283ed83ae8724a4ed06d5342",
+            "size": 51910505
           },
           "manifest": {
             "nativecode": [
               "x86_64"
             ],
-            "versionName": "7.4.3",
-            "versionCode": 223,
+            "versionName": "7.7.0-beta.1",
+            "versionCode": 234,
             "usesSdk": {
               "minSdkVersion": 24,
               "targetSdkVersion": 37
