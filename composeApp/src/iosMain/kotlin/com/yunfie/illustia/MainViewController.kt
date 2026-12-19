@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalForeignApi::class, BetaInteropApi::class)
+
 package com.yunfie.illustia
 
 import androidx.compose.foundation.layout.fillMaxSize
@@ -33,11 +35,52 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import kotlinx.cinterop.BetaInteropApi
+import kotlinx.cinterop.ExperimentalForeignApi
+import platform.Foundation.NSDocumentDirectory
+import platform.Foundation.NSSearchPathForDirectoriesInDomains
+import platform.Foundation.NSString
+import platform.Foundation.NSUTF8StringEncoding
+import platform.Foundation.NSUserDomainMask
+import platform.Foundation.NSFileHandle
+import platform.Foundation.NSFileManager
+import platform.Foundation.NSData
+import platform.Foundation.fileHandleForWritingAtPath
 import platform.UIKit.UIViewController
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.SnackbarHostState
 import kotlin.experimental.ExperimentalNativeApi
 import kotlin.native.setUnhandledExceptionHook
+
+/**
+ * 起動段階のトレースをファイルへ追記する。
+ *
+ * シミュレータでの起動クラッシュは `NSLog` が unified log に残らず、console-pty にも出ない
+ * ことがあり、原因の段階特定ができない。Documents 配下のファイルへ毎回 flush 付きで書き出す
+ * ことで、プロセスが落ちても「どこまで進んだか」を確実に残す。CI ではこのファイルを
+ * `simctl get_app_container` で取り出して artifact に含める。
+ */
+private fun traceStartup(stage: String) {
+    IosAppLogger.warn("Startup", stage)
+    runCatching {
+        val dir =
+            NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, true)
+                .firstOrNull() as? String ?: return@runCatching
+        val path = "$dir/startup-trace.log"
+        val manager = NSFileManager.defaultManager
+        if (!manager.fileExistsAtPath(path)) {
+            manager.createFileAtPath(path, contents = null, attributes = null)
+        }
+        val handle = NSFileHandle.fileHandleForWritingAtPath(path) ?: return@runCatching
+        val data = ("$stage\n" as NSString).dataUsingEncoding(NSUTF8StringEncoding) as NSData?
+        if (data != null) {
+            handle.seekToEndOfFile()
+            handle.writeData(data)
+            handle.closeFile()
+        }
+    }
+}
+
 
 /**
  * iOS アプリのルート画面。
@@ -149,17 +192,20 @@ fun MainViewController(): UIViewController {
             IosAppLogger.warn("Startup", "Uncaught coroutine exception", error)
         }
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main + exceptionHandler)
-    IosAppLogger.warn("Startup", "MainViewController entered")
+    traceStartup("entered")
     val strings = ComposeStringProvider()
     scope.launch {
         runCatching { strings.preload() }
-            .onFailure { IosAppLogger.warn("Startup", "string preload failed", it) }
+            .onFailure { traceStartup("string preload failed: ${it::class.simpleName}: ${it.message}") }
+        traceStartup("string preload done")
     }
-    IosAppLogger.warn("Startup", "building deps")
+    traceStartup("building IosViewModelDeps")
     val deps = IosViewModelDeps(applicationScope = scope, strings = strings)
+    traceStartup("IosViewModelDeps ready")
     val viewModel = IosIllustiaViewModel(deps)
-    IosAppLogger.warn("Startup", "deps ready; building ComposeUIViewController")
+    traceStartup("viewModel ready; building ComposeUIViewController")
     return ComposeUIViewController {
+        traceStartup("composition started")
         DisposableEffect(viewModel) {
             onDispose {
                 viewModel.dispose()
@@ -168,7 +214,9 @@ fun MainViewController(): UIViewController {
         }
         // Compose は composition 中の例外を握りつぶし "Error was captured in composition." とだけ
         // 出すため、ここは try/catch できない（コンパイラが禁止）。代わりに起動段階のマーカーで
-        // どこまで進んだかをログに残し、例外は setUnhandledExceptionHook 側で拾う。
+        // どこまで進んだかをファイルに残し、例外は setUnhandledExceptionHook 側で拾う。
+        traceStartup("invoking App()")
         App(viewModel, deps)
+        traceStartup("App() returned (first composition completed)")
     }
 }
