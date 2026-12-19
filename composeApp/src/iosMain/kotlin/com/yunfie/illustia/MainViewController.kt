@@ -45,6 +45,7 @@ import platform.Foundation.NSSearchPathForDirectoriesInDomains
 import platform.Foundation.NSUserDomainMask
 import platform.Foundation.NSData
 import platform.Foundation.dataWithContentsOfFile
+import platform.Foundation.getBytes
 import platform.Foundation.writeToFile
 import platform.Foundation.create
 import platform.UIKit.UIViewController
