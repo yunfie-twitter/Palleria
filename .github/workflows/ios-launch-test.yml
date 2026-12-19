@@ -178,7 +178,14 @@ jobs:
           cp -R "$FW" "$APP_PATH/Frameworks/ComposeApp.framework"
           echo "--- binary slices ---"
           lipo -info "$APP_PATH/Frameworks/ComposeApp.framework/ComposeApp" || true
-          file "$APP_PATH/Frameworks/ComposeApp.framework/ComposeApp" || true
+          # installid rejects an *unsigned* embedded framework with "Failed to iterate on macho
+          # slices". `embedAndSignAppleFrameworkForXcode` would sign it, but it was SKIPPED under
+          # CODE_SIGNING_ALLOWED=NO — so ad-hoc sign the framework and the app ourselves.
+          echo "--- ad-hoc signing ---"
+          codesign --force --sign - --timestamp=none "$APP_PATH/Frameworks/ComposeApp.framework/ComposeApp"
+          codesign --force --sign - --timestamp=none "$APP_PATH/Frameworks/ComposeApp.framework"
+          codesign --force --sign - --timestamp=none --preserve-metadata=identifier,entitlements "$APP_PATH"
+          codesign --verify --deep --strict --verbose=2 "$APP_PATH" || true
           otool -L "$APP_PATH/iosApp" | grep -i compose || true
 
       - name: Install the app
