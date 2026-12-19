@@ -37,15 +37,16 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.cinterop.BetaInteropApi
 import kotlinx.cinterop.ExperimentalForeignApi
+import kotlinx.cinterop.addressOf
+import kotlinx.cinterop.convert
+import kotlinx.cinterop.usePinned
 import platform.Foundation.NSDocumentDirectory
 import platform.Foundation.NSSearchPathForDirectoriesInDomains
-import platform.Foundation.NSString
-import platform.Foundation.NSUTF8StringEncoding
 import platform.Foundation.NSUserDomainMask
-import platform.Foundation.NSFileHandle
-import platform.Foundation.NSFileManager
 import platform.Foundation.NSData
-import platform.Foundation.fileHandleForWritingAtPath
+import platform.Foundation.dataWithContentsOfFile
+import platform.Foundation.writeToFile
+import platform.Foundation.create
 import platform.UIKit.UIViewController
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.SnackbarHostState
@@ -67,17 +68,25 @@ private fun traceStartup(stage: String) {
             NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, true)
                 .firstOrNull() as? String ?: return@runCatching
         val path = "$dir/startup-trace.log"
-        val manager = NSFileManager.defaultManager
-        if (!manager.fileExistsAtPath(path)) {
-            manager.createFileAtPath(path, contents = null, attributes = null)
-        }
-        val handle = NSFileHandle.fileHandleForWritingAtPath(path) ?: return@runCatching
-        val data = ("$stage\n" as NSString).dataUsingEncoding(NSUTF8StringEncoding) as NSData?
-        if (data != null) {
-            handle.seekToEndOfFile()
-            handle.writeData(data)
-            handle.closeFile()
-        }
+        val existing = readBytesFromFile(path) ?: ByteArray(0)
+        val merged = existing + (stage + "\n").encodeToByteArray()
+        merged.toNSData().writeToFile(path, atomically = true)
+    }
+}
+
+private fun readBytesFromFile(path: String): ByteArray? {
+    val data: NSData = NSData.dataWithContentsOfFile(path) ?: return null
+    val size = data.length.toInt()
+    if (size == 0) return ByteArray(0)
+    val out = ByteArray(size)
+    out.usePinned { pinned -> data.getBytes(pinned.addressOf(0), length = data.length) }
+    return out
+}
+
+private fun ByteArray.toNSData(): NSData {
+    if (isEmpty()) return NSData()
+    return usePinned { pinned ->
+        NSData.create(bytes = pinned.addressOf(0), length = size.convert())
     }
 }
 
