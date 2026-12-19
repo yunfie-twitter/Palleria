@@ -110,18 +110,14 @@ jobs:
           echo "Using simulator: $NAME ($UDID) on $RUNTIME"
           echo "udid=$UDID" >> "$GITHUB_OUTPUT"
 
-      # Debug/iphonesimulator links `linkDebugFrameworkIosSimulatorArm64`. Doing it here (instead
-      # of letting the Xcode script phase do it) keeps the heavy first link out of the build log
-      # and makes a link failure point at Gradle, not a vague Xcode error.
-      - name: Warm Kotlin/Native framework (simulator Debug)
-        run: ./gradlew :composeApp:linkDebugFrameworkIosSimulatorArm64 --build-cache
-
       # Target the concrete simulator by id so only the host's arch (arm64) is requested, and
       # pin `ARCHS=arm64` as a belt-and-suspenders against the Compose resources plugin's x86_64
       # failure. Code signing stays ON with an ad-hoc identity (`-`): the simulator CID needs a
       # signature so the app can be installed, and keeping signing on lets Xcode's
-      # `embedAndSignAppleFrameworkForXcode` script phase embed & sign `ComposeApp.framework`
-      # correctly instead of us hand-copying it. An ad-hoc (`-`) identity needs no team.
+      # `embedAndSignAppleFrameworkForXcode` script phase link, embed & sign `ComposeApp.framework`
+      # itself. (Do NOT pre-link the framework in a separate Gradle step: that leaves the embed
+      # task UP-TO-DATE/SKIPPED inside Xcode and the framework never lands in `iosApp.app`.)
+      # An ad-hoc (`-`) identity needs no team.
       - name: Build for the iOS simulator
         shell: bash
         run: |
@@ -149,10 +145,12 @@ jobs:
           xcrun simctl boot "${{ steps.sim.outputs.udid }}" || true
           xcrun simctl bootstatus "${{ steps.sim.outputs.udid }}" -b
 
-      # With signing on, Xcode's `embedAndSignAppleFrameworkForXcode` script phase embeds and signs
-      # `ComposeApp.framework` itself. Verify it landed and is signed; fail loudly if not, since a
-      # missing/unsigned framework makes dyld abort on the first Kotlin call at launch.
-      - name: Verify Kotlin framework was embedded
+      # `composeApp` declares a *static* framework (`isStatic = true`), so Kotlin/Native is linked
+      # directly into the `iosApp` executable and there is nothing to embed. `embedAndSign` is
+      # therefore intentionally disabled/skipped, and `iosApp.app/Frameworks/ComposeApp.framework`
+      # must NOT exist. Assert the app statically contains Kotlin instead: the binary must define
+      # the exported entry point `MainViewControllerKt` and must not carry a ComposeApp dylib.
+      - name: Verify the app statically links the Kotlin framework
         shell: bash
         run: |
           set -euo pipefail
@@ -161,17 +159,20 @@ jobs:
             echo "No .app produced; see ios-launch-build.log" >&2
             exit 1
           fi
-          FWP="$APP_PATH/Frameworks/ComposeApp.framework/ComposeApp"
-          if [ ! -f "$FWP" ]; then
-            echo "ComposeApp.framework not embedded in $APP_PATH/Frameworks (embedAndSign did not run?)" >&2
-            ls -la "$APP_PATH/Frameworks" 2>/dev/null >&2 || true
+          BIN="$APP_PATH/iosApp"
+          echo "--- app binary ---"
+          lipo -info "$BIN"
+          echo "--- exported Kotlin entry (nm) ---"
+          if ! nm -gU "$BIN" 2>/dev/null | grep -qi "MainViewController"; then
+            echo "iosApp does not export the Kotlin entry point; static link failed" >&2
             exit 1
           fi
-          echo "--- embedded framework ---"
-          lipo -info "$FWP"
-          codesign -dv "$FWP" 2>&1 | head -5 || true
-          codesign --verify --deep --strict --verbose=2 "$APP_PATH" || true
-          otool -L "$APP_PATH/iosApp" | grep -i compose || true
+          echo "--- dynamic Kotlin deps (must be empty) ---"
+          if otool -L "$BIN" | grep -qi "ComposeApp"; then
+            echo "Unexpected dynamic link to ComposeApp.framework (framework is static)" >&2
+            exit 1
+          fi
+          ls -la "$APP_PATH/Frameworks" 2>/dev/null >&2 || echo "(no Frameworks/ dir, expected for static framework)"
 
       - name: Install the app
         shell: bash
@@ -186,12 +187,12 @@ jobs:
           echo "Installing $APP_PATH"
           xcrun simctl install "${{ steps.sim.outputs.udid }}" "$APP_PATH"
 
-      # Launch the app and confirm it is still alive after a startup window. We deliberately do
-      # not depend on GNU `timeout` (macOS runners do not ship it by default): instead we keep
-      # `simctl launch --console-pty` in the background (it stays alive exactly while the app is
-      # alive) and poll that wrapper's liveness for OBSERVE_SECONDS. A Kotlin/Native startup
-      # `abort()`/terminate ends it within a second or two, so surviving the whole window means
-      # the app reached its first frame. The console is teed to a log to capture a crash's stderr.
+      # Launch the app and confirm the process is still alive after a startup window.
+      # `simctl launch` returns immediately with the app's pid (it does NOT block for the app's
+      # lifetime — `--console-pty` detaches as soon as the console is attached), so we capture the
+      # pid and poll that pid's liveness inside the simulator with `launchctl`/`pgrep`. A
+      # Kotlin/Native startup `abort()`/terminate ends the process within a second or two, so
+      # surviving the whole window means the app reached its first frame.
       - name: Launch and watch the app for a startup crash
         shell: bash
         env:
@@ -203,18 +204,24 @@ jobs:
           LOG=ios-launch.log
           : > "$LOG"
 
-          # `--console-pty` streams the app's stdout/stderr and, critically, `simctl` blocks until
-          # the app exits — so while this background wrapper is alive, the app is alive. Run it in
-          # the background; `--terminate-running-process` makes this launch deterministic.
-          xcrun simctl launch --console-pty --terminate-running-process "$UDID" "$BID" > "$LOG" 2>&1 &
-          launch_pid=$!
+          # Kill any stale instance so the pid we read belongs to this launch.
+          xcrun simctl terminate "$UDID" "$BID" 2>/dev/null || true
 
-          # A Kotlin/Native startup abort()/terminate kills the app (and thus ends the wrapper)
-          # within a couple of seconds. If the wrapper is still alive after the whole observation
-          # window, the app reached its first frame and stayed up.
+          # `simctl launch` prints "com.yunfie.illustia: <pid>" on success.
+          LAUNCH_OUT=$(xcrun simctl launch "$UDID" "$BID" 2>&1)
+          echo "$LAUNCH_OUT" | tee "$LOG"
+          APP_PID=$(echo "$LAUNCH_OUT" | sed -n 's/.*: \([0-9][0-9]*\)$/\1/p')
+          if [ -z "${APP_PID:-}" ]; then
+            echo "simctl launch did not report a pid; launching failed." >&2
+            exit 1
+          fi
+          echo "Launched $BID as pid $APP_PID"
+
+          # Poll the pid from inside the simulator with `ps`; a terminated process makes `ps -p`
+          # exit non-zero. This is the direct liveness signal (the pid, not a wrapper).
           crashed=0
           for i in $(seq 1 "$OBSERVE_SECONDS"); do
-            if ! kill -0 "$launch_pid" 2>/dev/null; then
+            if ! xcrun simctl spawn "$UDID" ps -p "$APP_PID" >/dev/null 2>&1; then
               crashed=1
               break
             fi
@@ -228,12 +235,10 @@ jobs:
           if [ "$crashed" -eq 0 ]; then
             echo "App stayed alive for ${OBSERVE_SECONDS}s — launch OK."
             xcrun simctl terminate "$UDID" "$BID" || true
-            wait "$launch_pid" 2>/dev/null || true
             exit 0
           fi
 
           echo "App exited before the ${OBSERVE_SECONDS}s window closed — startup crash." >&2
-          wait "$launch_pid" 2>/dev/null || true
           # Primary signal: the app writes each startup stage to `Documents/startup-trace.log`
           # with a flush per line, so it survives the crash. Pull it out of the app container —
           # this is reliable where NSLog/unified-log capture is not.

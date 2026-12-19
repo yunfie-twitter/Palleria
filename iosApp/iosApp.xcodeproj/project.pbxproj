@@ -148,7 +148,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "# `embedAndSignAppleFrameworkForXcode` reads Xcode's CONFIGURATION/SDK_NAME/ARCHS env vars as\n# build inputs, which the configuration cache treats as non-cacheable, so opt this one task out.\n# `--stacktrace` keeps the real Gradle error in the Xcode log when a link fails.\ncd \"$SRCROOT/..\"\n./gradlew :composeApp:embedAndSignAppleFrameworkForXcode --no-configuration-cache --stacktrace\n";
+			shellScript = "# `embedAndSignAppleFrameworkForXcode` reads Xcode's CONFIGURATION/SDK_NAME/ARCHS env vars as\n# build inputs, which the configuration cache treats as non-cacheable, so opt this one task out.\n# `--stacktrace` keeps the real Gradle error in the Xcode log when a link fails; `--info` prints\n# the task's onlyIf skip reason so a SKIPPED embed is diagnosable instead of silent.\ncd \"$SRCROOT/..\"\n./gradlew :composeApp:embedAndSignAppleFrameworkForXcode --no-configuration-cache --stacktrace --info\n";
 		};
 /* End PBXShellScriptBuildPhase section */
 
