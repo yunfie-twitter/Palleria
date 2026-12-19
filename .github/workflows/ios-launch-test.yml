@@ -76,33 +76,11 @@ jobs:
       - name: Show Xcode version
         run: xcodebuild -version
 
-      # Debug/iphonesimulator links `linkDebugFrameworkIosSimulatorArm64`. Doing it here (instead
-      # of letting the Xcode script phase do it) keeps the heavy first link out of the build log
-      # and makes a link failure point at Gradle, not a vague Xcode error.
-      - name: Warm Kotlin/Native framework (simulator Debug)
-        run: ./gradlew :composeApp:linkDebugFrameworkIosSimulatorArm64 --build-cache
-
-      # Building with an explicit `-destination` and `-derivedDataPath` pins the arch to the
-      # simulator slice and gives a stable path to the `.app` below. Code signing is disabled —
-      # a simulator bundle is never signed, and leaving it on would require a team we do not have.
-      - name: Build for the iOS simulator
-        shell: bash
-        run: |
-          set -o pipefail
-          xcodebuild \
-            -project iosApp/iosApp.xcodeproj \
-            -scheme iosApp \
-            -configuration Debug \
-            -sdk iphonesimulator \
-            -destination "generic/platform=iOS Simulator" \
-            -derivedDataPath build/ios-sim-derived \
-            CODE_SIGNING_ALLOWED=NO \
-            CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGN_IDENTITY="" \
-            CODE_SIGN_STYLE=Manual \
-            DEVELOPMENT_TEAM="" \
-            2>&1 | tee ios-launch-build.log
-
+      # The simulator is picked before the build so the build can target that exact device. This
+      # matters: `-destination "generic/platform=iOS Simulator"` resolves to `ARCHS = arm64 x86_64`,
+      # and the Compose resources plugin (`syncComposeResourcesForIos`) fails with
+      # "Unknown iOS simulator arch: 'x86_64'" — it only maps arm64 to a Kotlin/Native target.
+      # A concrete `id=` destination reports a single arch for the host.
       - name: Pick a bootable iPhone simulator
         id: sim
         shell: bash
@@ -131,6 +109,36 @@ jobs:
             | jq -r --arg u "$UDID" '.devices | to_entries[].value[] | select(.udid == $u) | .name')
           echo "Using simulator: $NAME ($UDID) on $RUNTIME"
           echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+
+      # Debug/iphonesimulator links `linkDebugFrameworkIosSimulatorArm64`. Doing it here (instead
+      # of letting the Xcode script phase do it) keeps the heavy first link out of the build log
+      # and makes a link failure point at Gradle, not a vague Xcode error.
+      - name: Warm Kotlin/Native framework (simulator Debug)
+        run: ./gradlew :composeApp:linkDebugFrameworkIosSimulatorArm64 --build-cache
+
+      # Target the concrete simulator by id so only the host's arch (arm64) is requested, and
+      # pin `ARCHS=arm64` as a belt-and-suspenders against the Compose resources plugin's x86_64
+      # failure. Code signing is disabled — a simulator bundle is never signed, and leaving it on
+      # would require a team we do not have.
+      - name: Build for the iOS simulator
+        shell: bash
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project iosApp/iosApp.xcodeproj \
+            -scheme iosApp \
+            -configuration Debug \
+            -sdk iphonesimulator \
+            -destination "id=${{ steps.sim.outputs.udid }}" \
+            -derivedDataPath build/ios-sim-derived \
+            ARCHS=arm64 \
+            ONLY_ACTIVE_ARCH=YES \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGN_STYLE=Manual \
+            DEVELOPMENT_TEAM="" \
+            2>&1 | tee ios-launch-build.log
 
       - name: Boot the simulator
         shell: bash
