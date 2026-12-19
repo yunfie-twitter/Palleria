@@ -149,10 +149,16 @@ fun MainViewController(): UIViewController {
             IosAppLogger.warn("Startup", "Uncaught coroutine exception", error)
         }
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main + exceptionHandler)
+    IosAppLogger.warn("Startup", "MainViewController entered")
     val strings = ComposeStringProvider()
-    scope.launch { strings.preload() }
+    scope.launch {
+        runCatching { strings.preload() }
+            .onFailure { IosAppLogger.warn("Startup", "string preload failed", it) }
+    }
+    IosAppLogger.warn("Startup", "building deps")
     val deps = IosViewModelDeps(applicationScope = scope, strings = strings)
     val viewModel = IosIllustiaViewModel(deps)
+    IosAppLogger.warn("Startup", "deps ready; building ComposeUIViewController")
     return ComposeUIViewController {
         DisposableEffect(viewModel) {
             onDispose {
@@ -160,6 +166,11 @@ fun MainViewController(): UIViewController {
                 scope.cancel()
             }
         }
-        App(viewModel, deps)
+        try {
+            App(viewModel, deps)
+        } catch (error: Throwable) {
+            IosAppLogger.warn("Startup", "Composition threw", error)
+            throw error
+        }
     }
 }

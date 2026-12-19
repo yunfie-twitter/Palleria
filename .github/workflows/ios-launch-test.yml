@@ -208,12 +208,18 @@ jobs:
 
           echo "App exited before the ${OBSERVE_SECONDS}s window closed — startup crash." >&2
           wait "$launch_pid" 2>/dev/null || true
-          # The Kotlin exception behind "Error was captured in composition" goes through NSLog
-          # (IosAppLogger), which lands in the unified log, not just the console-pty stream — so
-          # dump the recent log for this app and any crash report to make the failure actionable.
-          xcrun simctl spawn "$UDID" log show --last 3m --style compact \
+          # The Kotlin exception behind "Error was captured in composition" is printed by
+          # `IosAppLogger` via `NSLog` (tag "Startup"), landing in the unified log rather than only
+          # the console-pty stream — so dump the recent log and any crash report to make the
+          # failure actionable. `--info` pulls in `NSLog` records that `log show` hides by default.
+          xcrun simctl spawn "$UDID" log show --last 5m --style compact --info \
             --predicate 'process == "iosApp" OR senderImagePath CONTAINS "iosApp"' \
             > ios-launch-syslog.log 2>/dev/null || true
+          # Also grab the whole-simulator log around the launch in case the app's own records were
+          # dropped when the process terminated; grep for our startup tags to keep it small.
+          xcrun simctl spawn "$UDID" log show --last 5m --style compact --info \
+            --predicate 'eventMessage CONTAINS "Startup" OR eventMessage CONTAINS "Unhandled" OR eventMessage CONTAINS "composition" OR eventMessage CONTAINS "Exception"' \
+            > ios-launch-syslog-broad.log 2>/dev/null || true
           CRASH_DIR="$HOME/Library/Logs/DiagnosticReports"
           if compgen -G "$CRASH_DIR/iosApp*" > /dev/null 2>&1; then
             cat "$CRASH_DIR"/iosApp* > ios-launch-crash.log 2>/dev/null || true
@@ -229,6 +235,7 @@ jobs:
             ios-launch-build.log
             ios-launch.log
             ios-launch-syslog.log
+            ios-launch-syslog-broad.log
             ios-launch-crash.log
           retention-days: 3
           if-no-files-found: ignore
