@@ -160,7 +160,13 @@ jobs:
             echo "No .app produced; see ios-launch-build.log" >&2
             exit 1
           fi
-          FW=$(find composeApp/build/xcode-frameworks composeApp/build/bin -type d -name "ComposeApp.framework" 2>/dev/null | head -1)
+          # Prefer the real framework produced by `linkDebugFrameworkIosSimulatorArm64`
+          # (`build/bin`) — the `xcode-frameworks` copy can be a stub/partial tree that installd
+          # rejects with "Failed to iterate on macho slices".
+          FW=$(find composeApp/build/bin -type d -name "ComposeApp.framework" 2>/dev/null | head -1)
+          if [ -z "$FW" ]; then
+            FW=$(find composeApp/build/xcode-frameworks -type d -name "ComposeApp.framework" 2>/dev/null | head -1)
+          fi
           if [ -z "$FW" ]; then
             echo "ComposeApp.framework not found under composeApp/build" >&2
             find composeApp/build -name "ComposeApp.framework" -print 2>/dev/null >&2 || true
@@ -170,7 +176,9 @@ jobs:
           mkdir -p "$APP_PATH/Frameworks"
           rm -rf "$APP_PATH/Frameworks/ComposeApp.framework"
           cp -R "$FW" "$APP_PATH/Frameworks/ComposeApp.framework"
-          ls -la "$APP_PATH/Frameworks/ComposeApp.framework" | head
+          echo "--- binary slices ---"
+          lipo -info "$APP_PATH/Frameworks/ComposeApp.framework/ComposeApp" || true
+          file "$APP_PATH/Frameworks/ComposeApp.framework/ComposeApp" || true
           otool -L "$APP_PATH/iosApp" | grep -i compose || true
 
       - name: Install the app
