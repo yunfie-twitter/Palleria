@@ -147,6 +147,32 @@ jobs:
           xcrun simctl boot "${{ steps.sim.outputs.udid }}" || true
           xcrun simctl bootstatus "${{ steps.sim.outputs.udid }}" -b
 
+      # `CODE_SIGNING_ALLOWED=NO` makes Xcode SKIP `embedAndSignAppleFrameworkForXcode`, the script
+      # phase that copies `ComposeApp.framework` into `iosApp.app/Frameworks/`. Without it the app
+      # links fine at build time (via FRAMEWORK_SEARCH_PATHS) but dyld cannot find the framework at
+      # launch, so the first Kotlin call aborts — the crash this test was seeing. Copy it manually.
+      - name: Embed Kotlin framework into the app bundle
+        shell: bash
+        run: |
+          set -euo pipefail
+          APP_PATH=$(find build/ios-sim-derived/Build/Products/Debug-iphonesimulator -maxdepth 1 -name "*.app" -print -quit)
+          if [ -z "$APP_PATH" ]; then
+            echo "No .app produced; see ios-launch-build.log" >&2
+            exit 1
+          fi
+          FW=$(find composeApp/build/xcode-frameworks composeApp/build/bin -type d -name "ComposeApp.framework" 2>/dev/null | head -1)
+          if [ -z "$FW" ]; then
+            echo "ComposeApp.framework not found under composeApp/build" >&2
+            find composeApp/build -name "ComposeApp.framework" -print 2>/dev/null >&2 || true
+            exit 1
+          fi
+          echo "Embedding $FW into $APP_PATH/Frameworks"
+          mkdir -p "$APP_PATH/Frameworks"
+          rm -rf "$APP_PATH/Frameworks/ComposeApp.framework"
+          cp -R "$FW" "$APP_PATH/Frameworks/ComposeApp.framework"
+          ls -la "$APP_PATH/Frameworks/ComposeApp.framework" | head
+          otool -L "$APP_PATH/iosApp" | grep -i compose || true
+
       - name: Install the app
         shell: bash
         run: |
