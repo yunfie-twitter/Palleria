@@ -208,8 +208,16 @@ jobs:
 
           echo "App exited before the ${OBSERVE_SECONDS}s window closed — startup crash." >&2
           wait "$launch_pid" 2>/dev/null || true
-          # Pull the crash report + recent syslog so the failure is actionable.
-          xcrun simctl spawn "$UDID" log show --last 2m --predicate 'process == "iosApp"' > ios-launch-syslog.log 2>/dev/null || true
+          # The Kotlin exception behind "Error was captured in composition" goes through NSLog
+          # (IosAppLogger), which lands in the unified log, not just the console-pty stream — so
+          # dump the recent log for this app and any crash report to make the failure actionable.
+          xcrun simctl spawn "$UDID" log show --last 3m --style compact \
+            --predicate 'process == "iosApp" OR senderImagePath CONTAINS "iosApp"' \
+            > ios-launch-syslog.log 2>/dev/null || true
+          CRASH_DIR="$HOME/Library/Logs/DiagnosticReports"
+          if compgen -G "$CRASH_DIR/iosApp*" > /dev/null 2>&1; then
+            cat "$CRASH_DIR"/iosApp* > ios-launch-crash.log 2>/dev/null || true
+          fi
           exit 1
 
       - name: Upload launch logs
@@ -221,5 +229,6 @@ jobs:
             ios-launch-build.log
             ios-launch.log
             ios-launch-syslog.log
+            ios-launch-crash.log
           retention-days: 3
           if-no-files-found: ignore
