@@ -220,6 +220,16 @@ jobs:
           else
             echo "No startup-trace.log found in app container (${CONTAINER:-<none>})."
           fi
+          # Swift-side trace: proves whether makeUIViewController ran and whether the Kotlin call
+          # returned, plus any NSException caught before Kotlin could run.
+          if [ -n "${CONTAINER:-}" ] && [ -f "$CONTAINER/Documents/swift-trace.log" ]; then
+            cp "$CONTAINER/Documents/swift-trace.log" ios-launch-swift-trace.log
+            echo "----- swift-trace.log -----"
+            cat ios-launch-swift-trace.log
+            echo "---------------------------"
+          else
+            echo "No swift-trace.log found in app container (${CONTAINER:-<none>})."
+          fi
           # Secondary: the unified log and any crash report, in case the trace file is absent
           # (e.g. the crash happens before the helper can resolve the Documents path).
           xcrun simctl spawn "$UDID" log show --last 5m --style compact --info \
@@ -240,6 +250,7 @@ jobs:
             ios-launch-build.log
             ios-launch.log
             ios-launch-startup-trace.log
+            ios-launch-swift-trace.log
             ios-launch-syslog.log
             ios-launch-crash.log
           retention-days: 3
