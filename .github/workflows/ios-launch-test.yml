@@ -1,0 +1,217 @@
+name: iOS launch test
+
+# `iOS build` only proves the shared modules *compile* and their tests pass. It never boots the
+# app, so a startup crash (a bad `MainViewController` bridge, a Kotlin/Native unresolved symbol,
+# an exception on the first coroutine) ships green. This job actually launches the Debug build on
+# an iOS simulator and fails if the process dies before it is killed, which is the only signal
+# that the app reaches its first frame.
+#
+# It is meant to catch exactly the class of failure `iOS build` cannot see — the kind that shows
+# up as an immediate `abort()`/termination right after `MainViewController()` runs.
+
+on:
+  push:
+    branches: ["main"]
+    paths:
+      - "shared/**"
+      - "composeApp/**"
+      - "iosApp/**"
+      - "gradle/**"
+      - "build.gradle"
+      - "settings.gradle"
+      - "gradle.properties"
+      - "gradlew"
+      - ".github/workflows/ios-launch-test.yml"
+  pull_request:
+    branches: ["main"]
+    paths:
+      - "shared/**"
+      - "composeApp/**"
+      - "iosApp/**"
+      - "gradle/**"
+      - "build.gradle"
+      - "settings.gradle"
+      - "gradle.properties"
+      - "gradlew"
+      - ".github/workflows/ios-launch-test.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-launch-test-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ios-launch:
+    name: Launch app on iOS simulator
+    runs-on: macos-latest
+    timeout-minutes: 180
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v6
+        with:
+          java-version: "21"
+          distribution: temurin
+          cache: "gradle"
+
+      - name: Grant execute permission for Gradle wrapper
+        run: chmod +x gradlew
+
+      # Same cache as `iOS build`: the Kotlin/Native toolchain is ~1 GB and would otherwise be
+      # re-downloaded before the first line of Kotlin is compiled in this fresh job.
+      - name: Cache Kotlin/Native toolchain
+        uses: actions/cache@v6
+        with:
+          path: ~/.konan
+          key: konan-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml', 'settings.gradle', 'build.gradle') }}
+          restore-keys: |
+            konan-${{ runner.os }}-
+
+      - name: Show Xcode version
+        run: xcodebuild -version
+
+      # Debug/iphonesimulator links `linkDebugFrameworkIosSimulatorArm64`. Doing it here (instead
+      # of letting the Xcode script phase do it) keeps the heavy first link out of the build log
+      # and makes a link failure point at Gradle, not a vague Xcode error.
+      - name: Warm Kotlin/Native framework (simulator Debug)
+        run: ./gradlew :composeApp:linkDebugFrameworkIosSimulatorArm64 --build-cache
+
+      # Building with an explicit `-destination` and `-derivedDataPath` pins the arch to the
+      # simulator slice and gives a stable path to the `.app` below. Code signing is disabled —
+      # a simulator bundle is never signed, and leaving it on would require a team we do not have.
+      - name: Build for the iOS simulator
+        shell: bash
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project iosApp/iosApp.xcodeproj \
+            -scheme iosApp \
+            -configuration Debug \
+            -sdk iphonesimulator \
+            -destination "generic/platform=iOS Simulator" \
+            -derivedDataPath build/ios-sim-derived \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGN_STYLE=Manual \
+            DEVELOPMENT_TEAM="" \
+            2>&1 | tee ios-launch-build.log
+
+      - name: Pick a bootable iPhone simulator
+        id: sim
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Newest available iPhone device. `simctl` lists devices per runtime; `sort -V` orders the
+          # runtime ids (`...iOS-18-2` after `...iOS-17-5`) by version and we take the last one,
+          # then the first available iPhone in it.
+          RUNTIME=$(xcrun simctl list runtimes --json \
+            | jq -r '.runtimes[] | select(.isAvailable and (.identifier | test("iOS"))) | .identifier' \
+            | sort -V | tail -1)
+          if [ -z "${RUNTIME:-}" ]; then
+            echo "No available iOS runtime found" >&2
+            xcrun simctl list runtimes >&2
+            exit 1
+          fi
+          UDID=$(xcrun simctl list devices available --json \
+            | jq -r --arg r "$RUNTIME" '.devices[$r][] | select(.name | test("iPhone")) | .udid' \
+            | head -1)
+          if [ -z "${UDID:-}" ]; then
+            echo "No available iPhone simulator in runtime $RUNTIME" >&2
+            xcrun simctl list devices available >&2
+            exit 1
+          fi
+          NAME=$(xcrun simctl list devices --json \
+            | jq -r --arg u "$UDID" '.devices | to_entries[].value[] | select(.udid == $u) | .name')
+          echo "Using simulator: $NAME ($UDID) on $RUNTIME"
+          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+
+      - name: Boot the simulator
+        shell: bash
+        run: |
+          set -euo pipefail
+          xcrun simctl boot "${{ steps.sim.outputs.udid }}" || true
+          xcrun simctl bootstatus "${{ steps.sim.outputs.udid }}" -b
+
+      - name: Install the app
+        shell: bash
+        run: |
+          set -euo pipefail
+          APP_PATH=$(find build/ios-sim-derived/Build/Products/Debug-iphonesimulator -maxdepth 1 -name "*.app" -print -quit)
+          if [ -z "$APP_PATH" ]; then
+            echo "No .app produced; see ios-launch-build.log" >&2
+            find build/ios-sim-derived -maxdepth 5 -name "*.app" -print 2>/dev/null >&2 || true
+            exit 1
+          fi
+          echo "Installing $APP_PATH"
+          xcrun simctl install "${{ steps.sim.outputs.udid }}" "$APP_PATH"
+
+      # Launch the app and confirm it is still alive after a startup window. We deliberately do
+      # not depend on GNU `timeout` (macOS runners do not ship it by default): instead we keep
+      # `simctl launch --console-pty` in the background (it stays alive exactly while the app is
+      # alive) and poll that wrapper's liveness for OBSERVE_SECONDS. A Kotlin/Native startup
+      # `abort()`/terminate ends it within a second or two, so surviving the whole window means
+      # the app reached its first frame. The console is teed to a log to capture a crash's stderr.
+      - name: Launch and watch the app for a startup crash
+        shell: bash
+        env:
+          BID: com.yunfie.illustia
+          OBSERVE_SECONDS: "45"
+        run: |
+          set -uo pipefail
+          UDID="${{ steps.sim.outputs.udid }}"
+          LOG=ios-launch.log
+          : > "$LOG"
+
+          # `--console-pty` streams the app's stdout/stderr and, critically, `simctl` blocks until
+          # the app exits — so while this background wrapper is alive, the app is alive. Run it in
+          # the background; `--terminate-running-process` makes this launch deterministic.
+          xcrun simctl launch --console-pty --terminate-running-process "$UDID" "$BID" > "$LOG" 2>&1 &
+          launch_pid=$!
+
+          # A Kotlin/Native startup abort()/terminate kills the app (and thus ends the wrapper)
+          # within a couple of seconds. If the wrapper is still alive after the whole observation
+          # window, the app reached its first frame and stayed up.
+          crashed=0
+          for i in $(seq 1 "$OBSERVE_SECONDS"); do
+            if ! kill -0 "$launch_pid" 2>/dev/null; then
+              crashed=1
+              break
+            fi
+            sleep 1
+          done
+
+          echo "----- simctl launch output -----"
+          cat "$LOG"
+          echo "--------------------------------"
+
+          if [ "$crashed" -eq 0 ]; then
+            echo "App stayed alive for ${OBSERVE_SECONDS}s — launch OK."
+            xcrun simctl terminate "$UDID" "$BID" || true
+            wait "$launch_pid" 2>/dev/null || true
+            exit 0
+          fi
+
+          echo "App exited before the ${OBSERVE_SECONDS}s window closed — startup crash." >&2
+          wait "$launch_pid" 2>/dev/null || true
+          # Pull the crash report + recent syslog so the failure is actionable.
+          xcrun simctl spawn "$UDID" log show --last 2m --predicate 'process == "iosApp"' > ios-launch-syslog.log 2>/dev/null || true
+          exit 1
+
+      - name: Upload launch logs
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: ios-launch-logs
+          path: |
+            ios-launch-build.log
+            ios-launch.log
+            ios-launch-syslog.log
+          retention-days: 3
+          if-no-files-found: ignore

@@ -36,7 +36,7 @@ import kotlinx.coroutines.launch
 import platform.UIKit.UIViewController
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.SnackbarHostState
-import kotlin.native.ExperimentalNativeApi
+import kotlin.experimental.ExperimentalNativeApi
 import kotlin.native.setUnhandledExceptionHook
 
 /**
