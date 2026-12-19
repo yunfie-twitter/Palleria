@@ -166,11 +166,9 @@ fun MainViewController(): UIViewController {
                 scope.cancel()
             }
         }
-        try {
-            App(viewModel, deps)
-        } catch (error: Throwable) {
-            IosAppLogger.warn("Startup", "Composition threw", error)
-            throw error
-        }
+        // Compose は composition 中の例外を握りつぶし "Error was captured in composition." とだけ
+        // 出すため、ここは try/catch できない（コンパイラが禁止）。代わりに起動段階のマーカーで
+        // どこまで進んだかをログに残し、例外は setUnhandledExceptionHook 側で拾う。
+        App(viewModel, deps)
     }
 }
