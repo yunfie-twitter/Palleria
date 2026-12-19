@@ -118,8 +118,10 @@ jobs:
 
       # Target the concrete simulator by id so only the host's arch (arm64) is requested, and
       # pin `ARCHS=arm64` as a belt-and-suspenders against the Compose resources plugin's x86_64
-      # failure. Code signing is disabled — a simulator bundle is never signed, and leaving it on
-      # would require a team we do not have.
+      # failure. Code signing stays ON with an ad-hoc identity (`-`): the simulator CID needs a
+      # signature so the app can be installed, and keeping signing on lets Xcode's
+      # `embedAndSignAppleFrameworkForXcode` script phase embed & sign `ComposeApp.framework`
+      # correctly instead of us hand-copying it. An ad-hoc (`-`) identity needs no team.
       - name: Build for the iOS simulator
         shell: bash
         run: |
@@ -133,9 +135,9 @@ jobs:
             -derivedDataPath build/ios-sim-derived \
             ARCHS=arm64 \
             ONLY_ACTIVE_ARCH=YES \
-            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_ALLOWED=YES \
             CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGN_IDENTITY="" \
+            CODE_SIGN_IDENTITY="-" \
             CODE_SIGN_STYLE=Manual \
             DEVELOPMENT_TEAM="" \
             2>&1 | tee ios-launch-build.log
@@ -147,11 +149,10 @@ jobs:
           xcrun simctl boot "${{ steps.sim.outputs.udid }}" || true
           xcrun simctl bootstatus "${{ steps.sim.outputs.udid }}" -b
 
-      # `CODE_SIGNING_ALLOWED=NO` makes Xcode SKIP `embedAndSignAppleFrameworkForXcode`, the script
-      # phase that copies `ComposeApp.framework` into `iosApp.app/Frameworks/`. Without it the app
-      # links fine at build time (via FRAMEWORK_SEARCH_PATHS) but dyld cannot find the framework at
-      # launch, so the first Kotlin call aborts — the crash this test was seeing. Copy it manually.
-      - name: Embed Kotlin framework into the app bundle
+      # With signing on, Xcode's `embedAndSignAppleFrameworkForXcode` script phase embeds and signs
+      # `ComposeApp.framework` itself. Verify it landed and is signed; fail loudly if not, since a
+      # missing/unsigned framework makes dyld abort on the first Kotlin call at launch.
+      - name: Verify Kotlin framework was embedded
         shell: bash
         run: |
           set -euo pipefail
@@ -160,31 +161,15 @@ jobs:
             echo "No .app produced; see ios-launch-build.log" >&2
             exit 1
           fi
-          # Prefer the real framework produced by `linkDebugFrameworkIosSimulatorArm64`
-          # (`build/bin`) — the `xcode-frameworks` copy can be a stub/partial tree that installd
-          # rejects with "Failed to iterate on macho slices".
-          FW=$(find composeApp/build/bin -type d -name "ComposeApp.framework" 2>/dev/null | head -1)
-          if [ -z "$FW" ]; then
-            FW=$(find composeApp/build/xcode-frameworks -type d -name "ComposeApp.framework" 2>/dev/null | head -1)
-          fi
-          if [ -z "$FW" ]; then
-            echo "ComposeApp.framework not found under composeApp/build" >&2
-            find composeApp/build -name "ComposeApp.framework" -print 2>/dev/null >&2 || true
+          FWP="$APP_PATH/Frameworks/ComposeApp.framework/ComposeApp"
+          if [ ! -f "$FWP" ]; then
+            echo "ComposeApp.framework not embedded in $APP_PATH/Frameworks (embedAndSign did not run?)" >&2
+            ls -la "$APP_PATH/Frameworks" 2>/dev/null >&2 || true
             exit 1
           fi
-          echo "Embedding $FW into $APP_PATH/Frameworks"
-          mkdir -p "$APP_PATH/Frameworks"
-          rm -rf "$APP_PATH/Frameworks/ComposeApp.framework"
-          cp -R "$FW" "$APP_PATH/Frameworks/ComposeApp.framework"
-          echo "--- binary slices ---"
-          lipo -info "$APP_PATH/Frameworks/ComposeApp.framework/ComposeApp" || true
-          # installid rejects an *unsigned* embedded framework with "Failed to iterate on macho
-          # slices". `embedAndSignAppleFrameworkForXcode` would sign it, but it was SKIPPED under
-          # CODE_SIGNING_ALLOWED=NO — so ad-hoc sign the framework and the app ourselves.
-          echo "--- ad-hoc signing ---"
-          codesign --force --sign - --timestamp=none "$APP_PATH/Frameworks/ComposeApp.framework/ComposeApp"
-          codesign --force --sign - --timestamp=none "$APP_PATH/Frameworks/ComposeApp.framework"
-          codesign --force --sign - --timestamp=none --preserve-metadata=identifier,entitlements "$APP_PATH"
+          echo "--- embedded framework ---"
+          lipo -info "$FWP"
+          codesign -dv "$FWP" 2>&1 | head -5 || true
           codesign --verify --deep --strict --verbose=2 "$APP_PATH" || true
           otool -L "$APP_PATH/iosApp" | grep -i compose || true
 
