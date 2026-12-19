@@ -44,6 +44,7 @@ import platform.Foundation.NSDocumentDirectory
 import platform.Foundation.NSSearchPathForDirectoriesInDomains
 import platform.Foundation.NSUserDomainMask
 import platform.Foundation.NSData
+import platform.Foundation.NSString
 import platform.Foundation.dataWithContentsOfFile
 import platform.Foundation.getBytes
 import platform.Foundation.writeToFile
@@ -65,14 +66,24 @@ import kotlin.native.setUnhandledExceptionHook
 private fun traceStartup(stage: String) {
     IosAppLogger.warn("Startup", stage)
     runCatching {
-        val dir =
-            NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, true)
-                .firstOrNull() as? String ?: return@runCatching
+        val list = NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, true)
+        val dir = (list.firstOrNull() as? NSString)?.toString() ?: return@runCatching
         val path = "$dir/startup-trace.log"
         val existing = readBytesFromFile(path) ?: ByteArray(0)
         val merged = existing + (stage + "\n").encodeToByteArray()
         merged.toNSData().writeToFile(path, atomically = true)
     }
+}
+
+/**
+ * 起動境界の切り分け用プローブ。Swift から `MainViewController()` の直前に呼ぶ。
+ *
+ * これがファイルを残せば Kotlin 側のエントリは動いており、クラッシュは
+ * `MainViewController()` 本体内。残らなければフレームワーク初期化の段階。
+ */
+fun startupProbe(): String {
+    traceStartup("probe: kotlin entry reached")
+    return "ok"
 }
 
 private fun readBytesFromFile(path: String): ByteArray? {
@@ -188,12 +199,14 @@ fun App(
  */
 @OptIn(ExperimentalNativeApi::class)
 fun MainViewController(): UIViewController {
+    traceStartup("mainvc: entered (before hook)")
     // 未捕捉例外がどこで出ても、terminate される直前に本当の型とメッセージを NSLog へ出す。
     // 起動直後のクラッシュはスタックに Kotlin のフレーム名が無く（シンボル未解決）、原因の
     // 特定にこれが要る。フックは既定の terminate 挙動を置き換えてログだけ残す。
     setUnhandledExceptionHook { error ->
         IosAppLogger.warn("Unhandled", "Fatal Kotlin exception at startup", error)
     }
+    traceStartup("mainvc: hook installed")
     // 起動直後の `Dispatchers.Default` コルーチンで例外が出ると、Kotlin/Native は未捕捉例外として
     // `abort()` し、アプリが起動と同時に落ちる。`SupervisorJob` は兄弟のキャンセルを防ぐだけで、
     // 未捕捉例外は既定で terminate に回る。ここでハンドラを付け、ログに残して生存させる。

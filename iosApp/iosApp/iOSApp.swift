@@ -41,6 +41,9 @@ struct iOSApp: App {
 struct ComposeView: UIViewControllerRepresentable {
     func makeUIViewController(context: Context) -> UIViewController {
         traceSwift("makeUIViewController: entering")
+        // Prove the Kotlin framework entry runs at all before constructing the real VC.
+        let probe = MainViewControllerKt.startupProbe()
+        traceSwift("makeUIViewController: probe returned \(probe)")
         let controller = MainViewControllerKt.MainViewController()
         traceSwift("makeUIViewController: returned Kotlin VC")
         return controller
