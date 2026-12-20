@@ -24,8 +24,10 @@ import com.yunfie.illustia.ui.app.AppRoute
 import com.yunfie.illustia.ui.app.DetailEntrySnapshot
 import com.yunfie.illustia.ui.app.IllustiaAppStateBundle
 import com.yunfie.illustia.ui.app.LocalAppHostServices
+import com.yunfie.illustia.ui.app.LocalTabUiState
 import com.yunfie.illustia.ui.app.RootScaffold
 import com.yunfie.illustia.ui.app.SearchEntrySnapshot
+import com.yunfie.illustia.ui.app.TabUiState
 import com.yunfie.illustia.ui.app.mainTabs
 import com.yunfie.illustia.ui.app.startupTabFor
 import com.yunfie.illustia.ui.app.visibleTabs
@@ -139,9 +141,13 @@ fun App(
 
     val hostServices = rememberIosAppHostServices(deps)
     val platformScreens = rememberIosAppPlatformScreens(deps)
+    val tabUiState = remember { TabUiState() }
 
     MaterialTheme {
-        CompositionLocalProvider(LocalAppHostServices provides hostServices) {
+        CompositionLocalProvider(
+            LocalAppHostServices provides hostServices,
+            LocalTabUiState provides tabUiState,
+        ) {
             RootScaffold(
                 appState = appState,
                 viewModel = viewModel,
