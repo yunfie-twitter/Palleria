@@ -1,5 +1,3 @@
-@file:OptIn(ExperimentalForeignApi::class, BetaInteropApi::class)
-
 package com.yunfie.illustia
 
 import androidx.compose.foundation.Image
@@ -14,27 +12,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.layout.ContentScale
-import kotlinx.cinterop.BetaInteropApi
-import kotlinx.cinterop.ExperimentalForeignApi
-import kotlinx.cinterop.addressOf
-import kotlinx.cinterop.usePinned
+import com.yunfie.illustia.platform.fetchIosImageBytes
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import platform.Foundation.NSData
-import platform.Foundation.NSURL
-import platform.Foundation.getBytes
 import org.jetbrains.skia.Image as SkiaImage
 
 /**
  * iOS 用のネットワーク画像ローダ。
  *
  * Android は Coil に任せているが、iOS には共有できる画像ローダが無いため、
- * `NSURLSession`（標準の URL キャッシュが効く）で取得し、Skia でデコードして
- * [ImageBitmap] にする最小実装を置く。共有 UI は `LocalPixivImageRenderer` 等の
- * 契約越しにこれを使う。
+ * `shared` の Ktor（Darwin）でバイトを取得し、Skia でデコードして [ImageBitmap] に
+ * する最小実装を置く。共有 UI は `LocalPixivImageRenderer` 等の契約越しに使う。
  */
 internal object IosImageLoader {
     private val cache = mutableMapOf<String, ImageBitmap>()
@@ -44,7 +35,7 @@ internal object IosImageLoader {
 
     suspend fun load(url: String): ImageBitmap {
         cached(url)?.let { return it }
-        val bytes = withContext(Dispatchers.Default) { fetchBytes(url) }
+        val bytes = fetchIosImageBytes(url)
         return withContext(Dispatchers.Default) {
             SkiaImage.makeFromEncoded(bytes).toComposeImageBitmap().also { cache[url] = it }
         }
@@ -54,22 +45,6 @@ internal object IosImageLoader {
         if (cached(url) != null) return
         prefetchScope.launch { runCatching { load(url) } }
     }
-
-    // NSURLSession の完了ハンドラ付きオーバーロードは cinterop の解決が環境で揺れるため、
-    // 標準の同期 API を Dispatchers.Default 上で呼ぶ。NSURLCache 経由で HTTP キャッシュも効く。
-    private fun fetchBytes(url: String): ByteArray {
-        val nsUrl = NSURL.URLWithString(url) ?: throw IllegalArgumentException("invalid url: $url")
-        val data = NSData.dataWithContentsOfURL(nsUrl) ?: throw RuntimeException("empty response for $url")
-        return data.toByteArray()
-    }
-}
-
-private fun NSData.toByteArray(): ByteArray {
-    val size = length.toInt()
-    if (size == 0) return ByteArray(0)
-    val out = ByteArray(size)
-    out.usePinned { pinned -> getBytes(pinned.addressOf(0), length = length) }
-    return out
 }
 
 /**
