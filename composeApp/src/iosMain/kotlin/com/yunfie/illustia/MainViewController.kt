@@ -2,25 +2,33 @@
 
 package com.yunfie.illustia
 
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.window.ComposeUIViewController
 import androidx.navigation3.runtime.NavKey
+import com.yunfie.illustia.data.RequestErrorStrings
+import com.yunfie.illustia.platform.AppStrings
 import com.yunfie.illustia.platform.ComposeStringProvider
 import com.yunfie.illustia.platform.IosAppLogger
+import com.yunfie.illustia.platform.LocalStringProvider
 import com.yunfie.illustia.ui.app.AppRoute
+import com.yunfie.illustia.ui.app.AppTab
 import com.yunfie.illustia.ui.app.DetailEntrySnapshot
 import com.yunfie.illustia.ui.app.IllustiaAppStateBundle
 import com.yunfie.illustia.ui.app.LocalAppHostServices
@@ -31,29 +39,44 @@ import com.yunfie.illustia.ui.app.TabUiState
 import com.yunfie.illustia.ui.app.mainTabs
 import com.yunfie.illustia.ui.app.startupTabFor
 import com.yunfie.illustia.ui.app.visibleTabs
-import kotlinx.coroutines.CoroutineExceptionHandler
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
-import kotlinx.coroutines.launch
+import com.yunfie.illustia.ui.components.ArtworkCardPreferences
+import com.yunfie.illustia.ui.components.AvatarImageRenderer
+import com.yunfie.illustia.ui.components.BookmarkHeartButton
+import com.yunfie.illustia.ui.components.IllustCardBookmarkButtonRenderer
+import com.yunfie.illustia.ui.components.LocalArtworkCardPreferences
+import com.yunfie.illustia.ui.components.LocalAvatarImageRenderer
+import com.yunfie.illustia.ui.components.LocalBottomSheetBackgroundColor
+import com.yunfie.illustia.ui.components.LocalIllustCardBookmarkButtonRenderer
+import com.yunfie.illustia.ui.components.LocalPixivImageProxyBaseUrl
+import com.yunfie.illustia.ui.components.LocalPixivImageRenderer
+import com.yunfie.illustia.ui.components.LocalPixivPrefetchRenderer
+import com.yunfie.illustia.ui.components.PixivImageRenderer
+import com.yunfie.illustia.ui.components.PixivPrefetchRenderer
 import kotlinx.cinterop.BetaInteropApi
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.convert
 import kotlinx.cinterop.usePinned
+import kotlinx.coroutines.CoroutineExceptionHandler
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import platform.Foundation.NSData
 import platform.Foundation.NSDocumentDirectory
 import platform.Foundation.NSSearchPathForDirectoriesInDomains
-import platform.Foundation.NSUserDomainMask
-import platform.Foundation.NSData
 import platform.Foundation.NSString
+import platform.Foundation.NSUserDomainMask
+import platform.Foundation.create
 import platform.Foundation.dataWithContentsOfFile
 import platform.Foundation.getBytes
 import platform.Foundation.writeToFile
-import platform.Foundation.create
 import platform.UIKit.UIViewController
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.SnackbarHostState
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import kotlin.experimental.ExperimentalNativeApi
 import kotlin.native.setUnhandledExceptionHook
 
@@ -104,7 +127,6 @@ private fun ByteArray.toNSData(): NSData {
     }
 }
 
-
 /**
  * iOS アプリのルート画面。
  *
@@ -118,15 +140,16 @@ fun App(
     deps: IosViewModelDeps,
 ) {
     val state by viewModel.uiState.collectAsState()
+    val settings = state.settings
     val appState = IllustiaAppStateBundle(state)
-    val tabs = remember(state.settings.shortsFeedEnabled, state.settings.navigationOrder) { mainTabs(state.settings) }
+    val tabs = remember(settings.shortsFeedEnabled, settings.navigationOrder) { mainTabs(settings) }
     val visibleTabs =
         remember(
-            state.settings.shortsFeedEnabled,
-            state.settings.navigationOrder,
-            state.settings.hiddenNavigationTabs,
-        ) { visibleTabs(state.settings) }
-    val initialTab = remember(state.settings.startupScreen, tabs) { startupTabFor(state.settings.startupScreen, tabs) }
+            settings.shortsFeedEnabled,
+            settings.navigationOrder,
+            settings.hiddenNavigationTabs,
+        ) { visibleTabs(settings) }
+    val initialTab = remember(settings.startupScreen, tabs) { startupTabFor(settings.startupScreen, tabs) }
     val pagerState = rememberPagerState { tabs.size }
     val backStack = remember { mutableStateListOf<NavKey>(AppRoute.Main) }
     var selectedTab by remember { mutableStateOf(initialTab) }
@@ -136,17 +159,152 @@ fun App(
     val detailSnapshots = remember { mutableStateMapOf<Long, DetailEntrySnapshot>() }
     val searchSnapshots = remember { mutableStateMapOf<String, SearchEntrySnapshot>() }
     var showTokenLogin by remember { mutableStateOf(false) }
-    val selectedWatchlistSeriesIds = remember { mutableStateListOf<Long>() }
+    val selectedWatchlistSeriesIds = viewModel.selectedWatchlistSeriesIds
     var selectedCommentTarget by remember { mutableStateOf<Pair<Long, com.yunfie.illustia.data.pixiv.CommentArtworkType>?>(null) }
+    val searchFocusRequest = remember { mutableIntStateOf(0) }
+    val viewerRefreshRequest = remember { mutableIntStateOf(0) }
+    val coroutineScope = rememberCoroutineScope()
 
     val hostServices = rememberIosAppHostServices(deps)
     val platformScreens = rememberIosAppPlatformScreens(deps)
     val tabUiState = remember { TabUiState() }
 
+    // 文言プロバイダを共有 UI（非 Composable の AppStrings 経由も含む）へ一度だけ配線する。
+    LaunchedEffect(deps) {
+        AppStrings.install(deps.strings)
+        RequestErrorStrings.install(deps.strings)
+    }
+
+    fun navigate(route: AppRoute) {
+        if (backStack.lastOrNull() != route) backStack.add(route)
+    }
+
+    fun popRoute() {
+        if (selectedCommentTarget != null) {
+            selectedCommentTarget = null
+        } else if (backStack.size > 1) {
+            backStack.removeAt(backStack.lastIndex)
+        }
+    }
+
+    // 未ログインなら Onboarding（ログイン/トークン入力）へ、ログイン済みなら Main へ寄せる。
+    // Android の IllustiaAppRoot と同じ挙動。
+    LaunchedEffect(state.settingsLoaded, settings.refreshToken) {
+        if (!state.settingsLoaded) return@LaunchedEffect
+        if (settings.refreshToken.isNotBlank()) {
+            delay(120)
+            viewModel.loadInitialHomeIfNeeded()
+            if (backStack.lastOrNull() == AppRoute.Onboarding) {
+                backStack.clear()
+                backStack.add(AppRoute.Main)
+                selectedWatchlistSeriesIds.clear()
+                viewModel.clearDetailSnapshots()
+            }
+        } else {
+            backStack.clear()
+            backStack.add(AppRoute.Onboarding)
+            selectedWatchlistSeriesIds.clear()
+            viewModel.clearDetailSnapshots()
+        }
+    }
+
+    // ViewModel からのナビゲーション要求（設定を開く・ログイン方法を選ぶ等）を受けて遷移する。
+    LaunchedEffect(viewModel) {
+        viewModel.navigationRequests.collect { request -> navigate(request.toRoute()) }
+    }
+
+    val artworkCardPreferences =
+        remember(
+            settings.showCardTitle,
+            settings.showCardArtist,
+            settings.showCardTags,
+            settings.showCardBookmarkCount,
+            settings.showAiBadge,
+            settings.showR18Badge,
+            settings.showRelatedR18,
+            settings.showCardBookmarkButton,
+            settings.doubleTapToBookmark,
+        ) {
+            ArtworkCardPreferences(
+                showTitle = settings.showCardTitle,
+                showArtist = settings.showCardArtist,
+                showTags = settings.showCardTags,
+                showBookmarkCount = settings.showCardBookmarkCount,
+                showAiBadge = settings.showAiBadge,
+                showR18Badge = settings.showR18Badge,
+                showRelatedR18 = settings.showRelatedR18,
+                showBookmarkButton = settings.showCardBookmarkButton,
+                doubleTapToBookmark = settings.doubleTapToBookmark,
+            )
+        }
+
     MaterialTheme {
         CompositionLocalProvider(
             LocalAppHostServices provides hostServices,
             LocalTabUiState provides tabUiState,
+            LocalStringProvider provides deps.strings,
+            LocalPixivImageProxyBaseUrl provides settings.pixivImageProxyBaseUrl,
+            LocalBottomSheetBackgroundColor provides MiuixTheme.colorScheme.surfaceContainerHigh,
+            LocalArtworkCardPreferences provides artworkCardPreferences,
+            LocalPixivImageRenderer provides
+                PixivImageRenderer { spec ->
+                    IosRemoteImage(
+                        url = spec.url,
+                        contentDescription = spec.contentDescription,
+                        contentScale = spec.contentScale,
+                        modifier = spec.modifier,
+                        retryToken = spec.retryToken,
+                        onSuccess = spec.onSuccess,
+                        onError = spec.onError,
+                        onLoadingStateChanged = spec.onLoadingStateChanged,
+                    )
+                },
+            LocalPixivPrefetchRenderer provides
+                object : PixivPrefetchRenderer {
+                    @Composable
+                    override fun Prefetch(
+                        urls: List<String>,
+                        limit: Int,
+                    ) {
+                        LaunchedEffect(urls) {
+                            urls.take(limit).forEach { IosImageLoader.prefetch(it) }
+                        }
+                    }
+                },
+            LocalAvatarImageRenderer provides
+                AvatarImageRenderer { url, contentDescription, modifier, _ ->
+                    IosRemoteImage(
+                        url = url,
+                        contentDescription = contentDescription,
+                        contentScale = ContentScale.Crop,
+                        modifier = modifier,
+                        retryToken = 0,
+                        onSuccess = null,
+                        onError = null,
+                        onLoadingStateChanged = null,
+                    )
+                },
+            LocalIllustCardBookmarkButtonRenderer provides
+                object : IllustCardBookmarkButtonRenderer {
+                    @Composable
+                    override fun Render(
+                        isBookmarked: Boolean,
+                        onClick: () -> Unit,
+                        modifier: Modifier,
+                        onLongClick: (() -> Unit)?,
+                        size: Dp,
+                        iconSize: Dp,
+                    ) {
+                        BookmarkHeartButton(
+                            isBookmarked = isBookmarked,
+                            onClick = onClick,
+                            modifier = modifier,
+                            onLongClick = onLongClick,
+                            size = size,
+                            iconSize = iconSize,
+                        )
+                    }
+                },
         ) {
             RootScaffold(
                 appState = appState,
@@ -179,16 +337,24 @@ fun App(
                 },
                 selectedCommentTarget = selectedCommentTarget,
                 onSelectedCommentTargetChange = { selectedCommentTarget = it },
-                searchFocusRequest = 0,
-                onSearchFocusHandled = {},
-                viewerRefreshRequest = 0,
+                searchFocusRequest = searchFocusRequest.intValue,
+                onSearchFocusHandled = { searchFocusRequest.intValue = 0 },
+                viewerRefreshRequest = viewerRefreshRequest.intValue,
                 snackbarHostState = snackbarHostState,
                 isDesktopDevice = false,
-                onNavigate = { route -> backStack.add(route) },
-                onPopRoute = { if (backStack.size > 1) backStack.removeAt(backStack.lastIndex) },
-                onSearchTag = { word -> backStack.add(AppRoute.TagSearch(word)) },
+                onNavigate = { route -> navigate(route) },
+                onPopRoute = { popRoute() },
+                onSearchTag = { word -> navigate(AppRoute.TagSearch(word)) },
                 onTabSelected = { index, tab ->
-                    selectedTab = tab
+                    if (selectedTab == tab && pagerState.currentPage == index) {
+                        tabUiState.requestScrollToTop(tab)
+                    } else {
+                        selectedTab = tab
+                        coroutineScope.launch {
+                            pagerState.animateScrollToPage(index)
+                        }
+                        if (tab == AppTab.Bookmarks) viewModel.refreshBookmarks()
+                    }
                     if (index !in visitedTabs.value) visitedTabs.value = visitedTabs.value + index
                 },
                 onNavigateRailTab = { tab, index ->
@@ -199,6 +365,42 @@ fun App(
         }
     }
 }
+
+/** ViewModel からのナビゲーション要求を画面ルートへ対応づける。Android と同じ対応。 */
+private fun com.yunfie.illustia.IllustiaNavigationRequest.toRoute(): AppRoute =
+    when (this) {
+        com.yunfie.illustia.IllustiaNavigationRequest.Settings -> AppRoute.Settings
+        com.yunfie.illustia.IllustiaNavigationRequest.GeneralSettings -> AppRoute.GeneralSettings
+        com.yunfie.illustia.IllustiaNavigationRequest.ImageSettings -> AppRoute.ImageSettings
+        com.yunfie.illustia.IllustiaNavigationRequest.BookmarkSettings -> AppRoute.BookmarkSettings
+        com.yunfie.illustia.IllustiaNavigationRequest.AccountSettings -> AppRoute.AccountSettings
+        com.yunfie.illustia.IllustiaNavigationRequest.AccountLoginMethod -> AppRoute.AccountLoginMethod
+        com.yunfie.illustia.IllustiaNavigationRequest.DataSettings -> AppRoute.DataSettings
+        com.yunfie.illustia.IllustiaNavigationRequest.ViewHistory -> AppRoute.ViewHistory
+        com.yunfie.illustia.IllustiaNavigationRequest.Notifications -> AppRoute.Notifications
+        com.yunfie.illustia.IllustiaNavigationRequest.MuteSettings -> AppRoute.MuteSettings
+        com.yunfie.illustia.IllustiaNavigationRequest.AppData -> AppRoute.AppData
+        com.yunfie.illustia.IllustiaNavigationRequest.DownloadQueue -> AppRoute.DownloadQueue
+        com.yunfie.illustia.IllustiaNavigationRequest.OfflineLibrary -> AppRoute.OfflineLibrary
+        com.yunfie.illustia.IllustiaNavigationRequest.SavedIllustViewer -> AppRoute.SavedIllustViewer
+        com.yunfie.illustia.IllustiaNavigationRequest.About -> AppRoute.About
+        com.yunfie.illustia.IllustiaNavigationRequest.FavoriteTags -> AppRoute.FavoriteTags
+        com.yunfie.illustia.IllustiaNavigationRequest.AppLockSetup -> AppRoute.AppLockSetup
+        com.yunfie.illustia.IllustiaNavigationRequest.AppLockPinEntry -> AppRoute.AppLockPinEntry
+        com.yunfie.illustia.IllustiaNavigationRequest.PrivacyModeSettings -> AppRoute.PrivacyModeSettings
+        com.yunfie.illustia.IllustiaNavigationRequest.FeatureFlags -> AppRoute.FeatureFlags
+        com.yunfie.illustia.IllustiaNavigationRequest.UpdateSettings -> AppRoute.UpdateSettings
+        com.yunfie.illustia.IllustiaNavigationRequest.DiscordSettings -> AppRoute.DiscordSettings
+        com.yunfie.illustia.IllustiaNavigationRequest.DiscordLogin -> AppRoute.DiscordLogin
+        com.yunfie.illustia.IllustiaNavigationRequest.WallpaperPlaylistSettings -> AppRoute.WallpaperPlaylistSettings
+        com.yunfie.illustia.IllustiaNavigationRequest.NavigationSettings -> AppRoute.NavigationSettings
+        com.yunfie.illustia.IllustiaNavigationRequest.CardCustomizationSettings -> AppRoute.CardCustomizationSettings
+        com.yunfie.illustia.IllustiaNavigationRequest.DetailSectionSettings -> AppRoute.DetailSectionSettings
+        com.yunfie.illustia.IllustiaNavigationRequest.DownloadSettings -> AppRoute.DownloadSettings
+        com.yunfie.illustia.IllustiaNavigationRequest.NetworkSettings -> AppRoute.NetworkSettings
+        com.yunfie.illustia.IllustiaNavigationRequest.InternalProxySettings -> AppRoute.InternalProxySettings
+        com.yunfie.illustia.IllustiaNavigationRequest.Novels -> AppRoute.NovelList
+    }
 
 /**
  * Swift から呼ばれるエントリ。`MainViewControllerKt.MainViewController()` として公開される。

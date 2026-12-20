@@ -34,6 +34,7 @@ import platform.Foundation.NSLog
 import platform.Foundation.NSNumber
 import platform.Foundation.NSProcessInfo
 import platform.Foundation.NSSearchPathForDirectoriesInDomains
+import platform.Foundation.NSString
 import platform.Foundation.NSTemporaryDirectory
 import platform.Foundation.NSThread
 import platform.Foundation.NSURL
@@ -69,16 +70,20 @@ object IosAppLogger : AppLogger {
         // being boxed as `id` in the va_list, which is NOT guaranteed on Kotlin/Native for
         // arm64e/simulator: the format machinery calls -respondsToSelector: on a bogus pointer
         // and the process dies with EXC_BAD_ACCESS (SIGSEGV) before the first log line — the
-        // startup crash we were chasing. Format into one Kotlin string and hand NSLog a single
-        // C string via `%s`, which is ABI-safe for varargs.
-        val line = buildString {
-            append(tag); append(": "); append(message)
-            if (throwable != null) { append(' '); append(throwable.toString()) }
-        }
-        val bytes = line.encodeToByteArray() + 0.toByte()
-        bytes.usePinned { pinned ->
-            NSLog("%s", pinned.addressOf(0))
-        }
+        // startup crash we were chasing. And passing raw UTF-8 bytes via `%s` leaks mojibake
+        // because the console decodes as Latin-1. Build one Kotlin string, wrap it in a real
+        // NSString (a genuine `id`), and hand that to `%@`. This is both ABI-safe and UTF-8-safe.
+        val line =
+            buildString {
+                append(tag)
+                append(": ")
+                append(message)
+                if (throwable != null) {
+                    append(' ')
+                    append(throwable.toString())
+                }
+            }
+        NSLog("%@", line as NSString)
     }
 }
 
