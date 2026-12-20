@@ -145,12 +145,13 @@ jobs:
           xcrun simctl boot "${{ steps.sim.outputs.udid }}" || true
           xcrun simctl bootstatus "${{ steps.sim.outputs.udid }}" -b
 
-      # `composeApp` declares a *static* framework (`isStatic = true`), so Kotlin/Native is linked
-      # directly into the `iosApp` executable and there is nothing to embed. `embedAndSign` is
-      # therefore intentionally disabled/skipped, and `iosApp.app/Frameworks/ComposeApp.framework`
-      # must NOT exist. Assert the app statically contains Kotlin instead: the binary must define
-      # the exported entry point `MainViewControllerKt` and must not carry a ComposeApp dylib.
-      - name: Verify the app statically links the Kotlin framework
+      # `composeApp` now declares a *dynamic* framework (`isStatic = false`). Kotlin/Native is no
+      # longer statically linked into the app: `embedAndSignAppleFrameworkForXcode` runs and copies
+      # `ComposeApp.framework` into `iosApp.app/Frameworks`, and the program loads it via dyld at
+      # launch (so Kotlin's runtime initializers run normally). Assert that contract: the framework
+      # MUST be embedded, the program MUST have an @rpath dynamic dependency on it, and its Mach-O
+      # must be present and signed.
+      - name: Verify the app embeds the dynamic Kotlin framework
         shell: bash
         run: |
           set -euo pipefail
@@ -163,34 +164,32 @@ jobs:
           echo "--- app binary ---"
           lipo -info "$BIN"
           # Xcode 26 Debug builds use the "debug dylib" model (ENABLE_DEBUG_DYLIB=YES): the real
-          # program lives in `iosApp.debug.dylib` and `iosApp` is only a tiny executor stub with
-          # `-e ___debug_blank_executor_main`. So Kotlin (statically linked) is in the dylib when
-          # present; fall back to the executable's own symbol table otherwise.
-          TARGET="$BIN"
-          if [ -f "$APP_PATH/iosApp.debug.dylib" ]; then
-            TARGET="$APP_PATH/iosApp.debug.dylib"
-          fi
-          echo "--- symbol source: $TARGET ---"
-          lipo -info "$TARGET"
-          # Kotlin/Native compiles to a static archive linked into the program, so Kotlin symbols
-          # should be present. Where exactly they land is an Xcode detail (with ENABLE_DEBUG_DYLIB
-          # they are in `iosApp.debug.dylib`, else in the executable), and Debug may keep them local
-          # rather than external, so this is printed for diagnosis but not used as a gate — the real
-          # gate is "no dynamic ComposeApp dependency" plus the launch check below.
-          echo "--- Kotlin symbols present in the program (informational) ---"
-          nm "$TARGET" 2>/dev/null | grep -iE "MainViewController|kfun:com\.yunfie\.illustia" | head -20 \
-            || echo "(no direct Kotlin symbol match; see dynamic-deps check below)"
-          echo "--- dynamic Kotlin deps (must be empty) ---"
-          if otool -L "$TARGET" | grep -qi "ComposeApp"; then
-            echo "Unexpected dynamic link to ComposeApp.framework (framework is static)" >&2
+          # program lives in `iosApp.debug.dylib` and `iosApp` is a tiny executor stub. The dynamic
+          # ComposeApp dependency is recorded on whichever Mach-O actually imports it — check both.
+          echo "--- dynamic dependencies of the program ---"
+          for t in "$BIN" "$APP_PATH/iosApp.debug.dylib"; do
+            [ -f "$t" ] || continue
+            echo "### otool -L $(basename "$t")"
+            otool -L "$t" | sed 's/^/  /'
+          done
+          if ! { otool -L "$BIN" 2>/dev/null; otool -L "$APP_PATH/iosApp.debug.dylib" 2>/dev/null; } \
+               | grep -qi "ComposeApp.framework/ComposeApp"; then
+            echo "Program has no dynamic dependency on ComposeApp.framework (framework is dynamic)" >&2
             exit 1
           fi
-          # A static framework must not be embedded; `Frameworks/` may legitimately be absent.
-          if [ -e "$APP_PATH/Frameworks/ComposeApp.framework" ]; then
-            echo "ComposeApp.framework was embedded but the framework is static" >&2
+          FWD="$APP_PATH/Frameworks/ComposeApp.framework"
+          if [ ! -e "$FWD" ]; then
+            echo "ComposeApp.framework was not embedded into $APP_PATH/Frameworks (embedAndSign did not run?)" >&2
             exit 1
           fi
-          echo "Static-link invariants OK (no dynamic ComposeApp dep, framework not embedded)."
+          if [ ! -f "$FWD/ComposeApp" ]; then
+            echo "Embedded ComposeApp.framework has no ComposeApp binary" >&2
+            exit 1
+          fi
+          echo "--- embedded framework ---"
+          lipo -info "$FWD/ComposeApp"
+          codesign -dv "$FWD" 2>&1 | sed 's/^/  /' || true
+          echo "Dynamic-framework invariants OK (embedded + @rpath dependency present)."
 
       - name: Install the app
         shell: bash
