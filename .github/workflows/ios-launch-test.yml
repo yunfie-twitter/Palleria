@@ -279,16 +279,58 @@ jobs:
           else
             echo "No swift-trace.log found in app container (${CONTAINER:-<none>})."
           fi
-          # Secondary: the unified log and any crash report, in case the trace file is absent
-          # (e.g. the crash happens before the helper can resolve the Documents path).
-          xcrun simctl spawn "$UDID" log show --last 5m --style compact --info \
+          # Secondary: the unified log (includes ReportCrash/signal lines), in case the trace file
+          # is absent (e.g. the crash happens before the helper can resolve the Documents path).
+          xcrun simctl spawn "$UDID" log show --last 10m --style compact --info \
             --predicate 'process == "iosApp" OR senderImagePath CONTAINS "iosApp"' \
             > ios-launch-syslog.log 2>/dev/null || true
-          CRASH_DIR="$HOME/Library/Logs/DiagnosticReports"
-          if compgen -G "$CRASH_DIR/iosApp*" > /dev/null 2>&1; then
-            cat "$CRASH_DIR"/iosApp* > ios-launch-crash.log 2>/dev/null || true
-          fi
           exit 1
+
+      # Dump iOS crash reports & logs. Simulator crash reports (.ips) are written inside the
+      # simulator's data dir, NOT the host's ~/Library/Logs/DiagnosticReports (that only holds
+      # host apps), so we sweep the per-device CrashReporter dirs, the host DiagnosticReports, and
+      # the ReportCrash/jetsam syslog. Runs even if earlier steps already exited.
+      - name: Dump iOS crash reports & logs
+        if: ${{ failure() }}
+        shell: bash
+        run: |
+          set -uo pipefail
+          UDID="${{ steps.sim.outputs.udid }}"
+          OUT=ios-crash-dumps
+          mkdir -p "$OUT"
+          echo "::group::Host DiagnosticReports (iosApp)"
+          # Host-level reports (rare for sim apps, but cheap to collect).
+          if compgen -G "$HOME/Library/Logs/DiagnosticReports/iosApp*" > /dev/null 2>&1; then
+            cp "$HOME/Library/Logs/DiagnosticReports/"iosApp* "$OUT/" 2>/dev/null || true
+            ls -la "$OUT"
+          else
+            echo "(none)"
+          fi
+          echo "::endgroup::"
+          echo "::group::Simulator CrashReporter dirs"
+          DEV="$HOME/Library/Developer/CoreSimulator/Devices/$UDID/data"
+          # Sweep every plausible crash-report location under this device's data container.
+          find "$DEV" -type d \( -name "CrashReporter" -o -name "DiagnosticReports" \) 2>/dev/null \
+            | while read -r dir; do
+                echo "--- $dir ---"
+                find "$dir" -type f \( -name "*.ips" -o -name "*.crash" -o -name "*.panic" \) 2>/dev/null \
+                  | while read -r f; do
+                      echo ">>> $f"
+                      cp "$f" "$OUT/$(basename "$f")" 2>/dev/null || true
+                      cat "$f" 2>/dev/null || true
+                    done
+              done
+          echo "::endgroup::"
+          echo "::group::ReportCrash / termination syslog"
+          xcrun simctl spawn "$UDID" log show --last 10m --style compact --info 2>/dev/null \
+            --predicate 'process == "ReportCrash" OR eventMessage CONTAINS[c] "iosApp" OR eventMessage CONTAINS[c] "terminated"' \
+            > "$OUT/reportcrash-syslog.log" || true
+          grep -iE "iosApp|terminat|signal|crash|abort|jetsam|killed" "$OUT/reportcrash-syslog.log" \
+            | tail -100 || true
+          echo "::endgroup::"
+          echo "::group::Collected crash dump files"
+          ls -la "$OUT" || true
+          echo "::endgroup::"
 
       - name: Upload launch logs
         if: ${{ failure() }}
@@ -302,5 +344,6 @@ jobs:
             ios-launch-swift-trace.log
             ios-launch-syslog.log
             ios-launch-crash.log
+            ios-crash-dumps/**
           retention-days: 3
           if-no-files-found: ignore
