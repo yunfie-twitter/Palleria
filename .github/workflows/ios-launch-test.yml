@@ -170,13 +170,13 @@ jobs:
           # sets ENABLE_DEBUG_DYLIB=NO, so the program is the `iosApp` executable itself — but we
           # still inspect both so this check is robust to either model.
           echo "--- dynamic dependencies of the program ---"
+          DEPS=""
           for t in "$BIN" "$APP_PATH/iosApp.debug.dylib"; do
             [ -f "$t" ] || continue
             echo "### otool -L $(basename "$t")"
-            otool -L "$t" | sed 's/^/  /'
+            DEPS="$DEPS$(otool -L "$t" 2>/dev/null || true)"$'\n'
           done
-          if ! { otool -L "$BIN" 2>/dev/null; otool -L "$APP_PATH/iosApp.debug.dylib" 2>/dev/null; } \
-               | grep -qi "ComposeApp.framework/ComposeApp"; then
+          if ! printf '%s' "$DEPS" | grep -qi "ComposeApp.framework/ComposeApp"; then
             echo "Program has no dynamic dependency on ComposeApp.framework (framework is dynamic)" >&2
             exit 1
           fi
