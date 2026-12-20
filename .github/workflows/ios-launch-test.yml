@@ -162,9 +162,19 @@ jobs:
           BIN="$APP_PATH/iosApp"
           echo "--- app binary ---"
           lipo -info "$BIN"
-          echo "--- exported Kotlin entry (nm) ---"
-          if ! nm -gU "$BIN" 2>/dev/null | grep -qi "MainViewController"; then
-            echo "iosApp does not export the Kotlin entry point; static link failed" >&2
+          # Kotlin/Native compiles to a static archive that is linked into the executable, so the
+          # proof that the link happened is the presence of Kotlin symbols in the binary. The exact
+          # spelling varies (ObjC class `_OBJC_CLASS_$_MainViewControllerKt`, the C symbol
+          # `_MainViewControllerKt...`, or a `kfun:` mangled name), and Debug builds may keep them
+          # local rather than external, so search the FULL symbol table (no -gU) for any of them.
+          echo "--- Kotlin symbols present in the executable ---"
+          SYMS=$(nm "$BIN" 2>/dev/null)
+          if echo "$SYMS" | grep -qiE "MainViewController|kfun:com\.yunfie\.illustia"; then
+            echo "$SYMS" | grep -iE "MainViewController|kfun:com\.yunfie\.illustia" | head -20
+          else
+            echo "iosApp does not contain Kotlin symbols; static link failed" >&2
+            echo "--- sample of symbol table (first 30) ---" >&2
+            echo "$SYMS" | head -30 >&2
             exit 1
           fi
           echo "--- dynamic Kotlin deps (must be empty) ---"
