@@ -9,9 +9,11 @@ import com.yunfie.illustia.updater.AppUpdateService
 import kotlinx.cinterop.BetaInteropApi
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.ObjCObjectVar
+import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.alloc
 import kotlinx.cinterop.memScoped
 import kotlinx.cinterop.ptr
+import kotlinx.cinterop.usePinned
 import kotlinx.cinterop.value
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -63,7 +65,20 @@ object IosAppLogger : AppLogger {
         message: String,
         throwable: Throwable?,
     ) {
-        NSLog("%@: %@ %@", tag, message, throwable?.toString() ?: "")
+        // NSLog is a C variadic (log(?, ...)). Passing Kotlin `String`s to `%@` relies on them
+        // being boxed as `id` in the va_list, which is NOT guaranteed on Kotlin/Native for
+        // arm64e/simulator: the format machinery calls -respondsToSelector: on a bogus pointer
+        // and the process dies with EXC_BAD_ACCESS (SIGSEGV) before the first log line — the
+        // startup crash we were chasing. Format into one Kotlin string and hand NSLog a single
+        // C string via `%s`, which is ABI-safe for varargs.
+        val line = buildString {
+            append(tag); append(": "); append(message)
+            if (throwable != null) { append(' '); append(throwable.toString()) }
+        }
+        val bytes = line.encodeToByteArray() + 0.toByte()
+        bytes.usePinned { pinned ->
+            NSLog("%s", pinned.addressOf(0))
+        }
     }
 }
 
