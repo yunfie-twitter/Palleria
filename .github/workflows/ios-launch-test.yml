@@ -227,12 +227,25 @@ jobs:
           # Kill any stale instance so the pid we read belongs to this launch.
           xcrun simctl terminate "$UDID" "$BID" 2>/dev/null || true
 
-          # `simctl launch` prints "com.yunfie.illustia: <pid>" on success.
-          LAUNCH_OUT=$(xcrun simctl launch "$UDID" "$BID" 2>&1)
-          echo "$LAUNCH_OUT" | tee "$LOG"
-          APP_PID=$(echo "$LAUNCH_OUT" | sed -n 's/.*: \([0-9][0-9]*\)$/\1/p')
+          # Launch with --console-pty so the app's stdout/stderr (Kotlin unhandled-exception
+          # text, printf, NSLog) is captured to a file. Xcode 26's --console-pty returns
+          # immediately, so we do NOT rely on it for liveness — we read the pid it reports and
+          # poll that separately below. The console stream keeps writing to CONSOLE_LOG.
+          CONSOLE_LOG=ios-launch-console.log
+          : > "$CONSOLE_LOG"
+          ( xcrun simctl launch --console-pty "$UDID" "$BID" > "$CONSOLE_LOG" 2>&1 || true ) &
+          CONSOLE_WRAPPER_PID=$!
+          # The first line of console output is "com.yunfie.illustia: <pid>"; wait briefly for it.
+          APP_PID=""
+          for _ in $(seq 1 20); do
+            APP_PID=$(sed -n 's/^[^:]*: \([0-9][0-9]*\)$/\1/p' "$CONSOLE_LOG" | head -n1)
+            [ -n "$APP_PID" ] && break
+            sleep 0.5
+          done
+          cp "$CONSOLE_LOG" "$LOG" 2>/dev/null || true
           if [ -z "${APP_PID:-}" ]; then
             echo "simctl launch did not report a pid; launching failed." >&2
+            echo "----- console -----"; cat "$CONSOLE_LOG" 2>/dev/null || true
             exit 1
           fi
           echo "Launched $BID as pid $APP_PID"
@@ -251,6 +264,11 @@ jobs:
           echo "----- simctl launch output -----"
           cat "$LOG"
           echo "--------------------------------"
+          echo "----- app console (stdout/stderr) -----"
+          cat "$CONSOLE_LOG" 2>/dev/null || true
+          echo "---------------------------------------"
+          # Stop the console-pty wrapper now that we've captured its stream.
+          kill "$CONSOLE_WRAPPER_PID" 2>/dev/null || true
 
           if [ "$crashed" -eq 0 ]; then
             echo "App stayed alive for ${OBSERVE_SECONDS}s — launch OK."
@@ -342,6 +360,7 @@ jobs:
           path: |
             ios-launch-build.log
             ios-launch.log
+            ios-launch-console.log
             ios-launch-startup-trace.log
             ios-launch-swift-trace.log
             ios-launch-syslog.log
