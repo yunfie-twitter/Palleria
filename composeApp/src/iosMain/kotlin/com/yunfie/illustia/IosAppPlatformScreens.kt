@@ -190,9 +190,7 @@ fun rememberIosAppPlatformScreens(deps: IosViewModelDeps): AppPlatformScreens =
                 AboutScreen(
                     updateState = updateState,
                     actions = actions,
-                    appIcon =
-                        androidx.compose.ui.graphics.painter
-                            .ColorPainter(androidx.compose.ui.graphics.Color.Transparent),
+                    appIcon = LocalAppIconPainter.current ?: ColorPainter(Color.Transparent),
                     onBack = onBack,
                     supportsSelfUpdate = deps.appInfo.supportsSelfUpdate(),
                 )

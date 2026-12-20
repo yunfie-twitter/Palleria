@@ -8,6 +8,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -25,8 +26,10 @@ import androidx.navigation3.runtime.NavKey
 import com.yunfie.illustia.data.RequestErrorStrings
 import com.yunfie.illustia.platform.AppStrings
 import com.yunfie.illustia.platform.ComposeStringProvider
+import com.yunfie.illustia.platform.IncomingLink
 import com.yunfie.illustia.platform.IosAppLogger
 import com.yunfie.illustia.platform.LocalStringProvider
+import com.yunfie.illustia.platform.StringKey
 import com.yunfie.illustia.ui.app.AppRoute
 import com.yunfie.illustia.ui.app.AppTab
 import com.yunfie.illustia.ui.app.DetailEntrySnapshot
@@ -50,6 +53,7 @@ import com.yunfie.illustia.ui.components.LocalIllustCardBookmarkButtonRenderer
 import com.yunfie.illustia.ui.components.LocalPixivImageProxyBaseUrl
 import com.yunfie.illustia.ui.components.LocalPixivImageRenderer
 import com.yunfie.illustia.ui.components.LocalPixivPrefetchRenderer
+import com.yunfie.illustia.ui.components.LocalUrlOpener
 import com.yunfie.illustia.ui.components.PixivImageRenderer
 import com.yunfie.illustia.ui.components.PixivPrefetchRenderer
 import kotlinx.cinterop.BetaInteropApi
@@ -213,6 +217,38 @@ fun App(
         viewModel.navigationRequests.collect { request -> navigate(request.toRoute()) }
     }
 
+    // 作品カードのタップ→詳細、画像タップ→ビューアを、タップと同一フレームで遷移させる。
+    // Android の IllustiaAppRoot と同じフック。これが無いとカードを押しても何も起きない。
+    SideEffect {
+        viewModel.detailNavigator = { illustId -> navigate(AppRoute.Detail(illustId)) }
+    }
+    DisposableEffect(viewModel) {
+        onDispose { viewModel.detailNavigator = null }
+    }
+    SideEffect {
+        viewModel.imageViewerNavigator = { navigate(AppRoute.ImageViewer) }
+    }
+    DisposableEffect(viewModel) {
+        onDispose { viewModel.imageViewerNavigator = null }
+    }
+
+    // Web ログイン要求が立ったら、認可URLをシステムブラウザで開く。開けなければエラー表示。
+    LaunchedEffect(state.webLoginRequest) {
+        val request = state.webLoginRequest ?: return@LaunchedEffect
+        if (!openExternalUrl(request.authorizationUrl)) {
+            viewModel.failWebLogin(AppStrings.get(StringKey.ErrorBrowserFailed))
+        }
+    }
+
+    // Swift の onOpenURL から届いたディープリンク（OAuth コールバック等）を ViewModel へ渡す。
+    LaunchedEffect(viewModel) {
+        IncomingLinkBridge.links.collect { url ->
+            if (url == null) return@collect
+            IncomingLinkBridge.clear()
+            viewModel.handleIncomingIntent(IncomingLink(dataString = url))
+        }
+    }
+
     val artworkCardPreferences =
         remember(
             settings.showCardTitle,
@@ -245,6 +281,7 @@ fun App(
             LocalStringProvider provides deps.strings,
             LocalPixivImageProxyBaseUrl provides settings.pixivImageProxyBaseUrl,
             LocalBottomSheetBackgroundColor provides MiuixTheme.colorScheme.surfaceContainerHigh,
+            LocalUrlOpener provides { url -> openExternalUrl(url) },
             LocalArtworkCardPreferences provides artworkCardPreferences,
             LocalPixivImageRenderer provides
                 PixivImageRenderer { spec ->

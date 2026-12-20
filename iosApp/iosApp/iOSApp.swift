@@ -33,6 +33,13 @@ struct iOSApp: App {
         WindowGroup {
             ComposeView()
                 .ignoresSafeArea(.all, edges: .all)
+                .onOpenURL { url in
+                    // OAuth コールバック等のディープリンクを Kotlin 側へ中継する。
+                    // App() 側の LaunchedEffect が IncomingLinkBridge を購読して
+                    // viewModel.handleIncomingIntent に渡す。
+                    traceSwift("onOpenURL: \(url.absoluteString)")
+                    IncomingLinkBridge.shared.deliver(url: url.absoluteString)
+                }
         }
     }
 }
