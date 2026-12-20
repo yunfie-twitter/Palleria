@@ -47,6 +47,7 @@ jobs:
   ios-launch:
     name: Launch app on iOS simulator
     runs-on: macos-latest
+    if: github.actor != 'dependabot[bot]'
     timeout-minutes: 180
 
     steps:

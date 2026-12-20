@@ -49,6 +49,7 @@ jobs:
   ios-build:
     name: Compile shared modules for iOS
     runs-on: macos-latest
+    if: github.actor != 'dependabot[bot]'
     timeout-minutes: 120
 
     steps:
@@ -138,6 +139,7 @@ jobs:
   unsigned-ipa:
     name: Build unsigned .ipa
     runs-on: macos-latest
+    if: github.actor != 'dependabot[bot]'
     # The Release framework link alone regularly takes well over an hour on the hosted
     # runner (it is a cold Kotlin/Native toolchain + full native link), so the old 60-minute cap
     # was what actually failed the job — not an OOM.
