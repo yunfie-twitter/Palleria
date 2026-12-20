@@ -22,17 +22,10 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import platform.Foundation.NSData
-import platform.Foundation.NSError
 import platform.Foundation.NSURL
-import platform.Foundation.NSURLRequest
-import platform.Foundation.NSURLResponse
-import platform.Foundation.NSURLSession
 import platform.Foundation.getBytes
-import kotlin.coroutines.resume
-import kotlin.coroutines.resumeWithException
 import org.jetbrains.skia.Image as SkiaImage
 
 /**
@@ -51,7 +44,7 @@ internal object IosImageLoader {
 
     suspend fun load(url: String): ImageBitmap {
         cached(url)?.let { return it }
-        val bytes = fetchBytes(url)
+        val bytes = withContext(Dispatchers.Default) { fetchBytes(url) }
         return withContext(Dispatchers.Default) {
             SkiaImage.makeFromEncoded(bytes).toComposeImageBitmap().also { cache[url] = it }
         }
@@ -62,28 +55,13 @@ internal object IosImageLoader {
         prefetchScope.launch { runCatching { load(url) } }
     }
 
-    private suspend fun fetchBytes(url: String): ByteArray =
-        suspendCancellableCoroutine { cont ->
-            val nsUrl = NSURL.URLWithString(url)
-            if (nsUrl == null) {
-                cont.resumeWithException(IllegalArgumentException("invalid url: $url"))
-                return@suspendCancellableCoroutine
-            }
-            val request = NSURLRequest.requestWithURL(nsUrl)
-            val task =
-                NSURLSession.sharedSession.dataTaskWithRequest(
-                    request = request,
-                    completionHandler = { data: NSData?, _: NSURLResponse?, error: NSError? ->
-                        when {
-                            error != null -> cont.resumeWithException(RuntimeException(error.localizedDescription))
-                            data == null -> cont.resumeWithException(RuntimeException("empty response for $url"))
-                            else -> cont.resume(data.toByteArray())
-                        }
-                    },
-                )
-            cont.invokeOnCancellation { task.cancel() }
-            task.resume()
-        }
+    // NSURLSession の完了ハンドラ付きオーバーロードは cinterop の解決が環境で揺れるため、
+    // 標準の同期 API を Dispatchers.Default 上で呼ぶ。NSURLCache 経由で HTTP キャッシュも効く。
+    private fun fetchBytes(url: String): ByteArray {
+        val nsUrl = NSURL.URLWithString(url) ?: throw IllegalArgumentException("invalid url: $url")
+        val data = NSData.dataWithContentsOfURL(nsUrl) ?: throw RuntimeException("empty response for $url")
+        return data.toByteArray()
+    }
 }
 
 private fun NSData.toByteArray(): ByteArray {
