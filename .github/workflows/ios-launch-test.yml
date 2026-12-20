@@ -1,14 +1,5 @@
 name: iOS launch test
 
-# `iOS build` only proves the shared modules *compile* and their tests pass. It never boots the
-# app, so a startup crash (a bad `MainViewController` bridge, a Kotlin/Native unresolved symbol,
-# an exception on the first coroutine) ships green. This job actually launches the Debug build on
-# an iOS simulator and fails if the process dies before it is killed, which is the only signal
-# that the app reaches its first frame.
-#
-# It is meant to catch exactly the class of failure `iOS build` cannot see — the kind that shows
-# up as an immediate `abort()`/termination right after `MainViewController()` runs.
-
 on:
   push:
     branches: ["main"]
@@ -50,6 +41,10 @@ jobs:
     if: github.actor != 'dependabot[bot]'
     timeout-minutes: 180
 
+    env:
+      BID: com.yunfie.illustia
+      OUT: ios-crash-dumps
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
@@ -64,8 +59,6 @@ jobs:
       - name: Grant execute permission for Gradle wrapper
         run: chmod +x gradlew
 
-      # Same cache as `iOS build`: the Kotlin/Native toolchain is ~1 GB and would otherwise be
-      # re-downloaded before the first line of Kotlin is compiled in this fresh job.
       - name: Cache Kotlin/Native toolchain
         uses: actions/cache@v6
         with:
@@ -75,21 +68,15 @@ jobs:
             konan-${{ runner.os }}-
 
       - name: Show Xcode version
-        run: xcodebuild -version
+        run: |
+          mkdir -p "$OUT"
+          { sw_vers; xcodebuild -version; xcrun simctl list runtimes; } | tee "$OUT/host-info.txt"
 
-      # The simulator is picked before the build so the build can target that exact device. This
-      # matters: `-destination "generic/platform=iOS Simulator"` resolves to `ARCHS = arm64 x86_64`,
-      # and the Compose resources plugin (`syncComposeResourcesForIos`) fails with
-      # "Unknown iOS simulator arch: 'x86_64'" — it only maps arm64 to a Kotlin/Native target.
-      # A concrete `id=` destination reports a single arch for the host.
       - name: Pick a bootable iPhone simulator
         id: sim
         shell: bash
         run: |
           set -euo pipefail
-          # Newest available iPhone device. `simctl` lists devices per runtime; `sort -V` orders the
-          # runtime ids (`...iOS-18-2` after `...iOS-17-5`) by version and we take the last one,
-          # then the first available iPhone in it.
           RUNTIME=$(xcrun simctl list runtimes --json \
             | jq -r '.runtimes[] | select(.isAvailable and (.identifier | test("iOS"))) | .identifier' \
             | sort -V | tail -1)
@@ -111,14 +98,6 @@ jobs:
           echo "Using simulator: $NAME ($UDID) on $RUNTIME"
           echo "udid=$UDID" >> "$GITHUB_OUTPUT"
 
-      # Target the concrete simulator by id so only the host's arch (arm64) is requested, and
-      # pin `ARCHS=arm64` as a belt-and-suspenders against the Compose resources plugin's x86_64
-      # failure. Code signing stays ON with an ad-hoc identity (`-`): the simulator CID needs a
-      # signature so the app can be installed, and keeping signing on lets Xcode's
-      # `embedAndSignAppleFrameworkForXcode` script phase link, embed & sign `ComposeApp.framework`
-      # itself. (Do NOT pre-link the framework in a separate Gradle step: that leaves the embed
-      # task UP-TO-DATE/SKIPPED inside Xcode and the framework never lands in `iosApp.app`.)
-      # An ad-hoc (`-`) identity needs no team.
       - name: Build for the iOS simulator
         shell: bash
         run: |
@@ -130,6 +109,7 @@ jobs:
             -sdk iphonesimulator \
             -destination "id=${{ steps.sim.outputs.udid }}" \
             -derivedDataPath build/ios-sim-derived \
+            -resultBundlePath build/ios-build.xcresult \
             ARCHS=arm64 \
             ONLY_ACTIVE_ARCH=YES \
             CODE_SIGNING_ALLOWED=YES \
@@ -147,12 +127,6 @@ jobs:
           xcrun simctl boot "${{ steps.sim.outputs.udid }}" || true
           xcrun simctl bootstatus "${{ steps.sim.outputs.udid }}" -b
 
-      # `composeApp` now declares a *dynamic* framework (`isStatic = false`). Kotlin/Native is no
-      # longer statically linked into the app: `embedAndSignAppleFrameworkForXcode` runs and copies
-      # `ComposeApp.framework` into `iosApp.app/Frameworks`, and the program loads it via dyld at
-      # launch (so Kotlin's runtime initializers run normally). Assert that contract: the framework
-      # MUST be embedded, the program MUST have an @rpath dynamic dependency on it, and its Mach-O
-      # must be present and signed.
       - name: Verify the app embeds the dynamic Kotlin framework
         shell: bash
         run: |
@@ -165,10 +139,6 @@ jobs:
           BIN="$APP_PATH/iosApp"
           echo "--- app binary ---"
           lipo -info "$BIN"
-          # Xcode 26 defaults to the "debug dylib" model (ENABLE_DEBUG_DYLIB=YES), where the real
-          # program lives in `iosApp.debug.dylib` and `iosApp` is a tiny executor stub. The CI build
-          # sets ENABLE_DEBUG_DYLIB=NO, so the program is the `iosApp` executable itself — but we
-          # still inspect both so this check is robust to either model.
           echo "--- dynamic dependencies of the program ---"
           DEPS=""
           for t in "$BIN" "$APP_PATH/iosApp.debug.dylib"; do
@@ -192,7 +162,7 @@ jobs:
           echo "--- embedded framework ---"
           lipo -info "$FWD/ComposeApp"
           codesign -dv "$FWD" 2>&1 | sed 's/^/  /' || true
-          echo "Dynamic-framework invariants OK (embedded + @rpath dependency present)."
+          echo "Dynamic-framework invariants OK."
 
       - name: Install the app
         shell: bash
@@ -207,68 +177,88 @@ jobs:
           echo "Installing $APP_PATH"
           xcrun simctl install "${{ steps.sim.outputs.udid }}" "$APP_PATH"
 
-      # Launch the app and confirm the process is still alive after a startup window.
-      # `simctl launch` returns immediately with the app's pid (it does NOT block for the app's
-      # lifetime — `--console-pty` detaches as soon as the console is attached), so we capture the
-      # pid and poll that pid's liveness inside the simulator with `launchctl`/`pgrep`. A
-      # Kotlin/Native startup `abort()`/terminate ends the process within a second or two, so
-      # surviving the whole window means the app reached its first frame.
+      # 起動前にログ収集を開始する(起動直後のクラッシュを取りこぼさないため)
+      - name: Start log streams and screen recording
+        shell: bash
+        run: |
+          UDID="${{ steps.sim.outputs.udid }}"
+          nohup xcrun simctl spawn "$UDID" log stream --level debug --style compact \
+            > ios-logstream-full.log 2>&1 &
+          echo $! > logstream-full.pid
+          nohup xcrun simctl spawn "$UDID" log stream --level debug --style compact \
+            --predicate 'process == "iosApp" OR senderImagePath CONTAINS "iosApp" OR senderImagePath CONTAINS "ComposeApp"' \
+            > ios-logstream-app.log 2>&1 &
+          echo $! > logstream-app.pid
+          nohup xcrun simctl io "$UDID" recordVideo --codec=h264 --force ios-launch-video.mp4 \
+            > ios-record.log 2>&1 &
+          echo $! > record.pid
+          sleep 3
+
       - name: Launch and watch the app for a startup crash
         shell: bash
         env:
-          BID: com.yunfie.illustia
           OBSERVE_SECONDS: "45"
         run: |
           set -uo pipefail
           UDID="${{ steps.sim.outputs.udid }}"
           LOG=ios-launch.log
-          : > "$LOG"
+          STDOUT_LOG="$PWD/ios-app-stdout.log"
+          STDERR_LOG="$PWD/ios-app-stderr.log"
+          : > "$LOG"; : > "$STDOUT_LOG"; : > "$STDERR_LOG"
 
-          # Kill any stale instance so the pid we read belongs to this launch.
-          xcrun simctl terminate "$UDID" "$BID" 2>/dev/null || true
+          export SIMCTL_CHILD_DYLD_PRINT_LIBRARIES=1
+          export SIMCTL_CHILD_DYLD_PRINT_INITIALIZERS=1
+          export SIMCTL_CHILD_DYLD_PRINT_ENV=1
+          export SIMCTL_CHILD_OS_ACTIVITY_DT_MODE=YES
+          export SIMCTL_CHILD_CFNETWORK_DIAGNOSTICS=3
+          export SIMCTL_CHILD_NSUnbufferedIO=YES
+          export SIMCTL_CHILD_MallocStackLogging=1
+          export SIMCTL_CHILD_NSZombieEnabled=YES
 
-          # Launch with --console-pty so the app's stdout/stderr (Kotlin unhandled-exception
-          # text, printf, NSLog) is captured to a file. Xcode 26's --console-pty returns
-          # immediately, so we do NOT rely on it for liveness — we read the pid it reports and
-          # poll that separately below. The console stream keeps writing to CONSOLE_LOG.
-          CONSOLE_LOG=ios-launch-console.log
-          : > "$CONSOLE_LOG"
-          ( xcrun simctl launch --console-pty "$UDID" "$BID" > "$CONSOLE_LOG" 2>&1 || true ) &
-          CONSOLE_WRAPPER_PID=$!
-          # The first line of console output is "com.yunfie.illustia: <pid>"; wait briefly for it.
-          APP_PID=""
-          for _ in $(seq 1 20); do
-            APP_PID=$(sed -n 's/^[^:]*: \([0-9][0-9]*\)$/\1/p' "$CONSOLE_LOG" | head -n1)
-            [ -n "$APP_PID" ] && break
-            sleep 0.5
-          done
-          cp "$CONSOLE_LOG" "$LOG" 2>/dev/null || true
+          xcrun simctl launch --terminate-running-process \
+            --stdout="$STDOUT_LOG" --stderr="$STDERR_LOG" \
+            "$UDID" "$BID" > "$LOG" 2>&1 || true
+
+          APP_PID=$(sed -n 's/^[^:]*: \([0-9][0-9]*\)$/\1/p' "$LOG" | head -n1)
           if [ -z "${APP_PID:-}" ]; then
             echo "simctl launch did not report a pid; launching failed." >&2
-            echo "----- console -----"; cat "$CONSOLE_LOG" 2>/dev/null || true
+            echo "----- launch output -----"; cat "$LOG"
+            sleep 10
             exit 1
           fi
           echo "Launched $BID as pid $APP_PID"
 
-          # Poll the pid from inside the simulator with `ps`; a terminated process makes `ps -p`
-          # exit non-zero. This is the direct liveness signal (the pid, not a wrapper).
           crashed=0
           for i in $(seq 1 "$OBSERVE_SECONDS"); do
             if ! xcrun simctl spawn "$UDID" ps -p "$APP_PID" >/dev/null 2>&1; then
               crashed=1
               break
             fi
+            if [ "$i" -eq 5 ]; then
+              xcrun simctl io "$UDID" screenshot ios-screenshot-5s.png 2>/dev/null || true
+            fi
             sleep 1
           done
 
-          echo "----- simctl launch output -----"
-          cat "$LOG"
-          echo "--------------------------------"
-          echo "----- app console (stdout/stderr) -----"
-          cat "$CONSOLE_LOG" 2>/dev/null || true
-          echo "---------------------------------------"
-          # Stop the console-pty wrapper now that we've captured its stream.
-          kill "$CONSOLE_WRAPPER_PID" 2>/dev/null || true
+          xcrun simctl io "$UDID" screenshot ios-screenshot-end.png 2>/dev/null || true
+
+          echo "----- simctl launch output -----"; cat "$LOG"
+          echo "----- app stdout -----"; cat "$STDOUT_LOG" 2>/dev/null || true
+          echo "----- app stderr -----"; cat "$STDERR_LOG" 2>/dev/null || true
+          echo "----------------------"
+
+          CONTAINER=$(xcrun simctl get_app_container "$UDID" "$BID" data 2>/dev/null || true)
+          if [ -n "${CONTAINER:-}" ]; then
+            for f in startup-trace swift-trace; do
+              if [ -f "$CONTAINER/Documents/$f.log" ]; then
+                cp "$CONTAINER/Documents/$f.log" "ios-launch-$f.log"
+                echo "----- $f.log -----"
+                cat "ios-launch-$f.log"
+              else
+                echo "No $f.log found in app container ($CONTAINER)."
+              fi
+            done
+          fi
 
           if [ "$crashed" -eq 0 ]; then
             echo "App stayed alive for ${OBSERVE_SECONDS}s — launch OK."
@@ -277,83 +267,85 @@ jobs:
           fi
 
           echo "App exited before the ${OBSERVE_SECONDS}s window closed — startup crash." >&2
-          # Primary signal: the app writes each startup stage to `Documents/startup-trace.log`
-          # with a flush per line, so it survives the crash. Pull it out of the app container —
-          # this is reliable where NSLog/unified-log capture is not.
-          CONTAINER=$(xcrun simctl get_app_container "$UDID" "$BID" data 2>/dev/null || true)
-          if [ -n "${CONTAINER:-}" ] && [ -f "$CONTAINER/Documents/startup-trace.log" ]; then
-            cp "$CONTAINER/Documents/startup-trace.log" ios-launch-startup-trace.log
-            echo "----- startup-trace.log -----"
-            cat ios-launch-startup-trace.log
-            echo "-----------------------------"
-          else
-            echo "No startup-trace.log found in app container (${CONTAINER:-<none>})."
-          fi
-          # Swift-side trace: proves whether makeUIViewController ran and whether the Kotlin call
-          # returned, plus any NSException caught before Kotlin could run.
-          if [ -n "${CONTAINER:-}" ] && [ -f "$CONTAINER/Documents/swift-trace.log" ]; then
-            cp "$CONTAINER/Documents/swift-trace.log" ios-launch-swift-trace.log
-            echo "----- swift-trace.log -----"
-            cat ios-launch-swift-trace.log
-            echo "---------------------------"
-          else
-            echo "No swift-trace.log found in app container (${CONTAINER:-<none>})."
-          fi
-          # Secondary: the unified log (includes ReportCrash/signal lines), in case the trace file
-          # is absent (e.g. the crash happens before the helper can resolve the Documents path).
-          xcrun simctl spawn "$UDID" log show --last 10m --style compact --info \
-            --predicate 'process == "iosApp" OR senderImagePath CONTAINS "iosApp"' \
+          # ReportCrash が .ips を書き出すまで待つ
+          sleep 10
+          xcrun simctl spawn "$UDID" log show --last 10m --style compact --info --debug \
             > ios-launch-syslog.log 2>/dev/null || true
           exit 1
 
-      # Dump iOS crash reports & logs. Simulator crash reports (.ips) are written inside the
-      # simulator's data dir, NOT the host's ~/Library/Logs/DiagnosticReports (that only holds
-      # host apps), so we sweep the per-device CrashReporter dirs, the host DiagnosticReports, and
-      # the ReportCrash/jetsam syslog. Runs even if earlier steps already exited.
-      - name: Dump iOS crash reports & logs
-        if: ${{ failure() }}
+      - name: Collect everything
+        if: always()
         shell: bash
         run: |
           set -uo pipefail
           UDID="${{ steps.sim.outputs.udid }}"
-          OUT=ios-crash-dumps
           mkdir -p "$OUT"
-          echo "::group::Host DiagnosticReports (iosApp)"
-          # Host-level reports (rare for sim apps, but cheap to collect).
-          if compgen -G "$HOME/Library/Logs/DiagnosticReports/iosApp*" > /dev/null 2>&1; then
-            cp "$HOME/Library/Logs/DiagnosticReports/"iosApp* "$OUT/" 2>/dev/null || true
-            ls -la "$OUT"
-          else
-            echo "(none)"
+
+          # ReportCrash の書き込みを待ってからストリームを止める
+          sleep 15
+          for p in logstream-full.pid logstream-app.pid; do
+            [ -f "$p" ] && kill "$(cat "$p")" 2>/dev/null || true
+          done
+          # 録画は SIGINT で正常にファイルを閉じる
+          if [ -f record.pid ]; then
+            kill -INT "$(cat record.pid)" 2>/dev/null || true
+            sleep 3
           fi
-          echo "::endgroup::"
-          echo "::group::Simulator CrashReporter dirs"
+
+          # クラッシュレポート
           DEV="$HOME/Library/Developer/CoreSimulator/Devices/$UDID/data"
-          # Sweep every plausible crash-report location under this device's data container.
-          find "$DEV" -type d \( -name "CrashReporter" -o -name "DiagnosticReports" \) 2>/dev/null \
-            | while read -r dir; do
-                echo "--- $dir ---"
-                find "$dir" -type f \( -name "*.ips" -o -name "*.crash" -o -name "*.panic" \) 2>/dev/null \
-                  | while read -r f; do
-                      echo ">>> $f"
-                      cp "$f" "$OUT/$(basename "$f")" 2>/dev/null || true
-                      cat "$f" 2>/dev/null || true
-                    done
-              done
-          echo "::endgroup::"
-          echo "::group::ReportCrash / termination syslog"
-          xcrun simctl spawn "$UDID" log show --last 10m --style compact --info 2>/dev/null \
-            --predicate 'process == "ReportCrash" OR eventMessage CONTAINS[c] "iosApp" OR eventMessage CONTAINS[c] "terminated"' \
-            > "$OUT/reportcrash-syslog.log" || true
-          grep -iE "iosApp|terminat|signal|crash|abort|jetsam|killed" "$OUT/reportcrash-syslog.log" \
-            | tail -100 || true
-          echo "::endgroup::"
-          echo "::group::Collected crash dump files"
+          find "$DEV" "$HOME/Library/Logs/DiagnosticReports" \
+            \( -name "*.ips" -o -name "*.crash" -o -name "*.ips.ca.synced" -o -name "*.panic" \) \
+            -exec cp {} "$OUT/" \; 2>/dev/null || true
+
+          # .ips の要約(1行目はヘッダ JSON、2行目以降が本体)
+          for f in "$OUT"/*.ips; do
+            [ -f "$f" ] || continue
+            {
+              echo "=== $f ==="
+              tail -n +2 "$f" | jq '{procName, exception, termination, faultingThread}' 2>/dev/null \
+                || head -c 4000 "$f"
+              tail -n +2 "$f" | jq '[.threads[]? | select(.triggered == true)]' 2>/dev/null || true
+            } >> "$OUT/crash-summary.txt" 2>&1
+          done
+
+          # アプリコンテナ全体
+          C=$(xcrun simctl get_app_container "$UDID" "$BID" data 2>/dev/null || true)
+          if [ -n "$C" ] && [ -d "$C" ]; then
+            tar czf "$OUT/app-data-container.tgz" -C "$C" . 2>/dev/null || true
+          fi
+
+          # .app バンドルの構成・署名・dSYM
+          A=$(find build/ios-sim-derived/Build/Products -maxdepth 2 -name "*.app" -print -quit 2>/dev/null)
+          if [ -n "$A" ]; then
+            { ls -laR "$A"; otool -L "$A/iosApp"; codesign -dvvv --entitlements - "$A"; } \
+              > "$OUT/app-bundle-info.txt" 2>&1 || true
+          fi
+          find build/ios-sim-derived/Build/Products -maxdepth 3 -name "*.dSYM" \
+            -exec cp -R {} "$OUT/" \; 2>/dev/null || true
+
+          # unified log 全体(predicate なし)
+          xcrun simctl spawn "$UDID" log show --last 30m --style syslog --info --debug \
+            > "$OUT/unified-full.log" 2>&1 || true
+          xcrun simctl spawn "$UDID" log show --last 30m --style compact --info --debug \
+            --predicate 'process == "ReportCrash" OR eventMessage CONTAINS[c] "iosApp" OR eventMessage CONTAINS[c] "terminat" OR eventMessage CONTAINS[c] "jetsam"' \
+            > "$OUT/reportcrash-syslog.log" 2>&1 || true
+          grep -iE "iosApp|terminat|signal|crash|abort|jetsam|killed" "$OUT/reportcrash-syslog.log" | tail -100 || true
+
+          # シミュレータ情報
+          xcrun simctl list > "$OUT/simctl-list.txt" 2>&1 || true
+          xcrun simctl diagnose -b --no-archive --output="$PWD/$OUT/simctl-diagnose" \
+            > "$OUT/simctl-diagnose.out" 2>&1 || true
+
+          # ビルドログ
+          cp build/ios-sim-derived/Logs/Build/*.xcactivitylog "$OUT/" 2>/dev/null || true
+          cp ios-*.log ios-*.png ios-launch-video.mp4 "$OUT/" 2>/dev/null || true
+
+          echo "--- collected ---"
           ls -la "$OUT" || true
-          echo "::endgroup::"
 
       - name: Upload launch logs
-        if: ${{ failure() }}
+        if: always()
         uses: actions/upload-artifact@v7
         with:
           name: ios-launch-logs
@@ -364,7 +356,14 @@ jobs:
             ios-launch-startup-trace.log
             ios-launch-swift-trace.log
             ios-launch-syslog.log
-            ios-launch-crash.log
+            ios-logstream-full.log
+            ios-logstream-app.log
+            ios-app-stdout.log
+            ios-app-stderr.log
+            ios-screenshot-*.png
+            ios-launch-video.mp4
             ios-crash-dumps/**
-          retention-days: 3
+            build/ios-build.xcresult
+            build/ios-sim-derived/Logs/**
+          retention-days: 5
           if-no-files-found: ignore
