@@ -10,7 +10,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.toComposeImageBitmap
@@ -26,8 +25,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import platform.Foundation.NSData
+import platform.Foundation.NSError
 import platform.Foundation.NSURL
 import platform.Foundation.NSURLRequest
+import platform.Foundation.NSURLResponse
 import platform.Foundation.NSURLSession
 import platform.Foundation.getBytes
 import kotlin.coroutines.resume
@@ -68,14 +69,18 @@ internal object IosImageLoader {
                 cont.resumeWithException(IllegalArgumentException("invalid url: $url"))
                 return@suspendCancellableCoroutine
             }
+            val request = NSURLRequest.requestWithURL(nsUrl)
             val task =
-                NSURLSession.sharedSession.dataTaskWithRequest(NSURLRequest.requestWithURL(nsUrl)) { data, _, error ->
-                    when {
-                        error != null -> cont.resumeWithException(RuntimeException(error.localizedDescription))
-                        data == null -> cont.resumeWithException(RuntimeException("empty response for $url"))
-                        else -> cont.resume(data.toByteArray())
-                    }
-                }
+                NSURLSession.sharedSession.dataTaskWithRequest(
+                    request = request,
+                    completionHandler = { data: NSData?, _: NSURLResponse?, error: NSError? ->
+                        when {
+                            error != null -> cont.resumeWithException(RuntimeException(error.localizedDescription))
+                            data == null -> cont.resumeWithException(RuntimeException("empty response for $url"))
+                            else -> cont.resume(data.toByteArray())
+                        }
+                    },
+                )
             cont.invokeOnCancellation { task.cancel() }
             task.resume()
         }
@@ -125,6 +130,6 @@ internal fun IosRemoteImage(
             modifier = modifier,
         )
     } else {
-        Box(modifier = modifier, contentAlignment = Alignment.Center)
+        Box(modifier = modifier) {}
     }
 }
