@@ -136,6 +136,7 @@ jobs:
             CODE_SIGN_IDENTITY="-" \
             CODE_SIGN_STYLE=Manual \
             DEVELOPMENT_TEAM="" \
+            ENABLE_DEBUG_DYLIB=NO \
             2>&1 | tee ios-launch-build.log
 
       - name: Boot the simulator
@@ -163,9 +164,10 @@ jobs:
           BIN="$APP_PATH/iosApp"
           echo "--- app binary ---"
           lipo -info "$BIN"
-          # Xcode 26 Debug builds use the "debug dylib" model (ENABLE_DEBUG_DYLIB=YES): the real
-          # program lives in `iosApp.debug.dylib` and `iosApp` is a tiny executor stub. The dynamic
-          # ComposeApp dependency is recorded on whichever Mach-O actually imports it — check both.
+          # Xcode 26 defaults to the "debug dylib" model (ENABLE_DEBUG_DYLIB=YES), where the real
+          # program lives in `iosApp.debug.dylib` and `iosApp` is a tiny executor stub. The CI build
+          # sets ENABLE_DEBUG_DYLIB=NO, so the program is the `iosApp` executable itself — but we
+          # still inspect both so this check is robust to either model.
           echo "--- dynamic dependencies of the program ---"
           for t in "$BIN" "$APP_PATH/iosApp.debug.dylib"; do
             [ -f "$t" ] || continue
