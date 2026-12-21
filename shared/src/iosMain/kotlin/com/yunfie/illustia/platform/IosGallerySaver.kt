@@ -10,17 +10,15 @@ import kotlinx.cinterop.alloc
 import kotlinx.cinterop.memScoped
 import kotlinx.cinterop.ptr
 import kotlinx.cinterop.value
-import platform.Foundation.NSDictionary
 import platform.Foundation.NSError
-import platform.Foundation.NSMutableDictionary
 import platform.Foundation.NSURL
 import platform.Foundation.NSUserDefaults
 import platform.Photos.PHAccessLevelAddOnly
 import platform.Photos.PHAsset
 import platform.Photos.PHAssetChangeRequest
-import platform.Photos.PHAssetFetchOptions
 import platform.Photos.PHAuthorizationStatusAuthorized
 import platform.Photos.PHAuthorizationStatusLimited
+import platform.Photos.PHFetchOptions
 import platform.Photos.PHPhotoLibrary
 import platform.darwin.DISPATCH_TIME_NOW
 import platform.darwin.dispatch_semaphore_create
@@ -101,22 +99,18 @@ class IosGallerySaver : GallerySaver {
 
     private fun deleteAsset(displayName: String) {
         val identifier = savedIndex()[displayName] ?: return
-        val fetch = PHAsset.fetchAssetsWithLocalIdentifiers(listOf(identifier), null)
+        val fetch = PHAsset.fetchAssetsWithLocalIdentifiers(listOf(identifier), PHFetchOptions())
         if (fetch.count == 0uL) {
             removeSaved(displayName)
             return
         }
-        val asset = fetch.objectAtIndex(0uL) as? PHAsset
-        if (asset == null) {
-            removeSaved(displayName)
-            return
-        }
+        // PHFetchResult は NSFastEnumeration に適合するため、そのまま deleteAssets へ渡せる。
         memScoped {
             val error = alloc<ObjCObjectVar<NSError?>>()
             val success =
                 library.performChangesAndWait(
                     changeBlock = {
-                        PHAssetChangeRequest.deleteAssets(listOf(asset))
+                        PHAssetChangeRequest.deleteAssets(fetch)
                         Unit
                     },
                     error = error.ptr,
@@ -136,45 +130,33 @@ class IosGallerySaver : GallerySaver {
         val lastSegment = name.substringAfterLast('/')
         val currentExt = lastSegment.substringAfterLast('.', "").lowercase()
         if (currentExt in SUPPORTED_EXTENSIONS) return name
-        val ext =
+        val fromMime =
             when (responseMimeType) {
-                "image/png" -> {
-                    "png"
-                }
-
-                "image/webp" -> {
-                    "webp"
-                }
-
-                "image/gif" -> {
-                    "gif"
-                }
-
-                "video/mp4" -> {
-                    "mp4"
-                }
-
-                else -> {
-                    sourceUrl
-                        .substringAfterLast('?')
-                        .substringAfterLast('.')
-                        .lowercase()
-                        .takeIf { it in SUPPORTED_EXTENSIONS } ?: "jpg"
-                }
+                "image/png" -> "png"
+                "image/webp" -> "webp"
+                "image/gif" -> "gif"
+                "video/mp4" -> "mp4"
+                else -> null
             }
-        return "$name.$ext"
+        val fromUrl =
+            sourceUrl
+                .substringAfterLast('?')
+                .substringAfterLast('.')
+                .lowercase()
+                .takeIf { it in SUPPORTED_EXTENSIONS }
+        return "$name.${fromMime ?: fromUrl ?: "jpg"}"
     }
 
+    // NSUserDefaults は Kotlin の Map<String, String> を NSDictionary としてブリッジするため、
+    // NSDictionary/NSMutableDictionary を直接扱わずに索引を持てる。
+    @Suppress("UNCHECKED_CAST")
     private fun savedIndex(): Map<String, String> {
-        val defaults = NSUserDefaults.standardUserDefaults
-        val dict = defaults.dictionaryForKey(KEY_SAVED_ASSETS) ?: return emptyMap()
+        val stored = NSUserDefaults.standardUserDefaults.dictionaryForKey(KEY_SAVED_ASSETS) ?: return emptyMap()
         val result = mutableMapOf<String, String>()
-        (dict as? NSDictionary)?.let { d ->
-            for (key in d.allKeys) {
-                val k = key as? String ?: continue
-                val v = d.objectForKey(key) as? String ?: continue
-                result[k] = v
-            }
+        for ((key, value) in stored) {
+            val k = key as? String ?: continue
+            val v = value as? String ?: continue
+            result[k] = v
         }
         return result
     }
@@ -183,18 +165,15 @@ class IosGallerySaver : GallerySaver {
         displayName: String,
         localIdentifier: String,
     ) {
-        val defaults = NSUserDefaults.standardUserDefaults
-        val current = NSMutableDictionary()
-        savedIndex().forEach { (k, v) -> current.setObject(v, k) }
-        current.setObject(localIdentifier, displayName)
-        defaults.setObject(current, KEY_SAVED_ASSETS)
+        val updated = savedIndex().toMutableMap()
+        updated[displayName] = localIdentifier
+        NSUserDefaults.standardUserDefaults.setObject(updated, KEY_SAVED_ASSETS)
     }
 
     private fun removeSaved(displayName: String) {
-        val defaults = NSUserDefaults.standardUserDefaults
-        val current = NSMutableDictionary()
-        savedIndex().filterKeys { it != displayName }.forEach { (k, v) -> current.setObject(v, k) }
-        defaults.setObject(current, KEY_SAVED_ASSETS)
+        val updated = savedIndex().toMutableMap()
+        updated.remove(displayName)
+        NSUserDefaults.standardUserDefaults.setObject(updated, KEY_SAVED_ASSETS)
     }
 
     private fun ensureAuthorized(): Boolean {
