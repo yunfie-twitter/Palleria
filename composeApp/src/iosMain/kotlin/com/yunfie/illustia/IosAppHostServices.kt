@@ -19,6 +19,7 @@ import com.yunfie.illustia.ui.screens.UpdateSettingsScreen
 import com.yunfie.illustia.ui.screens.discord.DiscordLoginScreen
 import com.yunfie.illustia.ui.screens.discord.DiscordSettingsScreen
 import com.yunfie.illustia.ui.screens.novel.reader.NovelReaderScreen
+import com.yunfie.illustia.ui.screens.profile.UserProfilePlatform
 import kotlinx.coroutines.runBlocking
 
 /**
@@ -59,4 +60,7 @@ class IosAppHostServices(
     override suspend fun prefetchImage(url: String) {
         runCatching { deps.imageCache.prefetch(url) }
     }
+
+    @Composable
+    override fun userProfilePlatform(): UserProfilePlatform = rememberIosUserProfilePlatform()
 }
