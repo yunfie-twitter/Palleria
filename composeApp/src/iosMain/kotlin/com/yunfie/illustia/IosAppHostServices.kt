@@ -40,7 +40,9 @@ class IosAppHostServices(
 
     override fun supportsRichAnimations(): Boolean = true
 
-    override fun supportsBackgroundBlur(): Boolean = true
+    // iOS には Miuix のガラス backdrop 実装が無いため、ブラーは描けない。
+    // `LocalHardwareBlurSupported`(false) と整合させ、ガラス UI を不透明フォールバックに落とす。
+    override fun supportsBackgroundBlur(): Boolean = false
 
     override fun exitApplication() = Unit
 

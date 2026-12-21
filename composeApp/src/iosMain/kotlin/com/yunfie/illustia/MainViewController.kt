@@ -24,12 +24,16 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.window.ComposeUIViewController
 import androidx.navigation3.runtime.NavKey
 import com.yunfie.illustia.data.RequestErrorStrings
+import com.yunfie.illustia.data.proxyPixivImageUrl
 import com.yunfie.illustia.platform.AppStrings
 import com.yunfie.illustia.platform.ComposeStringProvider
 import com.yunfie.illustia.platform.IncomingLink
 import com.yunfie.illustia.platform.IosAppLogger
 import com.yunfie.illustia.platform.LocalStringProvider
 import com.yunfie.illustia.platform.StringKey
+import com.yunfie.illustia.resources.Res
+import com.yunfie.illustia.resources.app_logo
+import com.yunfie.illustia.settings.effectiveAppHapticMode
 import com.yunfie.illustia.ui.app.AppRoute
 import com.yunfie.illustia.ui.app.AppTab
 import com.yunfie.illustia.ui.app.DetailEntrySnapshot
@@ -42,17 +46,33 @@ import com.yunfie.illustia.ui.app.TabUiState
 import com.yunfie.illustia.ui.app.mainTabs
 import com.yunfie.illustia.ui.app.startupTabFor
 import com.yunfie.illustia.ui.app.visibleTabs
+import com.yunfie.illustia.ui.components.AppHapticPerformer
 import com.yunfie.illustia.ui.components.ArtworkCardPreferences
 import com.yunfie.illustia.ui.components.AvatarImageRenderer
 import com.yunfie.illustia.ui.components.BookmarkHeartButton
 import com.yunfie.illustia.ui.components.IllustCardBookmarkButtonRenderer
+import com.yunfie.illustia.ui.components.LocalAppHapticEffect
+import com.yunfie.illustia.ui.components.LocalAppHapticMode
+import com.yunfie.illustia.ui.components.LocalAppHapticPerformer
+import com.yunfie.illustia.ui.components.LocalAppIconPainter
+import com.yunfie.illustia.ui.components.LocalAppNavigationScrimColor
 import com.yunfie.illustia.ui.components.LocalArtworkCardPreferences
 import com.yunfie.illustia.ui.components.LocalAvatarImageRenderer
+import com.yunfie.illustia.ui.components.LocalBackHandler
 import com.yunfie.illustia.ui.components.LocalBottomSheetBackgroundColor
+import com.yunfie.illustia.ui.components.LocalClipboardServices
+import com.yunfie.illustia.ui.components.LocalDisplayWideColorGamut
+import com.yunfie.illustia.ui.components.LocalGlassTopAppBarEnabled
+import com.yunfie.illustia.ui.components.LocalHapticsSupported
+import com.yunfie.illustia.ui.components.LocalHardwareBlurSupported
 import com.yunfie.illustia.ui.components.LocalIllustCardBookmarkButtonRenderer
+import com.yunfie.illustia.ui.components.LocalMiuixGlassEnabled
 import com.yunfie.illustia.ui.components.LocalPixivImageProxyBaseUrl
 import com.yunfie.illustia.ui.components.LocalPixivImageRenderer
 import com.yunfie.illustia.ui.components.LocalPixivPrefetchRenderer
+import com.yunfie.illustia.ui.components.LocalPreferLowDataImages
+import com.yunfie.illustia.ui.components.LocalTextSharing
+import com.yunfie.illustia.ui.components.LocalTransientBackHandler
 import com.yunfie.illustia.ui.components.LocalUrlOpener
 import com.yunfie.illustia.ui.components.PixivImageRenderer
 import com.yunfie.illustia.ui.components.PixivPrefetchRenderer
@@ -68,6 +88,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.painterResource
 import platform.Foundation.NSData
 import platform.Foundation.NSDocumentDirectory
 import platform.Foundation.NSSearchPathForDirectoriesInDomains
@@ -249,6 +270,8 @@ fun App(
         }
     }
 
+    val hapticMode = effectiveAppHapticMode(settings.hapticMode, hapticsSupported = true)
+
     val artworkCardPreferences =
         remember(
             settings.showCardTitle,
@@ -281,16 +304,33 @@ fun App(
             LocalStringProvider provides deps.strings,
             LocalPixivImageProxyBaseUrl provides settings.pixivImageProxyBaseUrl,
             LocalBottomSheetBackgroundColor provides MiuixTheme.colorScheme.surfaceContainerHigh,
+            LocalAppNavigationScrimColor provides MiuixTheme.colorScheme.surface,
             LocalUrlOpener provides { url -> openExternalUrl(url) },
+            LocalTextSharing provides { text -> presentTextShare(text) },
+            LocalClipboardServices provides IosClipboard,
+            LocalAppHapticMode provides hapticMode,
+            LocalAppHapticEffect provides { effect -> performIosHaptic(effect) },
+            LocalAppHapticPerformer provides AppHapticPerformer { effect -> performIosHaptic(effect) },
+            LocalHapticsSupported provides true,
+            LocalBackHandler provides IosBackHandlerRegistrar,
+            LocalTransientBackHandler provides IosBackHandlerRegistrar,
+            LocalAppIconPainter provides painterResource(Res.drawable.app_logo),
+            LocalPreferLowDataImages provides deps.connectivity.isMetered(),
+            LocalDisplayWideColorGamut provides true,
+            LocalHardwareBlurSupported provides false,
+            LocalMiuixGlassEnabled provides false,
+            LocalGlassTopAppBarEnabled provides false,
             LocalArtworkCardPreferences provides artworkCardPreferences,
             LocalPixivImageRenderer provides
                 PixivImageRenderer { spec ->
                     IosRemoteImage(
-                        url = spec.url,
+                        url = proxyPixivImageUrl(spec.url, settings.pixivImageProxyBaseUrl),
                         contentDescription = spec.contentDescription,
                         contentScale = spec.contentScale,
                         modifier = spec.modifier,
                         retryToken = spec.retryToken,
+                        showLoadingSpinner = spec.showLoadingSpinner,
+                        crossfade = spec.crossfade,
                         onSuccess = spec.onSuccess,
                         onError = spec.onError,
                         onLoadingStateChanged = spec.onLoadingStateChanged,
@@ -303,19 +343,22 @@ fun App(
                         urls: List<String>,
                         limit: Int,
                     ) {
-                        LaunchedEffect(urls) {
-                            urls.take(limit).forEach { IosImageLoader.prefetch(it) }
+                        val proxyBase = settings.pixivImageProxyBaseUrl
+                        LaunchedEffect(urls, proxyBase) {
+                            urls.take(limit).forEach { IosImageLoader.prefetch(proxyPixivImageUrl(it, proxyBase)) }
                         }
                     }
                 },
             LocalAvatarImageRenderer provides
                 AvatarImageRenderer { url, contentDescription, modifier, _ ->
                     IosRemoteImage(
-                        url = url,
+                        url = proxyPixivImageUrl(url, settings.pixivImageProxyBaseUrl),
                         contentDescription = contentDescription,
                         contentScale = ContentScale.Crop,
                         modifier = modifier,
                         retryToken = 0,
+                        showLoadingSpinner = false,
+                        crossfade = false,
                         onSuccess = null,
                         onError = null,
                         onLoadingStateChanged = null,

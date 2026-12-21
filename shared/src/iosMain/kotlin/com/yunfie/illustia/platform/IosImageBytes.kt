@@ -3,6 +3,7 @@ package com.yunfie.illustia.platform
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.darwin.Darwin
 import io.ktor.client.plugins.timeout
+import io.ktor.client.request.header
 import io.ktor.client.request.prepareGet
 import io.ktor.client.statement.bodyAsBytes
 import io.ktor.http.isSuccess
@@ -22,6 +23,10 @@ internal object IosImageBytesFetcher {
     suspend fun fetch(url: String): ByteArray =
         client
             .prepareGet(url) {
+                // pixiv の画像 CDN (i.pximg.net) は Referer が無いと 403 を返す。
+                // Android/Desktop の画像ローダも同じヘッダを付けている。
+                header("Referer", "https://www.pixiv.net/")
+                header("User-Agent", "PixivAndroidApp/6.184.0 (iPhone; Illustia)")
                 timeout {
                     connectTimeoutMillis = 12_000
                     socketTimeoutMillis = 60_000
