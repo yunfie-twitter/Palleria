@@ -8,13 +8,8 @@ import com.yunfie.illustia.updater.AppReleaseInfo
 import com.yunfie.illustia.updater.AppUpdateService
 import kotlinx.cinterop.BetaInteropApi
 import kotlinx.cinterop.ExperimentalForeignApi
-import kotlinx.cinterop.ObjCObjectVar
 import kotlinx.cinterop.addressOf
-import kotlinx.cinterop.alloc
-import kotlinx.cinterop.memScoped
-import kotlinx.cinterop.ptr
 import kotlinx.cinterop.usePinned
-import kotlinx.cinterop.value
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -40,15 +35,6 @@ import platform.Foundation.NSThread
 import platform.Foundation.NSURL
 import platform.Foundation.NSURLCache
 import platform.Foundation.NSUserDomainMask
-import platform.Photos.PHAccessLevelAddOnly
-import platform.Photos.PHAssetChangeRequest
-import platform.Photos.PHAuthorizationStatusAuthorized
-import platform.Photos.PHAuthorizationStatusLimited
-import platform.Photos.PHPhotoLibrary
-import platform.darwin.DISPATCH_TIME_FOREVER
-import platform.darwin.dispatch_semaphore_create
-import platform.darwin.dispatch_semaphore_signal
-import platform.darwin.dispatch_semaphore_wait
 import kotlin.time.TimeSource
 
 /**
@@ -306,65 +292,6 @@ class IosAppServices(
     private companion object {
         private const val MAX_AUTO_TAGS_PER_BOOKMARK = 3
         private const val MAX_FAVORITE_TAGS = 24
-    }
-}
-
-class IosGallerySaver : GallerySaver {
-    private val library = PHPhotoLibrary.sharedPhotoLibrary()
-
-    override fun saveFromFile(
-        sourcePath: String,
-        name: String,
-        sourceUrl: String,
-        responseMimeType: String?,
-        clearOld: Boolean,
-        illust: com.yunfie.illustia.models.Illust?,
-        embedMetadata: Boolean,
-    ): Boolean {
-        if (!ensureAuthorized()) {
-            IosAppLogger.warn("GallerySaver", "Photo library access denied; cannot save $name")
-            return false
-        }
-        val url = NSURL.fileURLWithPath(sourcePath)
-        val isVideo = responseMimeType?.startsWith("video/") == true || sourcePath.endsWith(".mp4", ignoreCase = true)
-        val saved =
-            memScoped {
-                val error = alloc<ObjCObjectVar<NSError?>>()
-                val success =
-                    library.performChangesAndWait(
-                        changeBlock = {
-                            if (isVideo) {
-                                PHAssetChangeRequest.creationRequestForAssetFromVideoAtFileURL(url)
-                            } else {
-                                PHAssetChangeRequest.creationRequestForAssetFromImageAtFileURL(url)
-                            }
-                            Unit
-                        },
-                        error = error.ptr,
-                    )
-                if (!success) {
-                    IosAppLogger.warn("GallerySaver", "Failed to save $name: ${error.value}")
-                }
-                success
-            }
-        return saved
-    }
-
-    /** iOS の写真ライブラリはファイル名での照会ができないため、常に未保存として扱う。 */
-    override fun exists(
-        name: String,
-        sourceUrl: String,
-    ): Boolean = false
-
-    private fun ensureAuthorized(): Boolean {
-        val semaphore = dispatch_semaphore_create(0) ?: return false
-        var granted = false
-        PHPhotoLibrary.requestAuthorizationForAccessLevel(PHAccessLevelAddOnly) { status ->
-            granted = status == PHAuthorizationStatusAuthorized || status == PHAuthorizationStatusLimited
-            dispatch_semaphore_signal(semaphore)
-        }
-        dispatch_semaphore_wait(semaphore, DISPATCH_TIME_FOREVER)
-        return granted
     }
 }
 
