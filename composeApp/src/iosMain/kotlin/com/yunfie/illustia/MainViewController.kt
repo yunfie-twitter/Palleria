@@ -39,6 +39,7 @@ import com.yunfie.illustia.ui.app.AppTab
 import com.yunfie.illustia.ui.app.DetailEntrySnapshot
 import com.yunfie.illustia.ui.app.IllustiaAppStateBundle
 import com.yunfie.illustia.ui.app.LocalAppHostServices
+import com.yunfie.illustia.ui.app.LocalAppIconPainter
 import com.yunfie.illustia.ui.app.LocalTabUiState
 import com.yunfie.illustia.ui.app.RootScaffold
 import com.yunfie.illustia.ui.app.SearchEntrySnapshot
@@ -54,7 +55,6 @@ import com.yunfie.illustia.ui.components.IllustCardBookmarkButtonRenderer
 import com.yunfie.illustia.ui.components.LocalAppHapticEffect
 import com.yunfie.illustia.ui.components.LocalAppHapticMode
 import com.yunfie.illustia.ui.components.LocalAppHapticPerformer
-import com.yunfie.illustia.ui.components.LocalAppIconPainter
 import com.yunfie.illustia.ui.components.LocalAppNavigationScrimColor
 import com.yunfie.illustia.ui.components.LocalArtworkCardPreferences
 import com.yunfie.illustia.ui.components.LocalAvatarImageRenderer
@@ -270,7 +270,7 @@ fun App(
         }
     }
 
-    val hapticMode = effectiveAppHapticMode(settings.hapticMode, hapticsSupported = true)
+    val hapticMode = effectiveAppHapticMode(settings.hapticMode, supported = true)
 
     val artworkCardPreferences =
         remember(

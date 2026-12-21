@@ -26,8 +26,8 @@ internal fun presentTextShare(text: String): Boolean {
             activityItems = listOf(text),
             applicationActivities = null,
         )
-    // iPad では popover のアンカーが必須。画面中央を簡易アンカーにする。
-    controller.popoverPresentationController?.sourceView = root.view
+    // iPad では popover のアンカーが望ましいが、cinterop の `popoverPresentationController`
+    // がこのツールチェーンで公開されていないため、まずは view controller をそのまま提示する。
     root.presentViewController(controller, animated = true, completion = null)
     return true
 }

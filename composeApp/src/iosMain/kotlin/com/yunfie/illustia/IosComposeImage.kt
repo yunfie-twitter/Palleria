@@ -42,13 +42,20 @@ internal object IosImageLoader {
         val bytes: Long,
     )
 
-    @Suppress("DEPRECATION")
-    private val cache = object : LinkedHashMap<String, Entry>(16, 0.75f, true) {}
+    // アクセス順 LRU を自前で管理する（Kotlin/Native の LinkedHashMap は final で
+    // accessOrder コンストラクタも無いため、サブクラス化できない）。
+    private val cache = LinkedHashMap<String, Entry>()
 
     private var cachedBytes = 0L
     private val prefetchScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
-    fun cached(url: String): ImageBitmap? = cache[url]?.bitmap
+    fun cached(url: String): ImageBitmap? {
+        val entry = cache[url] ?: return null
+        // アクセスした要素を末尾へ移して LRU を更新する。
+        cache.remove(url)
+        cache[url] = entry
+        return entry.bitmap
+    }
 
     suspend fun load(url: String): ImageBitmap {
         cached(url)?.let { return it }
