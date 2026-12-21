@@ -17,24 +17,25 @@ import platform.SystemConfiguration.kSCNetworkReachabilityFlagsReachable
  *
  * Android の `ConnectivityManager` / `NetworkCapabilities` に対応する情報を、到達性フラグから
  * 組み立てる。「接続済み」は `Reachable` が立ち、`ConnectionRequired` が無い状態と定義する。
+ *
+ * 以前は生成時に一度だけフラグを読むスナップショットだったため、機内モードや Wi-Fi→モバイルの
+ * 切替に追従せず「オフラインなのにオンライン」等の誤判定をしていた。状態は呼び出しのたびに読み直す。
  */
 @OptIn(ExperimentalForeignApi::class)
 class IosConnectivity : Connectivity {
-    private val flags: UInt = readFlags()
+    override fun isWifiConnected(): Boolean = flags().let { isReachable(it) && !isCellular(it) }
 
-    override fun isWifiConnected(): Boolean = isReachable() && !isCellular()
+    override fun isOffline(): Boolean = !isReachable(flags())
 
-    override fun isOffline(): Boolean = !isReachable()
+    override fun isMetered(): Boolean = flags().let { isReachable(it) && isCellular(it) }
 
-    override fun isMetered(): Boolean = isReachable() && isCellular()
-
-    private fun isReachable(): Boolean =
+    private fun isReachable(flags: UInt): Boolean =
         (flags and kSCNetworkReachabilityFlagsReachable) != 0u &&
             (flags and kSCNetworkReachabilityFlagsConnectionRequired) == 0u
 
-    private fun isCellular(): Boolean = (flags and kSCNetworkReachabilityFlagsIsWWAN) != 0u
+    private fun isCellular(flags: UInt): Boolean = (flags and kSCNetworkReachabilityFlagsIsWWAN) != 0u
 
-    private fun readFlags(): UInt =
+    private fun flags(): UInt =
         memScoped {
             val reachability =
                 SCNetworkReachabilityCreateWithName(null, "apple.com")
