@@ -94,6 +94,14 @@ class IosSettingsStore(
 
     // --- 設定本体 ---------------------------------------------------------
 
+    /**
+     * ログイン済みか（リフレッシュトークンが保存されているか）を同期で返す。
+     *
+     * [cachedSession] と違い、アクセストークンの有効期限は見ない。ブックマーク等の
+     * 送信可否だけを安く判定したい呼び出し向けで、期限切れでもリフレッシュで回復できる。
+     */
+    fun hasRefreshToken(): Boolean = secure.string(KEY_REFRESH_TOKEN) != null
+
     override suspend fun readSettings(viewHistoryLimit: Int?): AppSettings = loadSettings(viewHistoryLimit)
 
     override suspend fun readStartupSettings(): AppSettings = loadSettings(STARTUP_VIEW_HISTORY_LIMIT)

@@ -12,6 +12,7 @@ import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.usePinned
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
@@ -36,6 +37,9 @@ import platform.Foundation.NSURL
 import platform.Foundation.NSURLCache
 import platform.Foundation.NSUserDomainMask
 import kotlin.time.TimeSource
+
+private const val MAX_BOOKMARK_RETRIES = 3
+private const val BOOKMARK_RETRY_BASE_DELAY_MS = 1_000L
 
 /**
  * iOS 側のプラットフォーム境界の実装。
@@ -185,9 +189,13 @@ class IosAppServices(
     override fun reconcileAccounts(accounts: List<com.yunfie.illustia.models.StoredAccount>) = Unit
 
     /**
-     * iOS には WorkManager が無いため、アプリスコープのコルーチンで即時に反映する。
+     * iOS には WorkManager が無いため、アプリスコープのコルーチンで即時反映＋簡易リトライする。
      *
-     * 進捗は永続化されないが、UI は呼び出し側で楽観更新済みで、ここでは送信だけを行う。
+     * Android の durable なジョブほど強くはないが、次の 2 点を守る:
+     * 1. 未ログインなら `false` を返す。呼び出し側は楽観更新を巻き戻してエラーを表示できる
+     *    （従来は常に true で握り潰していた）。
+     * 2. 送信が失敗したら指数バックオフ（1s→2s→4s）で最大 [MAX_BOOKMARK_RETRIES] 回
+     *    再試行し、最終失敗は警告ログに残す（無言で失わない）。
      */
     override fun enqueueBookmarkToggle(
         illustId: Long,
@@ -199,20 +207,38 @@ class IosAppServices(
         tags: List<String>,
         bookmarkTags: List<String>,
     ): Boolean {
+        // 未ログインなら送信できないので false を返す（UI 側で楽観更新をロールバック）。
+        // アカウント一致の判定は送信コルーチン内の applyBookmarkToggle が改めて行う。
+        if (!settingsStore.hasRefreshToken()) {
+            IosAppLogger.warn("Bookmark", "skip toggle for $illustId: not logged in")
+            return false
+        }
         scope.launch(Dispatchers.Default) {
-            runCatching {
-                applyBookmarkToggle(
-                    illustId = illustId,
-                    bookmarked = bookmarked,
-                    restrict = restrict,
-                    followRestrict = followRestrict,
-                    bookmarkUserId = bookmarkUserId,
-                    artistId = artistId,
-                    tags = tags,
-                    bookmarkTags = bookmarkTags,
-                )
-            }.onFailure {
-                IosAppLogger.warn("Bookmark", "Failed to apply bookmark toggle for $illustId", it)
+            var attempt = 0
+            var succeeded = false
+            while (!succeeded && attempt <= MAX_BOOKMARK_RETRIES) {
+                if (attempt > 0) {
+                    delay(BOOKMARK_RETRY_BASE_DELAY_MS shl (attempt - 1))
+                }
+                succeeded =
+                    runCatching {
+                        applyBookmarkToggle(
+                            illustId = illustId,
+                            bookmarked = bookmarked,
+                            restrict = restrict,
+                            followRestrict = followRestrict,
+                            bookmarkUserId = bookmarkUserId,
+                            artistId = artistId,
+                            tags = tags,
+                            bookmarkTags = bookmarkTags,
+                        )
+                    }.onFailure {
+                        IosAppLogger.warn("Bookmark", "attempt ${attempt + 1} failed for $illustId", it)
+                    }.isSuccess
+                attempt++
+            }
+            if (!succeeded) {
+                IosAppLogger.warn("Bookmark", "giving up toggle for $illustId after retries")
             }
         }
         return true

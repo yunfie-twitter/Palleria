@@ -18,6 +18,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.Dp
@@ -251,6 +252,54 @@ fun App(
     }
     DisposableEffect(viewModel) {
         onDispose { viewModel.imageViewerNavigator = null }
+    }
+
+    // プロフィール遷移要求（作品詳細のアーティスト名タップ等）を購読する。
+    // Android の IllustiaAppRoot と同じフック。これが無いと iOS では作品から
+    // アーティスト名を押しても AppRoute.UserProfile が積まれずプロフィールが開かない。
+    LaunchedEffect(viewModel) {
+        viewModel.userNavigationRequests.collect { userId ->
+            navigate(AppRoute.UserProfile(userId))
+        }
+    }
+
+    // showUserPage / userPageDismissed / 対象 userId の変化でプロフィールの push/pop を同期する。
+    // 同じユーザーの再訪時は既存エントリまで戻し、別ユーザーなら積む（Android と同一）。
+    val activeUserId = state.selectedUserId ?: state.selectedUser?.id
+    LaunchedEffect(state.showUserPage, state.userPageDismissed, activeUserId) {
+        if (state.showUserPage && !state.userPageDismissed && activeUserId != null) {
+            val route = AppRoute.UserProfile(activeUserId)
+            if (backStack.lastOrNull() != route) {
+                val existingIndex = backStack.indexOfLast { it == route }
+                if (existingIndex >= 0 && backStack.drop(existingIndex + 1).all { it is AppRoute.UserProfile }) {
+                    while (backStack.lastIndex > existingIndex) {
+                        backStack.removeAt(backStack.lastIndex)
+                    }
+                } else {
+                    backStack.add(route)
+                }
+            }
+        } else if (backStack.lastOrNull() is AppRoute.UserProfile) {
+            backStack.removeAt(backStack.lastIndex)
+        }
+    }
+
+    // 戻る操作でプロフィールを去ったら VM 側のアクティブプロフィールを同期する。
+    LaunchedEffect(backStack.lastOrNull()) {
+        viewModel.setActiveUserProfile((backStack.lastOrNull() as? AppRoute.UserProfile)?.userId)
+    }
+
+    // 全プロフィールがスタックから消えたらキャッシュを閉じる（Android と同じ 350ms 猶予）。
+    LaunchedEffect(Unit) {
+        snapshotFlow { backStack.any { it is AppRoute.UserProfile } }
+            .collect { hasUserProfile ->
+                if (!hasUserProfile) {
+                    delay(350)
+                    if (backStack.none { it is AppRoute.UserProfile }) {
+                        viewModel.closeUserPage()
+                    }
+                }
+            }
     }
 
     // Web ログイン要求が立ったら、認可URLをシステムブラウザで開く。開けなければエラー表示。
