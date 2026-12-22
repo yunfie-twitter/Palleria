@@ -71,9 +71,10 @@ jobs:
         uses: actions/cache@v6
         with:
           path: ~/.konan
-          key: konan-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml', 'settings.gradle', 'build.gradle') }}
+          key: konan-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('gradle/libs.versions.toml', 'settings.gradle', 'build.gradle') }}
           restore-keys: |
-            konan-${{ runner.os }}-
+            konan-${{ runner.os }}-${{ runner.arch }}-
+
       # Compiling an iosArm64 klib exercises commonMain against the real Apple target. This is what
       # catches JVM-only imports (java.*, androidx.core, lifecycle-compose) that the metadata gate
       # silently accepts.
@@ -138,7 +139,8 @@ jobs:
   # instead of going through `-exportArchive` (which always requires a signing team).
   unsigned-ipa:
     name: Build unsigned .ipa
-    runs-on: macos-latest
+    # Use macos-15-intel to bypass macOS arm64 runner capacity constraints and queue timeouts.
+    runs-on: macos-15-intel
     if: github.actor != 'dependabot[bot]'
     # The Release framework link alone regularly takes well over an hour on the hosted
     # runner (it is a cold Kotlin/Native toolchain + full native link), so the old 60-minute cap
@@ -167,9 +169,10 @@ jobs:
         uses: actions/cache@v6
         with:
           path: ~/.konan
-          key: konan-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml', 'settings.gradle', 'build.gradle') }}
+          key: konan-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('gradle/libs.versions.toml', 'settings.gradle', 'build.gradle') }}
           restore-keys: |
-            konan-${{ runner.os }}-
+            konan-${{ runner.os }}-${{ runner.arch }}-
+
       - name: Show Xcode version
         run: xcodebuild -version
 
