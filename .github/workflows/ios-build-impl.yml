@@ -1,0 +1,216 @@
+name: iOS build (impl)
+
+on:
+  workflow_call:
+    inputs:
+      runner:
+        type: string
+        required: true
+      suffix:
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  ios-build:
+    name: Compile shared modules for iOS
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v6
+        with:
+          java-version: "21"
+          distribution: temurin
+          cache: "gradle"
+
+      - run: chmod +x gradlew
+
+      - name: Cache Kotlin/Native toolchain
+        uses: actions/cache@v6
+        with:
+          path: ~/.konan
+          key: konan-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('gradle/libs.versions.toml', 'settings.gradle', 'build.gradle') }}
+          restore-keys: |
+            konan-${{ runner.os }}-${{ runner.arch }}-
+
+      - name: Compile for iOS
+        shell: bash
+        run: |
+          set -o pipefail
+          ./gradlew \
+            :shared:compileKotlinIosArm64 \
+            :composeApp:compileKotlinIosArm64 \
+            :shared:compileKotlinIosSimulatorArm64 \
+            :composeApp:compileKotlinIosSimulatorArm64 \
+            --stacktrace --build-cache 2>&1 | tee ios-build.log
+
+      - name: Run shared tests on the iOS simulator
+        shell: bash
+        run: |
+          set -o pipefail
+          ./gradlew :shared:iosSimulatorArm64Test --stacktrace --build-cache 2>&1 | tee ios-tests.log
+
+      - name: Run composeApp tests on the iOS simulator
+        shell: bash
+        run: |
+          set -o pipefail
+          ./gradlew :composeApp:iosSimulatorArm64Test --stacktrace --build-cache 2>&1 | tee compose-ios-tests.log
+
+      - name: Upload logs
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ios-build-logs-${{ inputs.suffix }}
+          path: |
+            ios-build.log
+            ios-tests.log
+            compose-ios-tests.log
+          retention-days: 3
+          if-no-files-found: ignore
+
+      - name: Upload iOS test reports
+        if: ${{ success() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: ios-test-reports-${{ inputs.suffix }}
+          path: |
+            shared/build/test-results/iosSimulatorArm64Test/*.xml
+            composeApp/build/test-results/iosSimulatorArm64Test/*.xml
+          retention-days: 3
+          if-no-files-found: error
+
+  unsigned-ipa:
+    name: Build unsigned .ipa
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 180
+    needs: ios-build
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v6
+        with:
+          java-version: "21"
+          distribution: temurin
+          cache: "gradle"
+
+      - run: chmod +x gradlew
+
+      - name: Cache Kotlin/Native toolchain
+        uses: actions/cache@v6
+        with:
+          path: ~/.konan
+          key: konan-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('gradle/libs.versions.toml', 'settings.gradle', 'build.gradle') }}
+          restore-keys: |
+            konan-${{ runner.os }}-${{ runner.arch }}-
+
+      - name: Show Xcode version
+        run: xcodebuild -version
+
+      - name: Warm Kotlin/Native toolchain (Release)
+        run: ./gradlew :composeApp:linkReleaseFrameworkIosArm64 --build-cache
+
+      - name: Build unsigned archive
+        shell: bash
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project iosApp/iosApp.xcodeproj \
+            -scheme iosApp \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build/ios-derived \
+            -archivePath build/ios-app.xcarchive \
+            archive \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGN_STYLE=Manual \
+            DEVELOPMENT_TEAM="" \
+            PROVISIONING_PROFILE_SPECIFIER="" \
+            2>&1 | tee ios-archive.log
+
+      - name: Package .app into an unsigned .ipa
+        shell: bash
+        run: |
+          set -euo pipefail
+          APP_PATH=$(find build/ios-app.xcarchive/Products/Applications -maxdepth 1 -name "*.app" -print -quit 2>/dev/null || true)
+          if [ -z "$APP_PATH" ]; then
+            APP_PATH=$(find build/ios-derived/Build/Products/Release-iphoneos -maxdepth 1 -name "*.app" -print -quit 2>/dev/null || true)
+          fi
+          if [ -z "$APP_PATH" ]; then
+            APP_PATH=$(find build/ios-derived -maxdepth 6 -name "*.app" -type d -print -quit 2>/dev/null || true)
+          fi
+          if [ -z "$APP_PATH" ]; then
+            echo "No .app produced; see ios-archive.log" >&2
+            find build -maxdepth 4 -name "*.app" -print 2>/dev/null >&2 || true
+            exit 1
+          fi
+          echo "Packaging $APP_PATH"
+          rm -rf build/ipa && mkdir -p build/ipa/Payload
+          cp -R "$APP_PATH" build/ipa/Payload/
+          (cd build/ipa && zip -qry ../Illustia-unsigned.ipa Payload)
+          unzip -l build/Illustia-unsigned.ipa | head -20
+          ls -lh build/Illustia-unsigned.ipa
+
+      - name: Verify the .ipa is unsigned
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf build/ipa-check && mkdir -p build/ipa-check
+          unzip -q build/Illustia-unsigned.ipa -d build/ipa-check
+          APP_PATH=$(find build/ipa-check/Payload -maxdepth 1 -name "*.app" -print -quit)
+          if [ -d "$APP_PATH/_CodeSignature" ]; then
+            echo "Unexpected _CodeSignature directory: the bundle was signed" >&2
+            exit 1
+          fi
+          SIG=$(codesign -dv "$APP_PATH" 2>&1 || true)
+          if echo "$SIG" | grep -q "Signature=adhoc"; then
+            echo "Bundle carries a signature" >&2
+            exit 1
+          fi
+          echo "Confirmed: bundle has no code signature"
+
+      - name: Upload unsigned .ipa
+        uses: actions/upload-artifact@v7
+        with:
+          name: illustia-unsigned-ipa-${{ inputs.suffix }}
+          path: build/Illustia-unsigned.ipa
+          retention-days: 14
+          if-no-files-found: error
+
+      - name: Package dSYMs
+        shell: bash
+        run: |
+          set -euo pipefail
+          DSYM_ROOT=build/ios-app.xcarchive/dSYMs
+          if [ ! -d "$DSYM_ROOT" ] || [ -z "$(find "$DSYM_ROOT" -maxdepth 1 -name '*.dSYM' -print -quit)" ]; then
+            echo "No dSYMs found under $DSYM_ROOT" >&2
+            find build -name '*.dSYM' -print 2>/dev/null >&2 || true
+            exit 1
+          fi
+          (cd "$DSYM_ROOT" && zip -qry ../../Illustia-ios-dSYMs.zip ./*.dSYM)
+          unzip -l build/Illustia-ios-dSYMs.zip | head -20
+          ls -lh build/Illustia-ios-dSYMs.zip
+
+      - name: Upload dSYMs
+        uses: actions/upload-artifact@v7
+        with:
+          name: illustia-ios-dsyms-${{ inputs.suffix }}
+          path: build/Illustia-ios-dSYMs.zip
+          retention-days: 30
+          if-no-files-found: error
+
+      - name: Upload Xcode build log
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ios-archive-log-${{ inputs.suffix }}
+          path: ios-archive.log
+          retention-days: 3
+          if-no-files-found: ignore
