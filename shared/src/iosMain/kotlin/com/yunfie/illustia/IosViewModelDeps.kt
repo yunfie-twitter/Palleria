@@ -76,7 +76,7 @@ class IosViewModelDeps(
     override val appPaths: AppPaths = IosAppPaths()
     override val appInfo: AppInfo = IosAppInfo()
     override val backgroundWork: BackgroundWork = IosBackgroundWork()
-    override val imageCache: ImageCache = IosImageCache()
+    override val imageCache: ImageCache = IosImageCache(applicationScope)
     override val deviceProfile: DeviceProfile = IosDeviceProfile()
     override val telemetry: Telemetry = IosTelemetry
     override val telemetryControl: TelemetryControl = IosTelemetryControl

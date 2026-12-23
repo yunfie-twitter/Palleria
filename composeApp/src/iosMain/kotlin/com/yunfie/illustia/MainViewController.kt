@@ -2,8 +2,8 @@
 
 package com.yunfie.illustia
 
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -30,10 +30,13 @@ import com.yunfie.illustia.platform.AppStrings
 import com.yunfie.illustia.platform.ComposeStringProvider
 import com.yunfie.illustia.platform.IncomingLink
 import com.yunfie.illustia.platform.IosAppLogger
+import com.yunfie.illustia.platform.IosImageCache
 import com.yunfie.illustia.platform.LocalStringProvider
 import com.yunfie.illustia.platform.StringKey
+import com.yunfie.illustia.platform.configureIosImageDiskCache
 import com.yunfie.illustia.resources.Res
 import com.yunfie.illustia.resources.app_logo
+import com.yunfie.illustia.settings.appThemeColorSchemeMode
 import com.yunfie.illustia.settings.effectiveAppHapticMode
 import com.yunfie.illustia.ui.app.AppRoute
 import com.yunfie.illustia.ui.app.AppTab
@@ -103,6 +106,7 @@ import platform.UIKit.UIViewController
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.SnackbarHostState
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.theme.ThemeController
 import kotlin.experimental.ExperimentalNativeApi
 import kotlin.native.setUnhandledExceptionHook
 
@@ -199,6 +203,18 @@ fun App(
     LaunchedEffect(deps) {
         AppStrings.install(deps.strings)
         RequestErrorStrings.install(deps.strings)
+    }
+
+    // 画像キャッシュの結線:
+    // - clear() でメモリ LRU（IosImageLoader）も空にするためフックを渡す。
+    // - 容量設定（imageCacheSizeMb）をディスクキャッシュへ反映する。
+    DisposableEffect(deps) {
+        val diskCache = deps.imageCache as? IosImageCache
+        diskCache?.onClear = { IosImageLoader.clear() }
+        onDispose { diskCache?.onClear = null }
+    }
+    LaunchedEffect(settings.imageCacheSizeMb) {
+        configureIosImageDiskCache(settings.imageCacheSizeMb.toLong() * 1024L * 1024L)
     }
 
     fun navigate(route: AppRoute) {
@@ -346,7 +362,18 @@ fun App(
             )
         }
 
-    MaterialTheme {
+    // 設定のテーマ（system/light/dark）に追従する Miuix テーマ。Android/Desktop と同じく
+    // themeMode を消費する。iOS でも isSystemInDarkTheme() は LocalConfiguration 経由で動く。
+    val systemDark = isSystemInDarkTheme()
+    val themeController =
+        remember(settings.themeMode, systemDark) {
+            ThemeController(
+                colorSchemeMode = appThemeColorSchemeMode(settings.themeMode),
+                isDark = systemDark,
+            )
+        }
+
+    MiuixTheme(controller = themeController) {
         CompositionLocalProvider(
             LocalAppHostServices provides hostServices,
             LocalTabUiState provides tabUiState,

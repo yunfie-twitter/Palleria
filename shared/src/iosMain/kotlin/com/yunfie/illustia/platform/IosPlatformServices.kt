@@ -143,10 +143,29 @@ class IosDeviceProfile : DeviceProfile {
     override val supportsDynamicColor: Boolean get() = false
 }
 
-class IosImageCache : ImageCache {
-    override fun prefetch(url: String) = Unit
+/**
+ * iOS の画像キャッシュ境界。
+ *
+ * - `prefetch`: ディスクキャッシュ（[IosImageBytesFetcher]）を温める。デコードは
+ *   composeApp の `IosImageLoader` が表示時に行う。
+ * - `clear`: メモリ LRU（composeApp、[onClear] フック経由）・ディスクキャッシュ・
+ *   `NSURLCache` をまとめて破棄する。
+ */
+class IosImageCache(
+    private val scope: CoroutineScope? = null,
+) : ImageCache {
+    /** composeApp 側のメモリ LRU を空にするためのフック。起動時に設定される。 */
+    var onClear: (() -> Unit)? = null
+
+    override fun prefetch(url: String) {
+        if (url.isBlank()) return
+        val s = scope ?: return
+        s.launch(Dispatchers.Default) { runCatching { fetchIosImageBytes(url) } }
+    }
 
     override fun clear() {
+        onClear?.invoke()
+        runCatching { clearIosImageDiskCache() }
         NSURLCache.sharedURLCache().removeAllCachedResponses()
     }
 }
