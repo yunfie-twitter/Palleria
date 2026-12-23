@@ -1,15 +1,9 @@
 name: iOS build
 
-# Kotlin/Native can only compile and link the `iosArm64` / `iosSimulatorArm64` targets on a macOS
-# host, so this is the only place the iOS half of the shared modules is actually verified. The
-# `:composeApp:compileKotlinMetadata` gate that runs on Linux/Windows cannot stand in for it: with
-# no non-JVM target in the build, metadata compilation does not check that commonMain is free of
-# JVM-only APIs.
-
 on:
   push:
     branches: ["main"]
-    paths:
+    paths: &paths
       - "shared/**"
       - "composeApp/**"
       - "iosApp/**"
@@ -19,24 +13,11 @@ on:
       - "gradle.properties"
       - "gradlew"
       - ".github/workflows/ios-build.yml"
+      - ".github/workflows/ios-build-impl.yml"
   pull_request:
     branches: ["main"]
-    paths:
-      - "shared/**"
-      - "composeApp/**"
-      - "iosApp/**"
-      - "gradle/**"
-      - "build.gradle"
-      - "settings.gradle"
-      - "gradle.properties"
-      - "gradlew"
-      - ".github/workflows/ios-build.yml"
+    paths: *paths
   workflow_dispatch:
-    inputs:
-      retry:
-        description: "Internal: auto-retry counter for runner-capacity / infra failures. Leave 0."
-        required: false
-        default: "0"
 
 permissions:
   contents: read
@@ -46,252 +27,19 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  ios-build:
-    name: Compile shared modules for iOS
-    runs-on: macos-latest
+  primary:
+    name: iOS (macos-latest)
     if: github.actor != 'dependabot[bot]'
-    timeout-minutes: 120
+    uses: ./.github/workflows/ios-build-impl.yml
+    with:
+      runner: macos-latest
+      suffix: latest
 
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7
-
-      - name: Set up JDK 21
-        uses: actions/setup-java@v6
-        with:
-          java-version: "21"
-          distribution: temurin
-          cache: "gradle"
-
-      - name: Grant execute permission for Gradle wrapper
-        run: chmod +x gradlew
-
-      # The Kotlin/Native distribution + LLVM are ~1 GB and are re-downloaded per job otherwise.
-      - name: Cache Kotlin/Native toolchain
-        uses: actions/cache@v6
-        with:
-          path: ~/.konan
-          key: konan-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('gradle/libs.versions.toml', 'settings.gradle', 'build.gradle') }}
-          restore-keys: |
-            konan-${{ runner.os }}-${{ runner.arch }}-
-
-      # Compiling an iosArm64 klib exercises commonMain against the real Apple target. This is what
-      # catches JVM-only imports (java.*, androidx.core, lifecycle-compose) that the metadata gate
-      # silently accepts.
-      - name: Compile for iOS
-        shell: bash
-        run: |
-          set -o pipefail
-          ./gradlew \
-            :shared:compileKotlinIosArm64 \
-            :composeApp:compileKotlinIosArm64 \
-            :shared:compileKotlinIosSimulatorArm64 \
-            :composeApp:compileKotlinIosSimulatorArm64 \
-            --stacktrace \
-            --build-cache 2>&1 \
-            | tee ios-build.log
-      - name: Run shared tests on the iOS simulator
-        if: ${{ !cancelled() }}
-        shell: bash
-        run: |
-          set -o pipefail
-          ./gradlew :shared:iosSimulatorArm64Test \
-            --stacktrace \
-            --build-cache 2>&1 \
-            | tee ios-tests.log
-      - name: Run composeApp tests on the iOS simulator
-        if: ${{ !cancelled() }}
-        shell: bash
-        run: |
-          set -o pipefail
-          ./gradlew :composeApp:iosSimulatorArm64Test \
-            --stacktrace \
-            --build-cache 2>&1 \
-            | tee compose-ios-tests.log
-      - name: Upload logs
-        uses: actions/upload-artifact@v7
-        if: failure()
-        with:
-          name: ios-build-logs
-          path: |
-            ios-build.log
-            ios-tests.log
-            compose-ios-tests.log
-          retention-days: 3
-          if-no-files-found: ignore
-
-      # A green test task alone would not prove the tests actually executed, so the JUnit XML
-      # reports are kept as evidence (they carry the per-suite tests/failures counts).
-      - name: Upload iOS test reports
-        uses: actions/upload-artifact@v7
-        if: ${{ !cancelled() }}
-        with:
-          name: ios-test-reports
-          path: |
-            shared/build/test-results/iosSimulatorArm64Test/*.xml
-            composeApp/build/test-results/iosSimulatorArm64Test/*.xml
-          retention-days: 3
-          if-no-files-found: error
-
-  # Produces an unsigned .ipa from the Xcode project in `iosApp/`. No signing identity or
-  # provisioning profile exists here, so every signing step is disabled explicitly: the archive is
-  # built with CODE_SIGNING_ALLOWED=NO, and the .app is zipped into a Payload/ folder by hand
-  # instead of going through `-exportArchive` (which always requires a signing team).
-  unsigned-ipa:
-    name: Build unsigned .ipa
-    # Use macos-15-intel to bypass macOS arm64 runner capacity constraints and queue timeouts.
-    runs-on: macos-15-intel
-    if: github.actor != 'dependabot[bot]'
-    # The Release framework link alone regularly takes well over an hour on the hosted
-    # runner (it is a cold Kotlin/Native toolchain + full native link), so the old 60-minute cap
-    # was what actually failed the job — not an OOM.
-    timeout-minutes: 180
-    needs: ios-build
-
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7
-
-      - name: Set up JDK 21
-        uses: actions/setup-java@v6
-        with:
-          java-version: "21"
-          distribution: temurin
-          cache: "gradle"
-
-      - name: Grant execute permission for Gradle wrapper
-        run: chmod +x gradlew
-
-      # Each job starts on a fresh runner, so without this the Release link (and the archive's
-      # embedAndSign phase) pays for the Kotlin/Native toolchain download and LLVM extraction
-      # again before any Kotlin is compiled.
-      - name: Cache Kotlin/Native toolchain
-        uses: actions/cache@v6
-        with:
-          path: ~/.konan
-          key: konan-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('gradle/libs.versions.toml', 'settings.gradle', 'build.gradle') }}
-          restore-keys: |
-            konan-${{ runner.os }}-${{ runner.arch }}-
-
-      - name: Show Xcode version
-        run: xcodebuild -version
-
-      # The archive builds `-configuration Release`, so Xcode's `embedAndSignAppleFrameworkForXcode`
-      # phase links `linkReleaseFrameworkIosArm64` — a different, much heavier task than the Debug
-      # link this step used to warm. Linking it here keeps that one-time cost out of the Xcode log,
-      # and the archive then finds the framework up to date. (The OOM that used to hit this link is
-      # fixed in composeApp/build.gradle by skipping `RemoveRedundantCallsToStaticInitializers`.)
-      - name: Warm Kotlin/Native toolchain (Release)
-        run: ./gradlew :composeApp:linkReleaseFrameworkIosArm64 --build-cache
-
-      # The task itself opts out of the configuration cache; see the script phase in the project.
-      - name: Build unsigned archive
-        shell: bash
-        run: |
-          set -o pipefail
-          xcodebuild \
-            -project iosApp/iosApp.xcodeproj \
-            -scheme iosApp \
-            -configuration Release \
-            -sdk iphoneos \
-            -derivedDataPath build/ios-derived \
-            -archivePath build/ios-app.xcarchive \
-            archive \
-            CODE_SIGNING_ALLOWED=NO \
-            CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGN_IDENTITY="" \
-            CODE_SIGN_STYLE=Manual \
-            DEVELOPMENT_TEAM="" \
-            PROVISIONING_PROFILE_SPECIFIER="" \
-            ENABLE_BITCODE=NO \
-            2>&1 | tee ios-archive.log
-      - name: Package .app into an unsigned .ipa
-        shell: bash
-        run: |
-          set -euo pipefail
-          # `xcodebuild archive` installs the built bundle into the .xcarchive
-          # (Products/Applications), not into Build/Products/Release-iphoneos — the latter only
-          # exists for plain `xcodebuild build`, which is why the old lookup failed with
-          # "Release-iphoneos: No such file or directory". Try the archive, then the derived data
-          # products, then the whole derived data tree as a last resort.
-          APP_PATH=$(find build/ios-app.xcarchive/Products/Applications -maxdepth 1 -name "*.app" -print -quit 2>/dev/null || true)
-          if [ -z "$APP_PATH" ]; then
-            APP_PATH=$(find build/ios-derived/Build/Products/Release-iphoneos -maxdepth 1 -name "*.app" -print -quit 2>/dev/null || true)
-          fi
-          if [ -z "$APP_PATH" ]; then
-            APP_PATH=$(find build/ios-derived -maxdepth 6 -name "*.app" -type d -print -quit 2>/dev/null || true)
-          fi
-          if [ -z "$APP_PATH" ]; then
-            echo "No .app produced; see ios-archive.log" >&2
-            find build -maxdepth 4 -name "*.app" -print 2>/dev/null >&2 || true
-            exit 1
-          fi
-          echo "Packaging $APP_PATH"
-          rm -rf build/ipa && mkdir -p build/ipa/Payload
-          cp -R "$APP_PATH" build/ipa/Payload/
-          # `zip -y` keeps symlinks as symlinks, which iOS requires inside the bundle.
-          (cd build/ipa && zip -qry ../Illustia-unsigned.ipa Payload)
-          unzip -l build/Illustia-unsigned.ipa | head -20
-          ls -lh build/Illustia-unsigned.ipa
-      - name: Verify the .ipa is unsigned
-        shell: bash
-        run: |
-          set -euo pipefail
-          rm -rf build/ipa-check && mkdir -p build/ipa-check
-          unzip -q build/Illustia-unsigned.ipa -d build/ipa-check
-          APP_PATH=$(find build/ipa-check/Payload -maxdepth 1 -name "*.app" -print -quit)
-          # A signed bundle always contains these; their absence proves the binary is unsigned.
-          if [ -d "$APP_PATH/_CodeSignature" ]; then
-            echo "Unexpected _CodeSignature directory: the bundle was signed" >&2
-            exit 1
-          fi
-          if codesign -dv "$APP_PATH" 2>&1 | grep -q "Signature=adhoc"; then
-            echo "Bundle carries a signature" >&2
-            exit 1
-          fi
-          echo "Confirmed: bundle has no code signature"
-      - name: Upload unsigned .ipa
-        uses: actions/upload-artifact@v7
-        with:
-          name: illustia-unsigned-ipa
-          path: build/Illustia-unsigned.ipa
-          retention-days: 14
-          if-no-files-found: error
-
-      # The Release config builds with DEBUG_INFORMATION_FORMAT=dwarf-with-dsym, so the archive
-      # carries the app's .dSYM under Products/… and the UUID-matched copy in the archive's dSYMs
-      # folder. Shipping them lets a crash .ips be symbolicated back to Kotlin/Swift frames, which
-      # is what the unsymbolicated `imageIndex 0` frames in iOS crash reports need. Zipped so the
-      # nested .dSYM bundle directories survive the artifact round-trip intact.
-      - name: Package dSYMs
-        if: success()
-        shell: bash
-        run: |
-          set -euo pipefail
-          DSYM_ROOT=build/ios-app.xcarchive/dSYMs
-          if [ ! -d "$DSYM_ROOT" ] || [ -z "$(find "$DSYM_ROOT" -maxdepth 1 -name '*.dSYM' -print -quit)" ]; then
-            echo "No dSYMs found under $DSYM_ROOT" >&2
-            find build -name '*.dSYM' -print 2>/dev/null >&2 || true
-            exit 1
-          fi
-          find "$DSYM_ROOT" -maxdepth 1 -name '*.dSYM' -print
-          (cd "$DSYM_ROOT" && zip -qry ../../Illustia-ios-dSYMs.zip ./*.dSYM)
-          unzip -l build/Illustia-ios-dSYMs.zip | head -20
-          ls -lh build/Illustia-ios-dSYMs.zip
-      - name: Upload dSYMs
-        if: success()
-        uses: actions/upload-artifact@v7
-        with:
-          name: illustia-ios-dsyms
-          path: build/Illustia-ios-dSYMs.zip
-          retention-days: 30
-          if-no-files-found: error
-
-      - name: Upload Xcode build log
-        uses: actions/upload-artifact@v7
-        if: failure()
-        with:
-          name: ios-archive-log
-          path: ios-archive.log
-          retention-days: 3
-          if-no-files-found: ignore
+  fallback:
+    name: iOS fallback (macos-15-intel)
+    needs: primary
+    if: ${{ always() && github.actor != 'dependabot[bot]' && needs.primary.result == 'failure' }}
+    uses: ./.github/workflows/ios-build-impl.yml
+    with:
+      runner: macos-15-intel
+      suffix: intel
