@@ -98,3 +98,9 @@ kotlin {
         }
     }
 }
+
+// iOS シミュレータテストの JUnit XML を確実に出力する（CI がアーティファクトとして集める）。
+tasks.withType(org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeTest).configureEach {
+    reports.junitXml.required.set(true)
+    reports.html.required.set(true)
+}

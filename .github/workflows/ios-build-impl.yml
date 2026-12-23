@@ -81,8 +81,10 @@ jobs:
           path: |
             shared/build/test-results/iosSimulatorArm64Test/*.xml
             composeApp/build/test-results/iosSimulatorArm64Test/*.xml
+            shared/build/test-results/**/*.xml
+            composeApp/build/test-results/**/*.xml
           retention-days: 3
-          if-no-files-found: error
+          if-no-files-found: warn
 
   unsigned-ipa:
     name: Build unsigned .ipa
