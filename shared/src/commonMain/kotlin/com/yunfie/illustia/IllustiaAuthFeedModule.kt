@@ -672,6 +672,10 @@ abstract class IllustiaAuthFeedModule(
         normalized: String,
         forceRefresh: Boolean,
     ) {
+        val previousWord = _uiState.value.activeSearchWord
+        if (previousWord.isNotBlank() && previousWord != normalized) {
+            searchHistory[previousWord] = _uiState.value.toSearchSnapshot()
+        }
         if (!forceRefresh) {
             _uiState.update {
                 it.copy(
@@ -886,6 +890,10 @@ abstract class IllustiaAuthFeedModule(
         }
 
     fun clearSearchResults() {
+        val previousWord = _uiState.value.activeSearchWord
+        if (previousWord.isNotBlank() && _uiState.value.searchItems.isNotEmpty()) {
+            searchHistory[previousWord] = _uiState.value.toSearchSnapshot()
+        }
         searchJob?.cancel()
         searchSnapshot = null
         _uiState.update {
@@ -924,6 +932,40 @@ abstract class IllustiaAuthFeedModule(
                 searchSelectedTab = snapshot.selectedTab,
             )
         }
+    }
+
+    /** 検索語の保存済み結果を返す（無ければ null）。 */
+    fun searchHistorySnapshot(word: String): SearchSnapshot? = searchHistory[word]
+
+    fun restoreSearchResults(snapshot: SearchSnapshot) {
+        searchJob?.cancel()
+        searchSnapshot = null
+        _uiState.update {
+            it.copy(
+                searchDraft = snapshot.activeSearchWord,
+                activeSearchWord = snapshot.activeSearchWord,
+                searchItems = snapshot.searchItems,
+                searchNextUrl = snapshot.searchNextUrl,
+                searchNovelItems = snapshot.searchNovelItems,
+                searchNovelNextUrl = snapshot.searchNovelNextUrl,
+                userSearchItems = snapshot.userSearchItems,
+                userSearchNextUrl = snapshot.userSearchNextUrl,
+                loadState = LoadState.Loaded,
+                searchSelectedTab = snapshot.searchSelectedTab,
+            )
+        }
+    }
+
+    /** 作品ページのタグから検索する（各プラットフォーム共通）。 */
+    fun searchFromTag(word: String) {
+        submitSearch(word)
+    }
+
+    /** 検索トップに戻ったとき、入力欄と確定語だけを消す（結果一覧は履歴として保持）。 */
+    fun clearSearchDraftOnLanding() {
+        val current = _uiState.value
+        if (current.searchDraft.isBlank() && current.activeSearchWord.isBlank()) return
+        _uiState.update { it.copy(searchDraft = "", activeSearchWord = "") }
     }
 
     fun showMessage(message: String) {

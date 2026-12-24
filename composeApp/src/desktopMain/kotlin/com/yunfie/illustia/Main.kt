@@ -388,7 +388,10 @@ fun App(
                 isDesktopDevice = true,
                 onNavigate = { route -> backStack.add(route) },
                 onPopRoute = { if (backStack.size > 1) backStack.removeAt(backStack.lastIndex) },
-                onSearchTag = { word -> backStack.add(AppRoute.TagSearch(word)) },
+                onSearchTag = { word ->
+                    viewModel.searchFromTag(word)
+                    backStack.add(AppRoute.TagSearch(word))
+                },
                 onTabSelected = { index, tab ->
                     selectedTab = tab
                     if (index !in visitedTabs.value) visitedTabs.value = visitedTabs.value + index

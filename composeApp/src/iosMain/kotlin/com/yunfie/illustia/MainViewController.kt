@@ -500,7 +500,10 @@ fun App(
                 isDesktopDevice = false,
                 onNavigate = { route -> navigate(route) },
                 onPopRoute = { popRoute() },
-                onSearchTag = { word -> navigate(AppRoute.TagSearch(word)) },
+                onSearchTag = { word ->
+                    viewModel.searchFromTag(word)
+                    navigate(AppRoute.TagSearch(word))
+                },
                 onTabSelected = { index, tab ->
                     if (selectedTab == tab && pagerState.currentPage == index) {
                         tabUiState.requestScrollToTop(tab)

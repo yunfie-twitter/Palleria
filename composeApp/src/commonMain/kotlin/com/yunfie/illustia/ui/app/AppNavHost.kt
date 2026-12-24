@@ -30,6 +30,7 @@ import com.yunfie.illustia.data.IllustiaRepositoryApi
 import com.yunfie.illustia.data.pixiv.CommentArtworkType
 import com.yunfie.illustia.data.pixiv.IllustSeriesStore
 import com.yunfie.illustia.data.pixiv.WatchlistStore
+import com.yunfie.illustia.hasResults
 import com.yunfie.illustia.isMutedByTags
 import com.yunfie.illustia.models.Restrict
 import com.yunfie.illustia.searchUiState
@@ -186,6 +187,10 @@ fun AppNavHost(
                 AppRoute.Search,
                 metadata = artworkMetadata,
             ) {
+                val isTop = backStack.lastOrNull() == AppRoute.Search
+                LaunchedEffect(isTop) {
+                    if (isTop) viewModel.clearSearchDraftOnLanding()
+                }
                 val searchState by viewModel.searchState.collectAsStateWithLifecycle()
                 SearchScreen(
                     onFocusRequestHandled = onSearchFocusHandled,
@@ -205,6 +210,17 @@ fun AppNavHost(
                 metadata = artworkMetadata,
             ) { route ->
                 val query = route.word
+                val isTop = backStack.lastOrNull() == route
+                LaunchedEffect(query, isTop) {
+                    if (isTop && appState.state.activeSearchWord != query) {
+                        val archived = viewModel.searchHistorySnapshot(query)
+                        if (archived != null && archived.hasResults()) {
+                            viewModel.restoreSearchResults(archived)
+                        } else {
+                            viewModel.submitSearch(query)
+                        }
+                    }
+                }
                 val isCurrentActive = appState.state.activeSearchWord == query
                 val snapshot =
                     if (isCurrentActive) {
@@ -255,6 +271,17 @@ fun AppNavHost(
                 metadata = artworkMetadata,
             ) { route ->
                 val query = route.query
+                val isTop = backStack.lastOrNull() == route
+                LaunchedEffect(query, isTop) {
+                    if (isTop && appState.state.activeSearchWord != query) {
+                        val archived = viewModel.searchHistorySnapshot(query)
+                        if (archived != null && archived.hasResults()) {
+                            viewModel.restoreSearchResults(archived)
+                        } else {
+                            viewModel.submitSearch(query)
+                        }
+                    }
+                }
                 val isCurrentActive = appState.state.activeSearchWord == query
                 val snapshot =
                     if (isCurrentActive) {

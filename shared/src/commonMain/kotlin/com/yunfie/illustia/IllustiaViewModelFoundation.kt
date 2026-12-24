@@ -244,6 +244,9 @@ abstract class IllustiaViewModelFoundation(
     protected var savedLibraryJob: Job? = null
     internal var profileReturnDetail: DetailSnapshot? = null
     internal var searchSnapshot: SearchSnapshot? = null
+
+    /** 検索語ごとの結果アーカイブ（プロセス内）。戻ったときに結果を復元するために使う。 */
+    internal val searchHistory: MutableMap<String, SearchSnapshot> = mutableMapOf()
     internal var userPageSnapshot: UserPageSnapshot? = null
     protected var pendingNativeIntentEvent: NativeIntentEvent? = null
     private val settingsUpdateLock = SynchronizedObject()

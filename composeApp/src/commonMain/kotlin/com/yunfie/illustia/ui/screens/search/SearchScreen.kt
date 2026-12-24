@@ -197,11 +197,13 @@ fun SearchScreen(
             }
         }
     val onExpandedChange: (Boolean) -> Unit =
-        remember(state.activeSearchWord, onClearResults, actions) {
+        remember(state.activeSearchWord, isResultMode, onClearResults, actions) {
             { expanded ->
                 searchExpanded = expanded
                 if (!expanded) {
-                    actions.updateSearchDraft(state.activeSearchWord)
+                    if (isResultMode) {
+                        actions.updateSearchDraft(state.activeSearchWord)
+                    }
                     if (state.activeSearchWord.isBlank()) {
                         onClearResults()
                     }
@@ -373,7 +375,7 @@ fun SearchScreen(
                         historyCount = state.settings.searchHistory.size,
                         onRemoveHistoryItem = { actions.removeSearchHistoryItem(it) },
                         onExpandedChange = { expanded ->
-                            if (expanded && state.searchDraft.isBlank()) {
+                            if (expanded && isResultMode && state.searchDraft.isBlank()) {
                                 onUpdateDraft(state.activeSearchWord)
                             }
                             onExpandedChange(expanded)

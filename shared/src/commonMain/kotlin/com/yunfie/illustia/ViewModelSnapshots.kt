@@ -26,6 +26,9 @@ data class SearchSnapshot(
     val searchSelectedTab: Int = 0,
 )
 
+/** 復元に足る結果（作品・小説・ユーザーのいずれか）を持っているか。 */
+fun SearchSnapshot.hasResults(): Boolean = searchItems.isNotEmpty() || searchNovelItems.isNotEmpty() || userSearchItems.isNotEmpty()
+
 data class UserPageSnapshot(
     val selectedUserId: Long?,
     val selectedUser: UserProfile?,
