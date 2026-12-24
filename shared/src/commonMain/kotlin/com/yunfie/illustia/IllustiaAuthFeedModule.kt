@@ -710,6 +710,22 @@ abstract class IllustiaAuthFeedModule(
         }
         if (handleSearchIntent(normalized)) return
 
+        // 同一語を既に検索中／検索済みなら何もしない。これが無いと、結果ルートの復元
+        // effect が submitSearch を呼び、失敗時ロールバックで activeSearchWord が戻る
+        // → また条件成立 → 無限リトライ、というループになる。
+        val currentState = _uiState.value
+        if (!forceRefresh &&
+            normalized == currentState.activeSearchWord &&
+            (
+                currentState.loadState == LoadState.Loading ||
+                    currentState.searchItems.isNotEmpty() ||
+                    currentState.searchNovelItems.isNotEmpty() ||
+                    currentState.userSearchItems.isNotEmpty()
+            )
+        ) {
+            return
+        }
+
         val settings = _uiState.value.settings
         if (settings.saveSearchHistory) {
             val history =

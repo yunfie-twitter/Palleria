@@ -386,11 +386,12 @@ fun App(
                 viewerRefreshRequest = 0,
                 snackbarHostState = snackbarHostState,
                 isDesktopDevice = true,
-                onNavigate = { route -> backStack.add(route) },
+                onNavigate = { route -> if (backStack.lastOrNull() != route) backStack.add(route) },
                 onPopRoute = { if (backStack.size > 1) backStack.removeAt(backStack.lastIndex) },
                 onSearchTag = { word ->
                     viewModel.searchFromTag(word)
-                    backStack.add(AppRoute.TagSearch(word))
+                    val tagRoute = AppRoute.TagSearch(word)
+                    if (backStack.lastOrNull() != tagRoute) backStack.add(tagRoute)
                 },
                 onTabSelected = { index, tab ->
                     selectedTab = tab

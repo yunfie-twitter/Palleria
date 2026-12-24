@@ -32,6 +32,7 @@ import com.yunfie.illustia.data.pixiv.IllustSeriesStore
 import com.yunfie.illustia.data.pixiv.WatchlistStore
 import com.yunfie.illustia.hasResults
 import com.yunfie.illustia.isMutedByTags
+import com.yunfie.illustia.models.LoadState
 import com.yunfie.illustia.models.Restrict
 import com.yunfie.illustia.searchUiState
 import com.yunfie.illustia.settings.FeatureFlag
@@ -201,8 +202,9 @@ fun AppNavHost(
                     isResultRoute = false,
                     onBack = onPopRoute,
                     onNavigateToResults = { query: String ->
-                        viewModel.submitSearch(query)
-                        onNavigate(AppRoute.SearchResults(query))
+                        val normalized = query.trim()
+                        viewModel.submitSearch(normalized)
+                        onNavigate(AppRoute.SearchResults(normalized))
                     },
                 )
             }
@@ -211,8 +213,13 @@ fun AppNavHost(
             ) { route ->
                 val query = route.word
                 val isTop = backStack.lastOrNull() == route
+                var primed by remember(route) { mutableStateOf(false) }
                 LaunchedEffect(query, isTop) {
-                    if (isTop && appState.state.activeSearchWord != query) {
+                    if (!isTop || primed) return@LaunchedEffect
+                    primed = true
+                    if (appState.state.activeSearchWord != query.trim() &&
+                        appState.state.loadState !is LoadState.Error
+                    ) {
                         val archived = viewModel.searchHistorySnapshot(query)
                         if (archived != null && archived.hasResults()) {
                             viewModel.restoreSearchResults(archived)
@@ -262,8 +269,9 @@ fun AppNavHost(
                     isResultRoute = true,
                     onBackFromResults = onPopRoute,
                     onNavigateToResults = { nextQuery ->
-                        viewModel.submitSearch(nextQuery)
-                        onNavigate(AppRoute.SearchResults(nextQuery))
+                        val normalized = nextQuery.trim()
+                        viewModel.submitSearch(normalized)
+                        onNavigate(AppRoute.SearchResults(normalized))
                     },
                 )
             }
@@ -272,8 +280,13 @@ fun AppNavHost(
             ) { route ->
                 val query = route.query
                 val isTop = backStack.lastOrNull() == route
+                var primed by remember(route) { mutableStateOf(false) }
                 LaunchedEffect(query, isTop) {
-                    if (isTop && appState.state.activeSearchWord != query) {
+                    if (!isTop || primed) return@LaunchedEffect
+                    primed = true
+                    if (appState.state.activeSearchWord != query.trim() &&
+                        appState.state.loadState !is LoadState.Error
+                    ) {
                         val archived = viewModel.searchHistorySnapshot(query)
                         if (archived != null && archived.hasResults()) {
                             viewModel.restoreSearchResults(archived)
@@ -323,8 +336,9 @@ fun AppNavHost(
                     isResultRoute = true,
                     onBackFromResults = onPopRoute,
                     onNavigateToResults = { nextQuery ->
-                        viewModel.submitSearch(nextQuery)
-                        onNavigate(AppRoute.SearchResults(nextQuery))
+                        val normalized = nextQuery.trim()
+                        viewModel.submitSearch(normalized)
+                        onNavigate(AppRoute.SearchResults(normalized))
                     },
                 )
             }
