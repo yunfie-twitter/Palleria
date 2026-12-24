@@ -20,14 +20,13 @@ on:
   workflow_dispatch:
     inputs:
       runner:
-        description: "Runner. auto = macos-latest, falling back to macos-15-intel on failure"
+        description: "Runner. default = macos-15-intel"
         type: choice
         required: true
-        default: auto
+        default: macos-15-intel
         options:
-          - auto
-          - macos-latest
           - macos-15-intel
+          - macos-latest
 
 permissions:
   contents: read
@@ -38,18 +37,9 @@ concurrency:
 
 jobs:
   primary:
-    name: iOS (${{ (inputs.runner && inputs.runner != 'auto') && inputs.runner || 'macos-latest' }})
+    name: iOS (${{ inputs.runner || 'macos-15-intel' }})
     if: github.actor != 'dependabot[bot]'
     uses: ./.github/workflows/ios-build-impl.yml
     with:
-      runner: ${{ (inputs.runner && inputs.runner != 'auto') && inputs.runner || 'macos-latest' }}
-      suffix: ${{ (inputs.runner && inputs.runner != 'auto') && inputs.runner || 'macos-latest' }}
-
-  fallback:
-    name: iOS fallback (macos-15-intel)
-    needs: primary
-    if: ${{ always() && github.actor != 'dependabot[bot]' && needs.primary.result == 'failure' && (inputs.runner == '' || inputs.runner == 'auto') }}
-    uses: ./.github/workflows/ios-build-impl.yml
-    with:
-      runner: macos-15-intel
-      suffix: fallback-macos-15-intel
+      runner: ${{ inputs.runner || 'macos-15-intel' }}
+      suffix: ${{ inputs.runner || 'macos-15-intel' }}
