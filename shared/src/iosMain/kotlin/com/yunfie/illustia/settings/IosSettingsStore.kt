@@ -137,6 +137,16 @@ class IosSettingsStore(
             )
         secure.put(KEY_CACHED_SESSION, json.encodeToString(PersistedSessionJson.serializer(), payload))
         secure.put(KEY_STARTUP_ACCOUNT_HASH, session.refreshToken.sha256Hex())
+        // Android の SettingsStore.persistAuth と同じく、OAuth の user.id を
+        // AppSettings.bookmarkUserId へ反映する。これが無いと iOS では
+        // ブックマーク・ブックマークタグ・自分のアバターが全て userId == null で
+        // 早期 return して機能しない。
+        session.userId?.takeIf { it > 0 }?.let { userId ->
+            val current = loadSettings(viewHistoryLimit = 0)
+            if (current.bookmarkUserId != userId) {
+                writeSettings(current.copy(bookmarkUserId = userId))
+            }
+        }
     }
 
     override suspend fun clearSensitive() {

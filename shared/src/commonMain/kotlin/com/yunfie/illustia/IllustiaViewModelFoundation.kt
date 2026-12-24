@@ -755,12 +755,25 @@ abstract class IllustiaViewModelFoundation(
     }
 
     protected suspend fun refreshCurrentAccountProfile(settings: AppSettings) {
-        val userId = settings.bookmarkUserId
-        if (settings.refreshToken.isBlank() || userId == null) {
+        if (settings.refreshToken.isBlank()) {
             _uiState.update { current ->
                 current.copy(currentAccount = current.currentAccount ?: settings.resolveLoggedInAccount())
             }
             return
+        }
+        val userId =
+            settings.bookmarkUserId
+                ?: runCatching { repository.currentUserProfile().userId }.getOrNull()
+        if (userId == null) {
+            _uiState.update { current ->
+                current.copy(currentAccount = current.currentAccount ?: settings.resolveLoggedInAccount())
+            }
+            return
+        }
+        // bookmarkUserId が未確定（iOS で persistAuth 前にログインした旧データ等）なら、
+        // ここで確定させてブックマーク・タグ・アバターを解放する。
+        if (settings.bookmarkUserId == null) {
+            updateSettings { it.copy(bookmarkUserId = userId) }
         }
         runCatching { repository.userDetail(userId) }
             .onSuccess { profile ->
