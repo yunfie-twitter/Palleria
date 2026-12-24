@@ -170,6 +170,7 @@ fun AboutScreen(
                     modifier =
                         Modifier
                             .size(88.dp)
+                            .clip(RoundedCornerShape(20.dp))
                             .graphicsLayer {
                                 val iconProgress = ((scrollProgress - 0.35f) / 0.15f).coerceIn(0f, 1f)
                                 alpha = 1f - iconProgress

@@ -684,7 +684,7 @@ fun rememberDesktopAppPlatformScreens(deps: JvmViewModelDeps): AppPlatformScreen
                 AboutScreen(
                     updateState = updateState,
                     actions = actions,
-                    appIcon = ColorPainter(Color.Transparent),
+                    appIcon = palleriaWindowIcon() ?: ColorPainter(Color.Transparent),
                     onBack = onBack,
                     supportsSelfUpdate = deps.appInfo.supportsSelfUpdate(),
                 )
