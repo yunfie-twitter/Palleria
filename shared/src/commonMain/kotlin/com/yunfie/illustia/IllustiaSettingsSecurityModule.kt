@@ -1,5 +1,6 @@
 package com.yunfie.illustia
 
+import com.yunfie.illustia.models.HomeFeedKind
 import com.yunfie.illustia.models.Restrict
 import com.yunfie.illustia.models.SearchAgeRestriction
 import com.yunfie.illustia.models.SearchBookmarkFilter
@@ -109,7 +110,14 @@ abstract class IllustiaSettingsSecurityModule(
     override fun loadInitialHomeIfNeeded() {
         val state = _uiState.value
         if (state.homeItems.isNotEmpty()) return
-        if (state.settings.refreshToken.isBlank()) return
+        if (state.settings.refreshToken.isBlank()) {
+            // ゲストは推薦フィード（要ログイン）が使えないため、ランキングを初期表示にする。
+            if (state.settings.browseAsGuest && state.homeKind != HomeFeedKind.Ranking) {
+                _uiState.update { it.copy(homeKind = HomeFeedKind.Ranking) }
+            }
+            if (state.homeKind == HomeFeedKind.Ranking) refreshHome()
+            return
+        }
         refreshHome()
     }
 
@@ -126,6 +134,40 @@ abstract class IllustiaSettingsSecurityModule(
 
     fun completeOnboardingSetup() {
         updateSettings { it.copy(onboardingSetupCompleted = true) }
+    }
+
+    fun continueAsGuest() {
+        // ゲスト閲覧を永続化し、設定ページ表示後に本編へ遷移できるよう状態を更新する。
+        updateSettings { it.copy(onboardingSetupCompleted = true, browseAsGuest = true) }
+    }
+
+    fun testPixivConnection() {
+        if (_uiState.value.connectionTestState == ConnectionTestState.Testing) return
+        _uiState.update { it.copy(connectionTestState = ConnectionTestState.Testing) }
+        viewModelScope.launch(Dispatchers.Default) {
+            val ok =
+                runCatching {
+                    repository.trendingTags(forceRefresh = true)
+                }.isSuccess
+            val mode = _uiState.value.settings.pixivNetworkMode
+            _uiState.update {
+                it.copy(
+                    connectionTestState =
+                        if (ok) {
+                            ConnectionTestState.Success
+                        } else {
+                            ConnectionTestState.Failed(mode)
+                        },
+                )
+            }
+        }
+    }
+
+    /** 認証必須の操作の前に呼ぶ。未ログインなら「ログインが必要です」を出して false を返す。 */
+    protected fun requireLogin(): Boolean {
+        if (_uiState.value.settings.isLoggedIn) return true
+        _uiState.update { it.copy(message = str(StringKey.ErrorLoginRequired)) }
+        return false
     }
 
     fun updateAppLanguage(value: String) {

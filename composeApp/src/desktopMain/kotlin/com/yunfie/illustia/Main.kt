@@ -193,10 +193,11 @@ fun App(
     val tabUiState = remember { TabUiState() }
     val coroutineScope = rememberCoroutineScope()
 
-    // 未ログインならオンボーディング（ログイン）へ、ログイン済みなら本編へ。
-    LaunchedEffect(state.settingsLoaded, state.settings.refreshToken) {
+    // 未ログインならオンボーディング（ログイン）へ、ログイン済みかゲストなら本編へ。
+    LaunchedEffect(state.settingsLoaded, state.settings.refreshToken, state.settings.browseAsGuest) {
         if (!state.settingsLoaded) return@LaunchedEffect
-        if (state.settings.refreshToken.isNotBlank()) {
+        val canEnterMain = state.settings.refreshToken.isNotBlank() || state.settings.browseAsGuest
+        if (canEnterMain) {
             delay(120)
             viewModel.loadInitialHomeIfNeeded()
             if (backStack.lastOrNull() == AppRoute.Onboarding) {
@@ -599,11 +600,21 @@ fun rememberDesktopAppPlatformScreens(deps: JvmViewModelDeps): AppPlatformScreen
                         object : OnboardingActions {
                             override fun completeOnboardingSetup() = viewModel.completeOnboardingSetup()
 
+                            override fun continueAsGuest() = viewModel.continueAsGuest()
+
                             override fun updateAppLanguage(value: String) = viewModel.updateAppLanguage(value)
 
                             override fun updatePixivImageProxyBaseUrl(url: String) = viewModel.updatePixivImageProxyBaseUrl(url)
 
                             override fun updatePixivNetworkMode(mode: String) = viewModel.updatePixivNetworkMode(mode)
+
+                            override fun updateThemeMode(mode: String) = viewModel.updateThemeMode(mode)
+
+                            override fun updateAllowR18(value: Boolean) = viewModel.updateAllowR18(value)
+
+                            override fun updateAllowR18G(value: Boolean) = viewModel.updateAllowR18G(value)
+
+                            override fun testPixivConnection() = viewModel.testPixivConnection()
                         }
                     }
                 OnboardingScreen(

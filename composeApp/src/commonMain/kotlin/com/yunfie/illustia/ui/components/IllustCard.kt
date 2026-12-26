@@ -240,6 +240,7 @@ private fun IllustCardThumbnail(
             Modifier
                 .fillMaxWidth()
                 .aspectRatio(0.75f)
+                .sharedCardBounds(illustId)
                 .sharedArtworkElement(illustId)
                 .clip(IllustCardCornerShape)
                 .background(MiuixTheme.colorScheme.surfaceContainer),

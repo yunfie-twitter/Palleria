@@ -103,9 +103,10 @@ fun RootScaffold(
         val currentRoute = backStack.lastOrNull()
         // 小説リーダーは本文に集中する画面なので、レールも表示しない。
         val isFullscreenRoute = currentRoute == AppRoute.ImageViewer || currentRoute == AppRoute.NovelReader
+        val settings = appState.state.settings
         val isPreLogin =
-            appState.state.settings.refreshToken
-                .isBlank() || currentRoute == AppRoute.Onboarding
+            currentRoute == AppRoute.Onboarding ||
+                (!settings.isLoggedIn && !settings.browseAsGuest)
         BoxWithConstraints(
             modifier =
                 Modifier

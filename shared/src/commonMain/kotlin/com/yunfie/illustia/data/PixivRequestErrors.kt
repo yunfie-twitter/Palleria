@@ -29,7 +29,12 @@ object RequestErrorStrings {
 fun Throwable.toUserMessage(): String {
     var current: Throwable? = this
     var statusCode: Int? = null
+    var loginRequired = false
     while (current != null) {
+        if (current is LoginRequiredException) {
+            loginRequired = true
+            break
+        }
         if (current is PixivApiException) {
             statusCode = current.statusCode
             break
@@ -37,6 +42,7 @@ fun Throwable.toUserMessage(): String {
         current = current.cause
     }
     return when {
+        loginRequired -> RequestErrorStrings.get(StringKey.ErrorLoginRequired)
         statusCode == HTTP_UNAUTHORIZED || statusCode == HTTP_FORBIDDEN -> RequestErrorStrings.get(StringKey.ErrorForbidden)
         statusCode == HTTP_NOT_FOUND -> RequestErrorStrings.get(StringKey.ErrorNotFound)
         statusCode == HTTP_TOO_MANY_REQUESTS -> RequestErrorStrings.get(StringKey.ErrorRateLimited)

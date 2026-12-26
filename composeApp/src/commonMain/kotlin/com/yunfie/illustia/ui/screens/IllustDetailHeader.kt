@@ -98,6 +98,7 @@ import com.yunfie.illustia.ui.components.resolveQualityImageUrls
 import com.yunfie.illustia.ui.components.resolveSaveImageUrl
 import com.yunfie.illustia.ui.components.resolveSaveImageUrls
 import com.yunfie.illustia.ui.components.sharedArtworkElement
+import com.yunfie.illustia.ui.components.sharedCardBounds
 import com.yunfie.illustia.ui.screens.profile.UserProfilePlatform
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
@@ -364,6 +365,7 @@ fun IllustDetailHeader(
                             modifier =
                                 Modifier
                                     .fillMaxSize()
+                                    .then(if (matchesCardThumbnail) Modifier.sharedCardBounds(illust.id) else Modifier)
                                     .then(if (matchesCardThumbnail) Modifier.clipToBounds() else Modifier),
                         ) {
                             PixivImage(

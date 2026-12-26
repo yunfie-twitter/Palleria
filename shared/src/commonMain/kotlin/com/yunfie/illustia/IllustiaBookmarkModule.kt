@@ -626,10 +626,7 @@ abstract class IllustiaBookmarkModule(
 
     override fun openBookmarkTagPicker(illust: Illust) {
         val settings = _uiState.value.settings
-        if (settings.refreshToken.isBlank()) {
-            _uiState.update { it.copy(message = str(StringKey.ErrorBookmarkFailed)) }
-            return
-        }
+        if (!requireLogin()) return
         val restrict =
             if (settings.privateBookmarkDefault) Restrict.Private else settings.bookmarkRestrict
         _uiState.update {
@@ -759,10 +756,7 @@ abstract class IllustiaBookmarkModule(
         explicitRestrict: com.yunfie.illustia.models.Restrict? = null,
     ) {
         val settings = _uiState.value.settings
-        if (settings.refreshToken.isBlank()) {
-            _uiState.update { it.copy(message = str(StringKey.ErrorBookmarkFailed)) }
-            return
-        }
+        if (!requireLogin()) return
         val selectedRestrict =
             explicitRestrict
                 ?: if (settings.privateBookmarkDefault) Restrict.Private else settings.bookmarkRestrict
@@ -776,10 +770,7 @@ abstract class IllustiaBookmarkModule(
         bookmarkTags: List<String> = emptyList(),
     ) {
         val settings = _uiState.value.settings
-        if (settings.refreshToken.isBlank()) {
-            _uiState.update { it.copy(message = str(StringKey.ErrorBookmarkFailed)) }
-            return
-        }
+        if (!requireLogin()) return
         // 見た目はタップした瞬間に反転する。通信は WorkManager の永続ジョブに載せるので、
         // 画面やアプリを閉じてもキャンセルされず、次回起動時にも再試行される。
         val bookmarkCountDelta =

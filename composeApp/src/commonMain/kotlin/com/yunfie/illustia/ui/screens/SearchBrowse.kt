@@ -192,7 +192,8 @@ fun BrowseArea(
                         }
                     }
 
-                    state.recommendedTagsLoading || state.recommendedTagsFetchedAtMillis == 0L -> {
+                    state.recommendedTagsLoading ||
+                        (state.recommendedTagsFetchedAtMillis == 0L && state.settings.isLoggedIn) -> {
                         RecommendedTagsSkeleton(tagColumns = tagColumns)
                     }
 

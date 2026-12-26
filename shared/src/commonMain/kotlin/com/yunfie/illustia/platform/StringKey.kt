@@ -129,6 +129,7 @@ enum class StringKey {
     ErrorRequestFailed,
     ErrorServerUnreachable,
     ErrorLoadFailed,
+    ErrorLoginRequired,
     ErrorCrashResourceLoading,
     ErrorCrashStoragePermission,
     AppNameDummy,

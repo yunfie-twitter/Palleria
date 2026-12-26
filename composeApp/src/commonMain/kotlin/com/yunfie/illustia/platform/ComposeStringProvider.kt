@@ -57,6 +57,7 @@ import com.yunfie.illustia.resources.error_illust_not_found
 import com.yunfie.illustia.resources.error_load_artist_failed
 import com.yunfie.illustia.resources.error_load_detail_failed
 import com.yunfie.illustia.resources.error_load_failed
+import com.yunfie.illustia.resources.error_login_required
 import com.yunfie.illustia.resources.error_not_found
 import com.yunfie.illustia.resources.error_notification_open_failed
 import com.yunfie.illustia.resources.error_notifications_load_failed
@@ -323,6 +324,7 @@ class ComposeStringProvider : StringProvider {
                 StringKey.ErrorRequestFailed to Res.string.error_request_failed,
                 StringKey.ErrorServerUnreachable to Res.string.error_server_unreachable,
                 StringKey.ErrorLoadFailed to Res.string.error_load_failed,
+                StringKey.ErrorLoginRequired to Res.string.error_login_required,
                 StringKey.ErrorCrashResourceLoading to Res.string.error_crash_resource_loading,
                 StringKey.ErrorCrashStoragePermission to Res.string.error_crash_storage_permission,
                 StringKey.AppNameDummy to Res.string.app_name_dummy,

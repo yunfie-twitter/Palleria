@@ -33,6 +33,11 @@ data class AppSettings(
     val useDynamicColor: Boolean = true,
     val seedColor: Long = DEFAULT_SEED_COLOR,
     val onboardingSetupCompleted: Boolean = false,
+    /**
+     * 未ログイン閲覧（ゲストモード）を選んだか。
+     * true ならトークンが無くても本編を表示し、起動ごとにオンボーディングへ戻さない。
+     */
+    val browseAsGuest: Boolean = false,
     val allowR18: Boolean = true,
     val allowR18G: Boolean = true,
     val highQualityImages: Boolean = true,

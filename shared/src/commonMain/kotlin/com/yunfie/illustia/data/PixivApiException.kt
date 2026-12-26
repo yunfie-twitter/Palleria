@@ -11,6 +11,14 @@ class PixivApiException(
     cause: Throwable? = null,
 ) : IOException("Pixiv API error $statusCode: $apiMessage", cause)
 
+/**
+ * その操作にログイン（アカウント）が必要なことを表す。
+ *
+ * ゲスト閲覧中にフォロー・ブックマーク・コメント投稿など認証必須の操作を
+ * 呼んだ場合に投げ、[toUserMessage] が「ログインが必要です」へ変換する。
+ */
+class LoginRequiredException : IllegalStateException("Login is required for this operation.")
+
 /** 通信断・レート制限などの判定を 1 か所にまとめる。 */
 fun Throwable.isPixivRateLimited(): Boolean {
     var current: Throwable? = this

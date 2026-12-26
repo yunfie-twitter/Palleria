@@ -423,6 +423,7 @@ abstract class IllustiaDetailProfileModule(
     }
 
     fun toggleFollowPreview(user: UserPreview) {
+        if (!requireLogin()) return
         runLoading {
             if (user.isFollowed) {
                 repository.unfollowUser(user.id)

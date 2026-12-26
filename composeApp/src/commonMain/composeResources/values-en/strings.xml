@@ -1162,6 +1162,7 @@
     <string name="setup_network_ping_failed">⚠️ Official server may be restricted or blocked in your area</string>
     <string name="setup_network_suggest_ech">Switch to restriction bypass mode (ECH / Proxy)?</string>
     <string name="setup_network_switch_ech_button">Switch to Bypass Mode</string>
+    <string name="setup_browse_as_guest">Browse without an account</string>
     <string name="setup_network_mode_standard_label">Standard (Fast &amp; Stable)</string>
     <string name="setup_network_mode_ech_label">Privacy &amp; Bypass (ECH)</string>
     <string name="setup_network_mode_compat_label">Compatibility Mode (When unstable)</string>
@@ -1191,6 +1192,7 @@
     <string name="image_save_write_failed">Failed to write the file.</string>
     <string name="error_request_failed">The request could not be completed. Please try again later.</string>
     <string name="error_load_failed">Could not load data. Please try again later.</string>
+    <string name="error_login_required">You need to log in to do this. Please sign in with your Pixiv account.</string>
     <string name="detail_save_image_confirm">Save this image to the Palleria folder.</string>
     <string name="detail_save_image_title">Save Image</string>
     <string name="detail_save_ugoira_confirm">Save this ugoira\'s cover image (still frame) to the Palleria folder.</string>

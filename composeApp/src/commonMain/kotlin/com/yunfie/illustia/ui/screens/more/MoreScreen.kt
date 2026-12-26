@@ -135,7 +135,7 @@ fun MoreScreen(
         ) {
             item {
                 MoreHeader(
-                    isLoggedIn = state.settings.refreshToken.isNotBlank(),
+                    isLoggedIn = state.settings.isLoggedIn,
                     account = state.currentAccount,
                     onOpenProfile = actions::openCurrentUserProfile,
                     onOpenAccountSwitcher = actions::openAccountSwitcher,
@@ -154,7 +154,10 @@ private fun rememberQuickActions(
     remember(
         state.settings.favoriteTags.size,
         state.settings.hideHomeNovelButton,
+        state.settings.isLoggedIn,
+        state.settings.browseAsGuest,
     ) {
+        val isGuest = !state.settings.isLoggedIn && state.settings.browseAsGuest
         buildList {
             add(
                 MoreAction(
@@ -171,13 +174,15 @@ private fun rememberQuickActions(
                 ),
             )
             if (!state.settings.hideHomeNovelButton) {
-                add(
-                    MoreAction(
-                        title = AppStrings.get(StringKey.MoreNotifications),
-                        icon = MiuixIcons.Messages,
-                        onClick = actions::openNotifications,
-                    ),
-                )
+                if (!isGuest) {
+                    add(
+                        MoreAction(
+                            title = AppStrings.get(StringKey.MoreNotifications),
+                            icon = MiuixIcons.Messages,
+                            onClick = actions::openNotifications,
+                        ),
+                    )
+                }
             }
             add(
                 MoreAction(
@@ -190,13 +195,15 @@ private fun rememberQuickActions(
                 ),
             )
             if (state.settings.hideHomeNovelButton) {
-                add(
-                    MoreAction(
-                        title = AppStrings.get(StringKey.NavNovel),
-                        icon = MiuixIcons.Photos,
-                        onClick = actions::openNovels,
-                    ),
-                )
+                if (!isGuest) {
+                    add(
+                        MoreAction(
+                            title = AppStrings.get(StringKey.NavNovel),
+                            icon = MiuixIcons.Photos,
+                            onClick = actions::openNovels,
+                        ),
+                    )
+                }
             }
             add(
                 MoreAction(

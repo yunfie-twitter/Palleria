@@ -229,11 +229,11 @@ fun App(
         }
     }
 
-    // 未ログインなら Onboarding（ログイン/トークン入力）へ、ログイン済みなら Main へ寄せる。
+    // 未ログインなら Onboarding（ログイン/トークン入力）へ、ログイン済みかゲストなら Main へ寄せる。
     // Android の IllustiaAppRoot と同じ挙動。
-    LaunchedEffect(state.settingsLoaded, settings.refreshToken) {
+    LaunchedEffect(state.settingsLoaded, settings.refreshToken, settings.browseAsGuest) {
         if (!state.settingsLoaded) return@LaunchedEffect
-        if (settings.refreshToken.isNotBlank()) {
+        if (settings.refreshToken.isNotBlank() || settings.browseAsGuest) {
             delay(120)
             viewModel.loadInitialHomeIfNeeded()
             if (backStack.lastOrNull() == AppRoute.Onboarding) {

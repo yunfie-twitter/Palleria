@@ -139,6 +139,7 @@ class AndroidStringProvider(
                 StringKey.ErrorRequestFailed to R.string.error_request_failed,
                 StringKey.ErrorServerUnreachable to R.string.error_server_unreachable,
                 StringKey.ErrorLoadFailed to R.string.error_load_failed,
+                StringKey.ErrorLoginRequired to R.string.error_login_required,
                 StringKey.ErrorCrashResourceLoading to R.string.error_crash_resource_loading,
                 StringKey.ErrorCrashStoragePermission to R.string.error_crash_storage_permission,
                 StringKey.AppNameDummy to R.string.app_name_dummy,

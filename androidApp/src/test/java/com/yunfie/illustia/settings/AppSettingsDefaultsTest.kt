@@ -105,4 +105,19 @@ class AppSettingsDefaultsTest {
         settings.horizontalColumnCount shouldBe 4
         settings.relatedIllustColumnCount shouldBe 3
     }
+
+    @Test
+    fun `guest browsing defaults off and isLoggedIn ignores startup placeholder`() {
+        val defaults = AppSettings()
+        defaults.browseAsGuest shouldBe false
+        defaults.isLoggedIn shouldBe false
+
+        AppSettings(refreshToken = STARTUP_TOKEN_PLACEHOLDER).isLoggedIn shouldBe false
+        AppSettings(refreshToken = "real-token").isLoggedIn shouldBe true
+
+        // ゲストは browseAsGuest=true でもトークンが無ければ未ログイン扱い。
+        val guest = AppSettings(browseAsGuest = true)
+        guest.isLoggedIn shouldBe false
+        guest.browseAsGuest shouldBe true
+    }
 }

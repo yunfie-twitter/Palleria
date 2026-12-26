@@ -1279,6 +1279,7 @@
     <string name="setup_network_ping_failed">⚠️ 公式サーバーへの接続が制限されている可能性があります</string>
     <string name="setup_network_suggest_ech">アクセス規制を回避するモード（ECH/Proxy）に切り替えますか？</string>
     <string name="setup_network_switch_ech_button">規制回避モードに切り替える</string>
+    <string name="setup_browse_as_guest">アカウントなしで閲覧する</string>
     <string name="setup_network_mode_standard_label">通常（高速・安定）</string>
     <string name="setup_network_mode_ech_label">プライバシー保護・規制回避（ECH）</string>
     <string name="setup_network_mode_compat_label">互換モード（接続が不安定な場合）</string>
@@ -1308,6 +1309,7 @@
     <string name="image_save_write_failed">ファイルの書き込みに失敗しました。</string>
     <string name="error_request_failed">リクエストを処理できませんでした。時間をおいて再度お試しください。</string>
     <string name="error_load_failed">データを読み込めませんでした。時間をおいて再度お試しください。</string>
+    <string name="error_login_required">この操作にはログインが必要です。Pixiv アカウントでログインしてください。</string>
     <string name="flag_novel_tts_audiobook_title">小説の音声読み上げ (TTS)</string>
     <string name="flag_command_palette_title">コマンドパレット</string>
     <string name="detail_save_image_confirm">この画像をPalleriaフォルダへ保存します。</string>

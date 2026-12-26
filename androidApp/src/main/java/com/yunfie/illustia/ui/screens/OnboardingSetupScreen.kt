@@ -25,11 +25,21 @@ fun OnboardingScreen(
             object : OnboardingActions {
                 override fun completeOnboardingSetup() = viewModel.completeOnboardingSetup()
 
+                override fun continueAsGuest() = viewModel.continueAsGuest()
+
                 override fun updateAppLanguage(value: String) = viewModel.updateAppLanguage(value)
 
                 override fun updatePixivImageProxyBaseUrl(url: String) = viewModel.updatePixivImageProxyBaseUrl(url)
 
                 override fun updatePixivNetworkMode(mode: String) = viewModel.updatePixivNetworkMode(mode)
+
+                override fun updateThemeMode(mode: String) = viewModel.updateThemeMode(mode)
+
+                override fun updateAllowR18(value: Boolean) = viewModel.updateAllowR18(value)
+
+                override fun updateAllowR18G(value: Boolean) = viewModel.updateAllowR18G(value)
+
+                override fun testPixivConnection() = viewModel.testPixivConnection()
             }
         }
     val loginActions = viewModel.asLoginActions()

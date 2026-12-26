@@ -1,8 +1,12 @@
 package com.yunfie.illustia.ui.components
 
 import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.BoundsTransform
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
+import androidx.compose.animation.core.FiniteAnimationSpec
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
@@ -67,6 +71,50 @@ fun Modifier.sharedArtworkElement(illustId: Long): Modifier {
         sharedElement(
             sharedContentState = rememberSharedContentState(key = sharedArtworkKey(illustId)),
             animatedVisibilityScope = visibilityScope,
+        )
+    }
+}
+
+/**
+ * The key the card panel and the detail hero panel register under, separate from the image key
+ * so the panel (background, rounded corners, badges frame) can grow independently of the bitmap
+ * that flies inside it. This is the container half of a "card unfolds into the page" move.
+ */
+fun sharedCardBoundsKey(illustId: Long): String = "artwork-bounds-$illustId"
+
+/**
+ * Convergence spring for the card-to-page bounds flight, mirroring the reference's critical-damped
+ * spring: no bounce, quick settle, and — the reason it is a spring rather than a tween — the
+ * growth can carry its current velocity and turn smoothly if the user navigates back mid-flight.
+ */
+@OptIn(ExperimentalSharedTransitionApi::class)
+private val sharedCardBoundsSpec: FiniteAnimationSpec<androidx.compose.ui.geometry.Rect> =
+    spring(
+        dampingRatio = Spring.DampingRatioNoBouncy,
+        stiffness = 450f,
+    )
+
+@OptIn(ExperimentalSharedTransitionApi::class)
+private val sharedCardBoundsTransform: BoundsTransform
+    get() = BoundsTransform { _, _ -> sharedCardBoundsSpec }
+
+/**
+ * Marks this element as the artwork card panel for [illustId] so it unfolds into the detail page
+ * as a shared-bound container while the image itself flies via [sharedArtworkElement]. Returns the
+ * modifier unchanged when the feature is off or suppressed, so callers need no branching.
+ */
+@OptIn(ExperimentalSharedTransitionApi::class)
+@Composable
+fun Modifier.sharedCardBounds(illustId: Long): Modifier {
+    val scope = LocalNavSharedTransitionScope.current
+    val visibilityScope = LocalNavEntryAnimatedVisibilityScope.current
+    val suppressed = LocalSuppressSharedArtworkTransition.current
+    if (scope == null || visibilityScope == null || suppressed) return this
+    return with(scope) {
+        sharedBounds(
+            sharedContentState = rememberSharedContentState(key = sharedCardBoundsKey(illustId)),
+            animatedVisibilityScope = visibilityScope,
+            boundsTransform = sharedCardBoundsTransform,
         )
     }
 }

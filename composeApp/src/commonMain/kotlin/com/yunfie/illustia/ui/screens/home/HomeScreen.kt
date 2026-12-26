@@ -79,19 +79,24 @@ fun HomeScreen(
     initialTab: Int = 0,
     pendingHomeItemsCount: Int = 0,
 ) {
+    // ゲスト（未ログインで閲覧中）はフォロー中のタイムラインが使えないため、
+    // タブを Feed のみに絞る。ログイン時は従来どおり Feed / Following。
+    val isGuest = !settings.isLoggedIn && settings.browseAsGuest
+    val homeTabs = if (isGuest) listOf(HomeTab.Feed) else HomeTab.entries
+    val followingIndex = homeTabs.indexOf(HomeTab.Following)
     val pagerState =
         rememberPagerState(
             initialPage =
                 initialTab
-                    .coerceIn(0, (HomeTab.entries.size - 1).coerceAtLeast(0)),
-            pageCount = { HomeTab.entries.size },
+                    .coerceIn(0, (homeTabs.size - 1).coerceAtLeast(0)),
+            pageCount = { homeTabs.size },
         )
     val coroutineScope = rememberCoroutineScope()
     // Drive the tab indicator from targetPage so it reacts immediately on tap.
     // Commit selectedTab only when the pager settles, so swiping does not
     // recompose the whole screen on every intermediate page change.
-    val indicatorTab = pagerState.targetPage.coerceIn(0, HomeTab.entries.lastIndex)
-    val selectedTab = HomeTab.entries[pagerState.settledPage.coerceIn(0, HomeTab.entries.lastIndex)]
+    val indicatorTab = pagerState.targetPage.coerceIn(0, homeTabs.lastIndex)
+    val selectedTab = homeTabs[pagerState.settledPage.coerceIn(0, homeTabs.lastIndex)]
 
     LaunchedEffect(pagerState.settledPage) {
         actions.updateHomeSelectedTab(pagerState.settledPage)
@@ -101,7 +106,7 @@ fun HomeScreen(
     LaunchedEffect(actions) {
         tabUiState.scrollToTopRequests.collect { tab ->
             if (tab == AppTab.Home) {
-                val currentTab = HomeTab.entries[pagerState.currentPage]
+                val currentTab = homeTabs[pagerState.currentPage]
                 val gridState =
                     when (currentTab) {
                         HomeTab.Feed -> ScrollStateRegistry.shared.grid(ScrollStateKeys.HOME_FEED)
@@ -165,7 +170,7 @@ fun HomeScreen(
                     ) {
                         performHaptic(AppHapticEffect.Click)
                         coroutineScope.launch {
-                            val currentTab = HomeTab.entries[pagerState.currentPage]
+                            val currentTab = homeTabs[pagerState.currentPage]
                             val gridState =
                                 when (currentTab) {
                                     HomeTab.Feed -> ScrollStateRegistry.shared.grid(ScrollStateKeys.HOME_FEED)
@@ -192,16 +197,18 @@ fun HomeScreen(
                         }
                     }
                     if (!settings.hideHomeNovelButton) {
-                        IconButton(onClick = {
-                            performHaptic(AppHapticEffect.Click)
-                            onOpenNovels()
-                        }) {
-                            Icon(
-                                MiuixIcons.Photos,
-                                contentDescription = stringResource(Res.string.nav_novel),
-                            )
+                        if (!isGuest) {
+                            IconButton(onClick = {
+                                performHaptic(AppHapticEffect.Click)
+                                onOpenNovels()
+                            }) {
+                                Icon(
+                                    MiuixIcons.Photos,
+                                    contentDescription = stringResource(Res.string.nav_novel),
+                                )
+                            }
                         }
-                    } else {
+                    } else if (!isGuest) {
                         IconButton(onClick = {
                             performHaptic(AppHapticEffect.Click)
                             actions.openNotifications()
@@ -228,30 +235,32 @@ fun HomeScreen(
                     }
                 },
                 bottomContent = {
-                    HomeTabRow(
-                        selectedTabIndex = indicatorTab,
-                        onTabSelected = { index ->
-                            if (index != pagerState.currentPage) {
-                                performHaptic(AppHapticEffect.Toggle)
-                                coroutineScope.launch { pagerState.animateScrollToPage(index) }
-                            } else {
-                                performHaptic(AppHapticEffect.Click)
-                                coroutineScope.launch {
-                                    val gridState =
-                                        when (selectedTab) {
-                                            HomeTab.Feed -> ScrollStateRegistry.shared.grid(ScrollStateKeys.HOME_FEED)
-                                            HomeTab.Following -> ScrollStateRegistry.shared.grid(ScrollStateKeys.HOME_TIMELINE)
-                                        }
-                                    gridState.smoothScrollToTop(scrollBehavior)
+                    if (!isGuest) {
+                        HomeTabRow(
+                            selectedTabIndex = indicatorTab,
+                            onTabSelected = { index ->
+                                if (index != pagerState.currentPage) {
+                                    performHaptic(AppHapticEffect.Toggle)
+                                    coroutineScope.launch { pagerState.animateScrollToPage(index) }
+                                } else {
+                                    performHaptic(AppHapticEffect.Click)
+                                    coroutineScope.launch {
+                                        val gridState =
+                                            when (selectedTab) {
+                                                HomeTab.Feed -> ScrollStateRegistry.shared.grid(ScrollStateKeys.HOME_FEED)
+                                                HomeTab.Following -> ScrollStateRegistry.shared.grid(ScrollStateKeys.HOME_TIMELINE)
+                                            }
+                                        gridState.smoothScrollToTop(scrollBehavior)
+                                    }
                                 }
-                            }
-                        },
-                        isBlurEnabled = settings.isFeatureEnabled(FeatureFlag.TopScrollBlur),
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .padding(start = 16.dp, end = 16.dp, bottom = 6.dp),
-                    )
+                            },
+                            isBlurEnabled = settings.isFeatureEnabled(FeatureFlag.TopScrollBlur),
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .padding(start = 16.dp, end = 16.dp, bottom = 6.dp),
+                        )
+                    }
                 },
             )
         },
@@ -261,10 +270,10 @@ fun HomeScreen(
             color = scheme.surface,
         ) {
             var hasVisitedFollowingTab by remember {
-                mutableStateOf(pagerState.settledPage == HomeTab.Following.ordinal)
+                mutableStateOf(pagerState.settledPage == followingIndex)
             }
             LaunchedEffect(pagerState.settledPage) {
-                if (pagerState.settledPage == HomeTab.Following.ordinal) {
+                if (pagerState.settledPage == followingIndex) {
                     hasVisitedFollowingTab = true
                 }
             }
@@ -274,7 +283,7 @@ fun HomeScreen(
                 modifier = Modifier.fillMaxSize(),
                 beyondViewportPageCount = 0,
             ) { page ->
-                when (HomeTab.entries[page]) {
+                when (homeTabs[page]) {
                     HomeTab.Feed -> {
                         FeedTabContent(
                             items = items,
@@ -291,7 +300,7 @@ fun HomeScreen(
                     }
 
                     HomeTab.Following -> {
-                        if (hasVisitedFollowingTab || pagerState.settledPage == HomeTab.Following.ordinal) {
+                        if (hasVisitedFollowingTab || pagerState.settledPage == followingIndex) {
                             FollowingTabContent(
                                 items = timelineItems,
                                 loadState = timelineLoadState,

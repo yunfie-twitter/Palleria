@@ -62,6 +62,13 @@ private const val HTTP_GONE = 410
 private const val TRENDING_TAGS_CACHE_KEY = "trending_tags"
 
 /**
+ * 未ログイン（ゲスト）用の匿名セッション。
+ * 空トークンなので [pixivApiHeaders] が Authorization を付けず、公開 API のみ利用できる。
+ * `expiresAtMillis = 0L` は「無期限」扱いでプロセス中キャッシュされる。
+ */
+private val ANONYMOUS_SESSION = PixivSession(accessToken = "", refreshToken = "", userId = null, expiresAtMillis = 0L)
+
+/**
  * Pixiv リポジトリのプラットフォーム非依存な本体。
  *
  * Android 版 `IllustiaRepository` と同じオーケストレーション（キャッシュ、inflight 合流、
@@ -570,7 +577,7 @@ abstract class IllustiaRepositoryCore(
             withSessionRetry { session ->
                 val userId =
                     session.userId
-                        ?: throw IllegalStateException("Pixiv user ID is not available.")
+                        ?: throw LoginRequiredException()
                 apiClient.followingUsers(session, userId, restrict)
             }
         }
@@ -765,9 +772,11 @@ abstract class IllustiaRepositoryCore(
                 return@withLock lockedSession
             }
             val auth = persistence.readAuth()
-            require(
-                auth.refreshToken.isNotBlank() && auth.refreshToken != STARTUP_TOKEN_PLACEHOLDER,
-            ) { "Pixiv refresh token が未設定です。" }
+            // 未ログイン（トークン未設定）でも匿名セッションを返して公開 API を許可する。
+            // 空トークンはヘッダ側で Authorization を付けず、公開エンドポイントのみ通る。
+            if (auth.refreshToken.isBlank() || auth.refreshToken == STARTUP_TOKEN_PLACEHOLDER) {
+                return@withLock ANONYMOUS_SESSION.also { session = it }
+            }
             ensureApiClient(NetworkMode.fromCode(auth.networkMode))
             persistence.cachedSession()?.takeIf { it.refreshToken == auth.refreshToken }?.also { session = it }
                 ?: loginInternal(auth.refreshToken)
@@ -821,7 +830,10 @@ abstract class IllustiaRepositoryCore(
             ) {
                 return@withLock current
             }
-            require(refreshToken.isNotBlank() && refreshToken != STARTUP_TOKEN_PLACEHOLDER) { "Pixiv refresh token が未設定です。" }
+            // 匿名セッションは更新するトークンがないため、そのまま返して再試行ループを止める。
+            if (refreshToken.isBlank() || refreshToken == STARTUP_TOKEN_PLACEHOLDER) {
+                return@withLock failed
+            }
             loginInternal(refreshToken)
         }
 

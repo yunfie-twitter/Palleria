@@ -161,7 +161,22 @@ data class IllustiaUiState(
     val calculatorBuffer: String = "",
     val calculatorHistory: List<CalculatorHistoryEntry> = emptyList(),
     val isTransitioningToIllustia: Boolean = false,
+    val connectionTestState: ConnectionTestState = ConnectionTestState.Idle,
 )
+
+/** ネットワーク設定ページの「接続テスト」の状態。 */
+@Immutable
+sealed interface ConnectionTestState {
+    data object Idle : ConnectionTestState
+
+    data object Testing : ConnectionTestState
+
+    data object Success : ConnectionTestState
+
+    data class Failed(
+        val mode: String,
+    ) : ConnectionTestState
+}
 
 enum class PermissionRationaleType {
     Notification,

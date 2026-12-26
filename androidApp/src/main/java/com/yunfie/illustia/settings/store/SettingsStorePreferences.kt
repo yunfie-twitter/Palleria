@@ -67,6 +67,7 @@ internal fun readFromDataStore(
         useDynamicColor = preferences[USE_DYNAMIC_COLOR] ?: true,
         seedColor = preferences[SEED_COLOR] ?: 0xFF42A5F5L,
         onboardingSetupCompleted = preferences[ONBOARDING_SETUP_COMPLETED] ?: false,
+        browseAsGuest = preferences[BROWSE_AS_GUEST] ?: false,
         allowR18 = preferences[ALLOW_R18] ?: true,
         allowR18G = preferences[ALLOW_R18G] ?: true,
         highQualityImages = preferences[HIGH_QUALITY_IMAGES] ?: true,
@@ -281,6 +282,7 @@ internal fun readFromSharedPreferences(preferences: SharedPreferences): AppSetti
         useDynamicColor = preferences.getBoolean(KEY_USE_DYNAMIC_COLOR, true),
         seedColor = preferences.getLong(KEY_SEED_COLOR, 0xFF42A5F5L),
         onboardingSetupCompleted = preferences.getBoolean(KEY_ONBOARDING_SETUP_COMPLETED, false),
+        browseAsGuest = preferences.getBoolean(KEY_BROWSE_AS_GUEST, false),
         allowR18 = preferences.getBoolean(KEY_ALLOW_R18, true),
         allowR18G = preferences.getBoolean(KEY_ALLOW_R18G, true),
         highQualityImages = preferences.getBoolean(KEY_HIGH_QUALITY, true),
@@ -437,6 +439,7 @@ internal fun writeToDataStore(
     preferences[USE_DYNAMIC_COLOR] = settings.useDynamicColor
     preferences[SEED_COLOR] = settings.seedColor
     preferences[ONBOARDING_SETUP_COMPLETED] = settings.onboardingSetupCompleted
+    preferences[BROWSE_AS_GUEST] = settings.browseAsGuest
     preferences[ALLOW_R18] = settings.allowR18
     preferences[ALLOW_R18G] = settings.allowR18G
     preferences[HIGH_QUALITY_IMAGES] = settings.highQualityImages
