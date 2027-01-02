@@ -8,6 +8,7 @@ package com.yunfie.illustia.nativebridge
 sealed interface NativeIntentEvent {
     data class Artwork(
         val id: Long,
+        val playRickroll: Boolean = false,
     ) : NativeIntentEvent
 
     data class User(
@@ -16,6 +17,15 @@ sealed interface NativeIntentEvent {
 
     data class Tag(
         val tag: String,
+    ) : NativeIntentEvent
+
+    /**
+     * `palleria://search/<word>?...` の検索意図。
+     * クエリ文字列でオプションを上書きできる（null の項目は現在の設定を維持）。
+     */
+    data class Search(
+        val word: String,
+        val options: SearchQueryOptions = SearchQueryOptions(),
     ) : NativeIntentEvent
 
     data class Text(

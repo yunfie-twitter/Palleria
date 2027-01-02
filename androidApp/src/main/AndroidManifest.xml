@@ -271,6 +271,15 @@
                     android:host="illusts" />
                 <data
                     android:scheme="pixiv"
+                    android:host="artworks" />
+                <data
+                    android:scheme="pixiv"
+                    android:host="tags" />
+                <data
+                    android:scheme="pixiv"
+                    android:host="search" />
+                <data
+                    android:scheme="pixiv"
                     android:host="account" />
 
                 <data
@@ -297,6 +306,15 @@
                 <data
                     android:scheme="palleria"
                     android:host="illusts" />
+                <data
+                    android:scheme="palleria"
+                    android:host="artworks" />
+                <data
+                    android:scheme="palleria"
+                    android:host="tags" />
+                <data
+                    android:scheme="palleria"
+                    android:host="search" />
                 <data
                     android:scheme="palleria"
                     android:host="account" />

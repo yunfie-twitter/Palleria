@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
@@ -32,6 +33,7 @@ import com.yunfie.illustia.data.IllustiaRepositoryApi
 import com.yunfie.illustia.data.pixiv.CommentArtworkType
 import com.yunfie.illustia.ui.components.WindowCaptionBar
 import com.yunfie.illustia.ui.components.rememberIsCompactWindow
+import com.yunfie.illustia.ui.components.rememberUrlOpener
 import com.yunfie.illustia.ui.components.scrollCaptureEnabled
 import com.yunfie.illustia.ui.components.wheelAcceleration
 import org.jetbrains.compose.resources.stringResource
@@ -92,6 +94,14 @@ fun RootScaffold(
 ) {
     // onNavigateRailTab receives the tab and its page index; the caller owns the
     // "already on this tab at this page" scroll-to-top decision.
+    val openExternalUrl = rememberUrlOpener()
+    val pendingExternalUrl = appState.state.pendingExternalUrl
+    LaunchedEffect(pendingExternalUrl) {
+        if (pendingExternalUrl != null) {
+            openExternalUrl(pendingExternalUrl)
+            viewModel.clearPendingExternalUrl()
+        }
+    }
     Scaffold(
         containerColor = MiuixTheme.colorScheme.surface,
         contentWindowInsets = WindowInsets(0),

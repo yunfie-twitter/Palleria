@@ -155,6 +155,8 @@ data class IllustiaUiState(
     val timelineLoadState: LoadState = LoadState.Idle,
     val followingUsersLoadState: LoadState = LoadState.Idle,
     val message: String? = null,
+    /** 外部ブラウザ／アプリで開く一度きりのURL要求。消費後に clear する。 */
+    val pendingExternalUrl: String? = null,
     val centeredError: String? = null,
     val pendingPermissionRationale: PermissionRationaleType? = null,
     val privacyLocked: Boolean = false,

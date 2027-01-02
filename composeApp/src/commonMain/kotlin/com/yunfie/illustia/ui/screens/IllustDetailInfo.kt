@@ -146,6 +146,10 @@ fun IllustDetailInfo(
                             currentOnSearchTag(event.tag)
                         }
 
+                        is NativeIntentEvent.Search -> {
+                            currentOnSearchTag(event.word)
+                        }
+
                         else -> {
                             try {
                                 uriHandler.openUri(uri)

@@ -161,21 +161,38 @@ fun SearchScreen(
         }
     }
 
+    // 入力中はその語のオートコンプリート候補を優先する。以前はおすすめタグの後ろに
+    // 追記して 18 件で打ち切っていたため、おすすめタグが多いと候補が全部切り捨てられて
+    // 「入力しても候補が更新されない」ように見えていた。
+    val isTypingQuery = searchExpanded && liveQuery.isNotEmpty()
     val suggestions =
-        remember(state.settings.searchHistory, state.recommendedTags, autocompleteSuggestions) {
+        remember(
+            state.settings.searchHistory,
+            state.recommendedTags,
+            autocompleteSuggestions,
+            isTypingQuery,
+        ) {
             val result = LinkedHashSet<String>(18)
             val history = state.settings.searchHistory
             val historyLimit = minOf(6, history.size)
             for (i in 0 until historyLimit) {
                 result.add(history[i])
             }
+            if (isTypingQuery) {
+                for (word in autocompleteSuggestions) {
+                    if (result.size >= 18) break
+                    result.add(word)
+                }
+            }
             for (tag in state.recommendedTags) {
                 if (result.size >= 18) break
                 result.add(tag)
             }
-            for (word in autocompleteSuggestions) {
-                if (result.size >= 18) break
-                result.add(word)
+            if (!isTypingQuery) {
+                for (word in autocompleteSuggestions) {
+                    if (result.size >= 18) break
+                    result.add(word)
+                }
             }
             result.toList()
         }
@@ -223,7 +240,8 @@ fun SearchScreen(
                     val isDirectSearchEvent =
                         nativeEvent is NativeIntentEvent.Artwork ||
                             nativeEvent is NativeIntentEvent.User ||
-                            nativeEvent is NativeIntentEvent.Tag
+                            nativeEvent is NativeIntentEvent.Tag ||
+                            nativeEvent is NativeIntentEvent.Search
                     if (isDirectSearchEvent) {
                         actions.submitSearch(trimmed)
                     } else if (onNavigateToResults != null) {

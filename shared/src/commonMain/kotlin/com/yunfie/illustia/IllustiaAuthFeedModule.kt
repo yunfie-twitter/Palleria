@@ -9,6 +9,7 @@ import com.yunfie.illustia.models.Restrict
 import com.yunfie.illustia.models.SearchWorkType
 import com.yunfie.illustia.nativebridge.NativeIntentEvent
 import com.yunfie.illustia.nativebridge.NativeIntentRouter
+import com.yunfie.illustia.nativebridge.SearchQueryOptions
 import com.yunfie.illustia.platform.IncomingLink
 import com.yunfie.illustia.platform.StringKey
 import com.yunfie.illustia.platform.TransportFailure
@@ -662,6 +663,13 @@ abstract class IllustiaAuthFeedModule(
                 true
             }
 
+            is NativeIntentEvent.Search -> {
+                _uiState.update { it.copy(searchDraft = event.word) }
+                applySearchOverrides(event.options)
+                submitSearch(event.word)
+                true
+            }
+
             else -> {
                 false
             }
@@ -1018,10 +1026,29 @@ abstract class IllustiaAuthFeedModule(
         event: NativeIntentEvent,
         state: IllustiaUiState,
     ): Boolean {
-        val requiresAuth = event is NativeIntentEvent.Text || event is NativeIntentEvent.Tag
+        val requiresAuth =
+            event is NativeIntentEvent.Text ||
+                event is NativeIntentEvent.Tag ||
+                event is NativeIntentEvent.Search
         val unauthenticated = requiresAuth && state.settings.refreshToken.isBlank()
         val locked = state.appLocked || state.privacyLocked
         return state.settingsLoaded && !locked && !unauthenticated
+    }
+
+    private fun applySearchOverrides(options: SearchQueryOptions) {
+        if (options.isEmpty) return
+        updateSettings { settings ->
+            settings.copy(
+                searchSort = options.sort ?: settings.searchSort,
+                searchTarget = options.target ?: settings.searchTarget,
+                searchWorkType = options.workType ?: settings.searchWorkType,
+                searchDuration = options.duration ?: settings.searchDuration,
+                searchBookmarkFilter = options.bookmarkFilter ?: settings.searchBookmarkFilter,
+                searchAgeRestriction = options.ageRestriction ?: settings.searchAgeRestriction,
+                allowR18 = options.allowR18 ?: settings.allowR18,
+                hideAiWorks = options.hideAiWorks ?: settings.hideAiWorks,
+            )
+        }
     }
 
     private fun dispatchNativeIntentEvent(event: NativeIntentEvent) {
@@ -1033,7 +1060,11 @@ abstract class IllustiaAuthFeedModule(
         pendingNativeIntentEvent = null
         when (event) {
             is NativeIntentEvent.Artwork -> {
-                openIllust(event.id)
+                if (event.playRickroll) {
+                    _uiState.update { it.copy(pendingExternalUrl = NativeIntentRouter.RICKROLL_URL) }
+                } else {
+                    openIllust(event.id)
+                }
             }
 
             is NativeIntentEvent.User -> {
@@ -1042,6 +1073,11 @@ abstract class IllustiaAuthFeedModule(
 
             is NativeIntentEvent.Tag -> {
                 submitSearch(event.tag)
+            }
+
+            is NativeIntentEvent.Search -> {
+                applySearchOverrides(event.options)
+                submitSearch(event.word)
             }
 
             is NativeIntentEvent.Text -> {
@@ -1064,15 +1100,35 @@ abstract class IllustiaAuthFeedModule(
     fun handleClipboardText(value: String) {
         if (_uiState.value.appLocked || _uiState.value.privacyLocked) return
         when (val event = NativeIntentRouter.parseText(value)) {
-            is NativeIntentEvent.Artwork -> openIllust(event.id)
-            is NativeIntentEvent.User -> openUserPage(event.id)
-            is NativeIntentEvent.Tag -> submitSearch(event.tag)
-            else -> Unit
+            is NativeIntentEvent.Artwork -> {
+                openIllust(event.id)
+            }
+
+            is NativeIntentEvent.User -> {
+                openUserPage(event.id)
+            }
+
+            is NativeIntentEvent.Tag -> {
+                submitSearch(event.tag)
+            }
+
+            is NativeIntentEvent.Search -> {
+                applySearchOverrides(event.options)
+                submitSearch(event.word)
+            }
+
+            else -> {
+                Unit
+            }
         }
     }
 
     fun clearMessage() {
         _uiState.update { it.copy(message = null) }
+    }
+
+    fun clearPendingExternalUrl() {
+        _uiState.update { it.copy(pendingExternalUrl = null) }
     }
 
     fun clearSearchHistory() {

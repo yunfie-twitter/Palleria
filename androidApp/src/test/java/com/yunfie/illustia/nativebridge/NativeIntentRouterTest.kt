@@ -26,6 +26,50 @@ class NativeIntentRouterTest :
                 NativeIntentEvent.Tag("東方")
         }
 
+        test("treats artworks and illusts as the same artwork route") {
+            NativeIntentRouter.parseText("palleria://artworks/90446978") shouldBe
+                NativeIntentEvent.Artwork(90446978)
+            NativeIntentRouter.parseText("pixiv://artworks/90446978") shouldBe
+                NativeIntentEvent.Artwork(90446978)
+            NativeIntentRouter.parseText("palleria://illusts/90446978") shouldBe
+                NativeIntentEvent.Artwork(90446978)
+        }
+
+        test("parses rickroll=yes flag on the artwork route") {
+            NativeIntentRouter.parseText("palleria://artworks/90446978?rickroll=yes") shouldBe
+                NativeIntentEvent.Artwork(90446978, playRickroll = true)
+            NativeIntentRouter.parseText("palleria://artworks/90446978?foo=1&rickroll=YES") shouldBe
+                NativeIntentEvent.Artwork(90446978, playRickroll = true)
+            NativeIntentRouter.parseText("palleria://artworks/90446978?rickroll=no") shouldBe
+                NativeIntentEvent.Artwork(90446978, playRickroll = false)
+            NativeIntentRouter.parseText("palleria://artworks/90446978") shouldBe
+                NativeIntentEvent.Artwork(90446978, playRickroll = false)
+        }
+
+        test("parses tag routes for plain and percent-encoded tags") {
+            NativeIntentRouter.parseText("palleria://tags/初音ミク") shouldBe
+                NativeIntentEvent.Tag("初音ミク")
+            NativeIntentRouter.parseText("palleria://tags/%E5%88%9D%E9%9F%B3%E3%83%9F%E3%82%AF") shouldBe
+                NativeIntentEvent.Tag("初音ミク")
+        }
+
+        test("parses search route with option overrides") {
+            NativeIntentRouter.parseText("palleria://search/初音ミク") shouldBe
+                NativeIntentEvent.Search("初音ミク")
+            val event =
+                NativeIntentRouter.parseText(
+                    "palleria://search/%E5%88%9D%E9%9F%B3%E3%83%9F%E3%82%AF?sort=popular&target=exact&type=manga&duration=week&bookmarks=1000&r18=no&ai=hide",
+                ) as NativeIntentEvent.Search
+            event.word shouldBe "初音ミク"
+            event.options.sort shouldBe com.yunfie.illustia.models.SearchSort.PopularDesc
+            event.options.target shouldBe com.yunfie.illustia.models.SearchTarget.ExactTags
+            event.options.workType shouldBe com.yunfie.illustia.models.SearchWorkType.Manga
+            event.options.duration shouldBe com.yunfie.illustia.models.SearchDuration.Week
+            event.options.bookmarkFilter shouldBe com.yunfie.illustia.models.SearchBookmarkFilter.Over1000
+            event.options.allowR18 shouldBe false
+            event.options.hideAiWorks shouldBe true
+        }
+
         test("rejects Pixiv-looking paths from untrusted origins") {
             NativeIntentRouter.parseText("https://attacker.example/artworks/123") shouldBe null
             NativeIntentRouter.parseText("https://pixiv.net.attacker.example/users/456") shouldBe null

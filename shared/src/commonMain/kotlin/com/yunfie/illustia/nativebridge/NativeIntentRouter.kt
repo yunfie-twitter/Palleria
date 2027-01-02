@@ -10,7 +10,7 @@ import com.yunfie.illustia.platform.IncomingLink
 object NativeIntentRouter {
     private val WEB_PIXIV_HOSTS = setOf("pixiv.net", "www.pixiv.net")
     private val CUSTOM_PIXIV_SCHEMES = setOf("pixiv", "palleria")
-    private val CUSTOM_PIXIV_HOSTS = setOf("pixiv.net", "www.pixiv.net", "users", "illusts", "tags")
+    private val CUSTOM_PIXIV_HOSTS = setOf("pixiv.net", "www.pixiv.net", "users", "illusts", "artworks", "tags", "search")
     private val ROUTE_CANDIDATE_PATTERN = Regex("""(?i)\b(?:https?://|pixiv://|palleria://)\S+""")
     private val URI_PATTERN = Regex("""^(?i)(https?|pixiv|palleria)://([^/?#]+)(?:/(.*))?$""")
     private val TRACKING_PARAMS =
@@ -52,6 +52,7 @@ object NativeIntentRouter {
 
     const val EXTRA_HANDOFF_URI = "com.yunfie.illustia.extra.HANDOFF_URI"
     const val MAX_PROCESS_TEXT_CODE_POINTS = 256
+    const val RICKROLL_URL = "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
 
     /** Android 非依存の [IncomingLink] からイベントを組み立てる。ViewModel 層はこちらを使う。 */
     fun parse(link: IncomingLink?): NativeIntentEvent? {
@@ -165,31 +166,62 @@ object NativeIntentRouter {
         val normalizedHost = match.groupValues[2].lowercase()
         if (!isTrustedPixivRoute(normalizedScheme, normalizedHost)) return null
         val rawPath = match.groupValues[3]
+        val query = rawPath.substringAfter('?', "").substringBefore('#')
+        val playRickroll = queryParam(query, "rickroll").equals("yes", ignoreCase = true)
         val segments =
             rawPath
                 .split('?')[0]
                 .split('#')[0]
                 .split('/')
                 .filter(String::isNotEmpty)
-        return parseArtworkEvent(normalizedHost, segments)
+        return parseArtworkEvent(normalizedHost, segments, playRickroll)
+            ?: parseSearchEvent(normalizedHost, segments, query)
             ?: parseUserEvent(normalizedHost, segments)
             ?: parseTagEvent(normalizedHost, segments)
+    }
+
+    private fun queryParam(
+        query: String,
+        name: String,
+    ): String? =
+        query
+            .split('&')
+            .map { it.substringBefore('=') to it.substringAfter('=', "") }
+            .firstOrNull { (key, _) -> key.equals(name, ignoreCase = true) }
+            ?.second
+
+    private fun parseSearchEvent(
+        normalizedHost: String,
+        segments: List<String>,
+        query: String,
+    ): NativeIntentEvent.Search? {
+        val searchIndex = segments.indexOfFirst { it == "search" }
+        val rawWord =
+            when {
+                searchIndex >= 0 -> segments.getOrNull(searchIndex + 1)
+                normalizedHost == "search" -> segments.firstOrNull()
+                else -> null
+            } ?: return null
+        val word = runCatching { decodeUrlComponent(rawWord) }.getOrDefault(rawWord).trim()
+        if (word.isBlank()) return null
+        return NativeIntentEvent.Search(word, SearchQueryOptions.parse(query))
     }
 
     private fun parseArtworkEvent(
         normalizedHost: String,
         segments: List<String>,
+        playRickroll: Boolean,
     ): NativeIntentEvent.Artwork? {
         val artworkIndex = segments.indexOfFirst { it == "artworks" || it == "illusts" }
         val id =
             if (artworkIndex >= 0) {
                 segments.getOrNull(artworkIndex + 1)?.toLongOrNull()
-            } else if (normalizedHost == "illusts") {
+            } else if (normalizedHost == "illusts" || normalizedHost == "artworks") {
                 segments.firstOrNull()?.toLongOrNull()
             } else {
                 null
             }
-        return id?.let(NativeIntentEvent::Artwork)
+        return id?.let { NativeIntentEvent.Artwork(it, playRickroll) }
     }
 
     private fun parseUserEvent(
