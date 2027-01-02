@@ -364,9 +364,9 @@ internal fun IllustiaAppRoot(viewModel: IllustiaViewModel) {
         navigate(AppRoute.SearchResults(tag))
     }
 
-    LaunchedEffect(state.settingsLoaded, state.settings.refreshToken, state.settings.browseAsGuest) {
+    LaunchedEffect(state.settingsLoaded, state.settings.refreshToken) {
         if (!state.settingsLoaded) return@LaunchedEffect
-        if (state.settings.refreshToken.isNotBlank() || state.settings.browseAsGuest) {
+        if (state.settings.refreshToken.isNotBlank()) {
             delay(120)
             viewModel.loadInitialHomeIfNeeded()
             if (backStack.lastOrNull() == AppRoute.Onboarding) {
@@ -447,7 +447,7 @@ internal fun IllustiaAppRoot(viewModel: IllustiaViewModel) {
         val destination = pendingShortcut ?: return@LaunchedEffect
         if (
             !state.settingsLoaded ||
-            (!state.settings.isLoggedIn && !state.settings.browseAsGuest) ||
+            !state.settings.isLoggedIn ||
             state.appLocked ||
             state.privacyLocked
         ) {
@@ -499,7 +499,7 @@ internal fun IllustiaAppRoot(viewModel: IllustiaViewModel) {
         if (state.appLocked || state.privacyLocked) {
             false
         } else if (command == DesktopCommand.Palette) {
-            val allowed = paletteAvailable && (settings.isLoggedIn || settings.browseAsGuest)
+            val allowed = paletteAvailable && settings.isLoggedIn
             if (allowed) showCommandPalette = !showCommandPalette
             allowed
         } else if (!state.sessionReady) {

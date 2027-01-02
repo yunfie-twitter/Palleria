@@ -161,7 +161,6 @@ fun OnboardingScreen(
                             onRefreshTokenLogin = onRefreshTokenLogin,
                             showTokenLogin = showTokenLogin,
                             onTokenLoginDismiss = onTokenLoginDismiss,
-                            onContinueAsGuest = actions::continueAsGuest,
                         )
                     } else {
                         Column(

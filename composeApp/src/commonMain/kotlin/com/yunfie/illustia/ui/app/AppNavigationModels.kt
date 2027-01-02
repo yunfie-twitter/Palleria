@@ -38,13 +38,6 @@ fun mainTabs(settings: AppSettings): List<AppTab> {
 
 fun visibleTabs(settings: AppSettings): List<AppTab> {
     val tabs = mainTabs(settings)
-    // ゲスト（未ログインで閲覧中）はログイン必須のタブを隠す。
-    val guestHidden =
-        if (!settings.isLoggedIn && settings.browseAsGuest) {
-            setOf(AppTab.Bookmarks.id, AppTab.Novel.id, AppTab.ShortsFeed.id)
-        } else {
-            emptySet()
-        }
     val hidden =
         settings.hiddenNavigationTabs.mapTo(mutableSetOf()) { id ->
             when {
@@ -53,7 +46,7 @@ fun visibleTabs(settings: AppSettings): List<AppTab> {
                 else -> id
             }
         }
-    val visible = tabs.filterNot { it.id in hidden || it.id in guestHidden }
+    val visible = tabs.filterNot { it.id in hidden }
     return if (visible.size >= 2) visible else tabs.take(2)
 }
 

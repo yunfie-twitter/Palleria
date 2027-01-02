@@ -193,10 +193,10 @@ fun App(
     val tabUiState = remember { TabUiState() }
     val coroutineScope = rememberCoroutineScope()
 
-    // 未ログインならオンボーディング（ログイン）へ、ログイン済みかゲストなら本編へ。
-    LaunchedEffect(state.settingsLoaded, state.settings.refreshToken, state.settings.browseAsGuest) {
+    // 未ログインならオンボーディング（ログイン）へ、ログイン済みなら本編へ。
+    LaunchedEffect(state.settingsLoaded, state.settings.refreshToken) {
         if (!state.settingsLoaded) return@LaunchedEffect
-        val canEnterMain = state.settings.refreshToken.isNotBlank() || state.settings.browseAsGuest
+        val canEnterMain = state.settings.refreshToken.isNotBlank()
         if (canEnterMain) {
             delay(120)
             viewModel.loadInitialHomeIfNeeded()
@@ -599,8 +599,6 @@ fun rememberDesktopAppPlatformScreens(deps: JvmViewModelDeps): AppPlatformScreen
                     remember(viewModel) {
                         object : OnboardingActions {
                             override fun completeOnboardingSetup() = viewModel.completeOnboardingSetup()
-
-                            override fun continueAsGuest() = viewModel.continueAsGuest()
 
                             override fun updateAppLanguage(value: String) = viewModel.updateAppLanguage(value)
 

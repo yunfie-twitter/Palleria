@@ -1162,7 +1162,6 @@
     <string name="setup_network_ping_failed">⚠️ Official server may be restricted or blocked in your area</string>
     <string name="setup_network_suggest_ech">Switch to restriction bypass mode (ECH / Proxy)?</string>
     <string name="setup_network_switch_ech_button">Switch to Bypass Mode</string>
-    <string name="setup_browse_as_guest">Browse without an account</string>
     <string name="setup_network_mode_standard_label">Standard (Fast &amp; Stable)</string>
     <string name="setup_network_mode_ech_label">Privacy &amp; Bypass (ECH)</string>
     <string name="setup_network_mode_compat_label">Compatibility Mode (When unstable)</string>

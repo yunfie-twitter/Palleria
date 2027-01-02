@@ -79,10 +79,7 @@ fun HomeScreen(
     initialTab: Int = 0,
     pendingHomeItemsCount: Int = 0,
 ) {
-    // ゲスト（未ログインで閲覧中）はフォロー中のタイムラインが使えないため、
-    // タブを Feed のみに絞る。ログイン時は従来どおり Feed / Following。
-    val isGuest = !settings.isLoggedIn && settings.browseAsGuest
-    val homeTabs = if (isGuest) listOf(HomeTab.Feed) else HomeTab.entries
+    val homeTabs = HomeTab.entries
     val followingIndex = homeTabs.indexOf(HomeTab.Following)
     val pagerState =
         rememberPagerState(
@@ -197,18 +194,16 @@ fun HomeScreen(
                         }
                     }
                     if (!settings.hideHomeNovelButton) {
-                        if (!isGuest) {
-                            IconButton(onClick = {
-                                performHaptic(AppHapticEffect.Click)
-                                onOpenNovels()
-                            }) {
-                                Icon(
-                                    MiuixIcons.Photos,
-                                    contentDescription = stringResource(Res.string.nav_novel),
-                                )
-                            }
+                        IconButton(onClick = {
+                            performHaptic(AppHapticEffect.Click)
+                            onOpenNovels()
+                        }) {
+                            Icon(
+                                MiuixIcons.Photos,
+                                contentDescription = stringResource(Res.string.nav_novel),
+                            )
                         }
-                    } else if (!isGuest) {
+                    } else {
                         IconButton(onClick = {
                             performHaptic(AppHapticEffect.Click)
                             actions.openNotifications()
@@ -235,32 +230,30 @@ fun HomeScreen(
                     }
                 },
                 bottomContent = {
-                    if (!isGuest) {
-                        HomeTabRow(
-                            selectedTabIndex = indicatorTab,
-                            onTabSelected = { index ->
-                                if (index != pagerState.currentPage) {
-                                    performHaptic(AppHapticEffect.Toggle)
-                                    coroutineScope.launch { pagerState.animateScrollToPage(index) }
-                                } else {
-                                    performHaptic(AppHapticEffect.Click)
-                                    coroutineScope.launch {
-                                        val gridState =
-                                            when (selectedTab) {
-                                                HomeTab.Feed -> ScrollStateRegistry.shared.grid(ScrollStateKeys.HOME_FEED)
-                                                HomeTab.Following -> ScrollStateRegistry.shared.grid(ScrollStateKeys.HOME_TIMELINE)
-                                            }
-                                        gridState.smoothScrollToTop(scrollBehavior)
-                                    }
+                    HomeTabRow(
+                        selectedTabIndex = indicatorTab,
+                        onTabSelected = { index ->
+                            if (index != pagerState.currentPage) {
+                                performHaptic(AppHapticEffect.Toggle)
+                                coroutineScope.launch { pagerState.animateScrollToPage(index) }
+                            } else {
+                                performHaptic(AppHapticEffect.Click)
+                                coroutineScope.launch {
+                                    val gridState =
+                                        when (selectedTab) {
+                                            HomeTab.Feed -> ScrollStateRegistry.shared.grid(ScrollStateKeys.HOME_FEED)
+                                            HomeTab.Following -> ScrollStateRegistry.shared.grid(ScrollStateKeys.HOME_TIMELINE)
+                                        }
+                                    gridState.smoothScrollToTop(scrollBehavior)
                                 }
-                            },
-                            isBlurEnabled = settings.isFeatureEnabled(FeatureFlag.TopScrollBlur),
-                            modifier =
-                                Modifier
-                                    .fillMaxWidth()
-                                    .padding(start = 16.dp, end = 16.dp, bottom = 6.dp),
-                        )
-                    }
+                            }
+                        },
+                        isBlurEnabled = settings.isFeatureEnabled(FeatureFlag.TopScrollBlur),
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(start = 16.dp, end = 16.dp, bottom = 6.dp),
+                    )
                 },
             )
         },

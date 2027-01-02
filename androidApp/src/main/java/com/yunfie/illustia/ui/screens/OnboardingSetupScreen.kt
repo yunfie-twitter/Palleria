@@ -25,8 +25,6 @@ fun OnboardingScreen(
             object : OnboardingActions {
                 override fun completeOnboardingSetup() = viewModel.completeOnboardingSetup()
 
-                override fun continueAsGuest() = viewModel.continueAsGuest()
-
                 override fun updateAppLanguage(value: String) = viewModel.updateAppLanguage(value)
 
                 override fun updatePixivImageProxyBaseUrl(url: String) = viewModel.updatePixivImageProxyBaseUrl(url)

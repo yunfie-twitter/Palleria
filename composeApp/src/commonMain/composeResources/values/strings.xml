@@ -1279,7 +1279,6 @@
     <string name="setup_network_ping_failed">⚠️ 公式サーバーへの接続が制限されている可能性があります</string>
     <string name="setup_network_suggest_ech">アクセス規制を回避するモード（ECH/Proxy）に切り替えますか？</string>
     <string name="setup_network_switch_ech_button">規制回避モードに切り替える</string>
-    <string name="setup_browse_as_guest">アカウントなしで閲覧する</string>
     <string name="setup_network_mode_standard_label">通常（高速・安定）</string>
     <string name="setup_network_mode_ech_label">プライバシー保護・規制回避（ECH）</string>
     <string name="setup_network_mode_compat_label">互換モード（接続が不安定な場合）</string>

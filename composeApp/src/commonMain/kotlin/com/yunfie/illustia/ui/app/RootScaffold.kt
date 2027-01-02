@@ -106,7 +106,7 @@ fun RootScaffold(
         val settings = appState.state.settings
         val isPreLogin =
             currentRoute == AppRoute.Onboarding ||
-                (!settings.isLoggedIn && !settings.browseAsGuest)
+                !settings.isLoggedIn
         BoxWithConstraints(
             modifier =
                 Modifier

@@ -4,9 +4,6 @@ package com.yunfie.illustia.ui.screens
 interface OnboardingActions {
     fun completeOnboardingSetup()
 
-    /** ログインせずにゲストとして本編を閲覧する。 */
-    fun continueAsGuest()
-
     fun updateAppLanguage(value: String)
 
     fun updatePixivImageProxyBaseUrl(url: String)

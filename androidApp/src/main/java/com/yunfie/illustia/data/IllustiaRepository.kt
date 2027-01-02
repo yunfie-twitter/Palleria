@@ -63,9 +63,6 @@ private const val HTTP_NOT_FOUND = 404
 private const val HTTP_GONE = 410
 private const val TRENDING_TAGS_CACHE_KEY = "trending_tags"
 
-/** 未ログイン（ゲスト）用の匿名セッション。空トークンで公開 API のみ利用できる。 */
-private val ANONYMOUS_SESSION = PixivSession(accessToken = "", refreshToken = "", userId = null, expiresAtMillis = 0L)
-
 @Suppress("LargeClass", "TooManyFunctions")
 class IllustiaRepository(
     private val settingsStore: SettingsStore,
@@ -786,10 +783,9 @@ class IllustiaRepository(
                 return@withLock lockedSession
             }
             val auth = settingsStore.readAuth()
-            // 未ログイン（トークン未設定）でも匿名セッションを返して公開 API を許可する。
-            if (auth.refreshToken.isBlank() || auth.refreshToken == STARTUP_LOGGED_IN_TOKEN) {
-                return@withLock ANONYMOUS_SESSION.also { session = it }
-            }
+            require(
+                auth.refreshToken.isNotBlank() && auth.refreshToken != STARTUP_LOGGED_IN_TOKEN,
+            ) { "Pixiv refresh token が未設定です。" }
             ensureApiClientForAuth(auth.networkMode)
             session?.takeIf {
                 it.refreshToken == auth.refreshToken &&

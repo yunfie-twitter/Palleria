@@ -110,14 +110,6 @@ abstract class IllustiaSettingsSecurityModule(
     override fun loadInitialHomeIfNeeded() {
         val state = _uiState.value
         if (state.homeItems.isNotEmpty()) return
-        if (state.settings.refreshToken.isBlank()) {
-            // ゲストは推薦フィード（要ログイン）が使えないため、ランキングを初期表示にする。
-            if (state.settings.browseAsGuest && state.homeKind != HomeFeedKind.Ranking) {
-                _uiState.update { it.copy(homeKind = HomeFeedKind.Ranking) }
-            }
-            if (state.homeKind == HomeFeedKind.Ranking) refreshHome()
-            return
-        }
         refreshHome()
     }
 
@@ -134,11 +126,6 @@ abstract class IllustiaSettingsSecurityModule(
 
     fun completeOnboardingSetup() {
         updateSettings { it.copy(onboardingSetupCompleted = true) }
-    }
-
-    fun continueAsGuest() {
-        // ゲスト閲覧を永続化し、設定ページ表示後に本編へ遷移できるよう状態を更新する。
-        updateSettings { it.copy(onboardingSetupCompleted = true, browseAsGuest = true) }
     }
 
     fun testPixivConnection() {

@@ -232,6 +232,9 @@ fun SearchScreen(
                         actions.submitSearch(trimmed)
                     }
                 }
+                // フォーカスを外さないと、折りたたんだ入力欄が再フォーカスで自動展開し、
+                // 同じ語を再検索したときに入力欄が再び出てくる。
+                focusManager.clearFocus()
                 searchExpanded = false
             }
         }

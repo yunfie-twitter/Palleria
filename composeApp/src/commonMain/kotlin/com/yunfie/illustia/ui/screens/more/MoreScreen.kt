@@ -155,9 +155,7 @@ private fun rememberQuickActions(
         state.settings.favoriteTags.size,
         state.settings.hideHomeNovelButton,
         state.settings.isLoggedIn,
-        state.settings.browseAsGuest,
     ) {
-        val isGuest = !state.settings.isLoggedIn && state.settings.browseAsGuest
         buildList {
             add(
                 MoreAction(
@@ -174,15 +172,13 @@ private fun rememberQuickActions(
                 ),
             )
             if (!state.settings.hideHomeNovelButton) {
-                if (!isGuest) {
-                    add(
-                        MoreAction(
-                            title = AppStrings.get(StringKey.MoreNotifications),
-                            icon = MiuixIcons.Messages,
-                            onClick = actions::openNotifications,
-                        ),
-                    )
-                }
+                add(
+                    MoreAction(
+                        title = AppStrings.get(StringKey.MoreNotifications),
+                        icon = MiuixIcons.Messages,
+                        onClick = actions::openNotifications,
+                    ),
+                )
             }
             add(
                 MoreAction(
@@ -195,15 +191,13 @@ private fun rememberQuickActions(
                 ),
             )
             if (state.settings.hideHomeNovelButton) {
-                if (!isGuest) {
-                    add(
-                        MoreAction(
-                            title = AppStrings.get(StringKey.NavNovel),
-                            icon = MiuixIcons.Photos,
-                            onClick = actions::openNovels,
-                        ),
-                    )
-                }
+                add(
+                    MoreAction(
+                        title = AppStrings.get(StringKey.NavNovel),
+                        icon = MiuixIcons.Photos,
+                        onClick = actions::openNovels,
+                    ),
+                )
             }
             add(
                 MoreAction(

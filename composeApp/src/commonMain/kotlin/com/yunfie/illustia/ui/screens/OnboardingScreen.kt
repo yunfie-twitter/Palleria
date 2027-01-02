@@ -38,7 +38,6 @@ import com.yunfie.illustia.resources.login_or
 import com.yunfie.illustia.resources.login_token_short
 import com.yunfie.illustia.resources.login_web_button
 import com.yunfie.illustia.resources.login_web_description
-import com.yunfie.illustia.resources.setup_browse_as_guest
 import com.yunfie.illustia.settings.AppSettings
 import com.yunfie.illustia.ui.components.AppDialog
 import com.yunfie.illustia.ui.components.miuixClickable
@@ -58,7 +57,6 @@ fun OnboardingLoginScreen(
     onRefreshTokenLogin: () -> Unit,
     showTokenLogin: Boolean = false,
     onTokenLoginDismiss: () -> Unit = {},
-    onContinueAsGuest: () -> Unit = {},
 ) {
     val settings = state.settings
     var showDetails by remember { mutableStateOf(false) }
@@ -93,7 +91,6 @@ fun OnboardingLoginScreen(
                     viewModel = viewModel,
                     onShowDetails = { showDetails = true },
                     onRefreshTokenLogin = onRefreshTokenLogin,
-                    onContinueAsGuest = onContinueAsGuest,
                     modifier = Modifier.weight(1f).widthIn(max = 560.dp),
                 )
             }
@@ -114,7 +111,6 @@ fun OnboardingLoginScreen(
                     viewModel = viewModel,
                     onShowDetails = { showDetails = true },
                     onRefreshTokenLogin = onRefreshTokenLogin,
-                    onContinueAsGuest = onContinueAsGuest,
                 )
             }
         }
@@ -162,7 +158,6 @@ private fun OnboardingActions(
     viewModel: LoginActions,
     onShowDetails: () -> Unit,
     onRefreshTokenLogin: () -> Unit,
-    onContinueAsGuest: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
@@ -179,22 +174,6 @@ private fun OnboardingActions(
             onCheckedChange = viewModel::updateSendTelemetry,
             modifier = Modifier.fillMaxWidth(),
         )
-        Spacer(Modifier.height(4.dp))
-        Box(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .height(56.dp)
-                    .miuixClickable(haptic = true, onClick = onContinueAsGuest),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                text = stringResource(Res.string.setup_browse_as_guest),
-                color = MiuixTheme.colorScheme.primary,
-                fontSize = 17.sp,
-                fontWeight = FontWeight.Bold,
-            )
-        }
     }
 }
 
