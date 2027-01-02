@@ -592,7 +592,7 @@ fun IllustDetailHeader(
                                         text = shareLabel,
                                         onClick = {
                                             runCatching {
-                                                shareText("${illust.title} by ${illust.artistName}\n$pixivUrl")
+                                                shareText(pixivUrl)
                                             }.onFailure { onMessage(shareFailedMessage) }
                                         },
                                     ),

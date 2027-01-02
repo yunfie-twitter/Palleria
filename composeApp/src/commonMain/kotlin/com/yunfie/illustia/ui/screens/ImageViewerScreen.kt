@@ -80,16 +80,12 @@ import com.yunfie.illustia.models.pixiv.UgoiraPlayback
 import com.yunfie.illustia.resources.Res
 import com.yunfie.illustia.resources.action_bookmark
 import com.yunfie.illustia.resources.action_close
-import com.yunfie.illustia.resources.action_copy_image
 import com.yunfie.illustia.resources.action_share
-import com.yunfie.illustia.resources.copied_image_to_clipboard
-import com.yunfie.illustia.resources.copy_image_failed
 import com.yunfie.illustia.resources.viewer_share_failed
 import com.yunfie.illustia.ui.components.AppHapticEffect
 import com.yunfie.illustia.ui.components.BackNavigationHandler
 import com.yunfie.illustia.ui.components.LocalHardwareBlurSupported
 import com.yunfie.illustia.ui.components.PixivImage
-import com.yunfie.illustia.ui.components.rememberClipboardServices
 import com.yunfie.illustia.ui.components.rememberHapticFeedbackAction
 import com.yunfie.illustia.ui.components.rememberTextSharing
 import com.yunfie.illustia.ui.components.resolveProgressivePlaceholderUrls
@@ -115,7 +111,6 @@ import top.yukonga.miuix.kmp.icon.extended.Background
 import top.yukonga.miuix.kmp.icon.extended.ChevronBackward
 import top.yukonga.miuix.kmp.icon.extended.ChevronForward
 import top.yukonga.miuix.kmp.icon.extended.Close
-import top.yukonga.miuix.kmp.icon.extended.Copy
 import top.yukonga.miuix.kmp.icon.extended.Favorites
 import top.yukonga.miuix.kmp.icon.extended.FavoritesFill
 import top.yukonga.miuix.kmp.icon.extended.Import
@@ -148,10 +143,7 @@ fun ImageViewerScreen(
     platform: UserProfilePlatform,
 ) {
     val shareText = rememberTextSharing()
-    val clipboard = rememberClipboardServices()
     val shareFailedMessage = stringResource(Res.string.viewer_share_failed)
-    val copiedMessage = stringResource(Res.string.copied_image_to_clipboard)
-    val copyFailedMessage = stringResource(Res.string.copy_image_failed)
     val imageUrls =
         remember(illust, fullscreenQuality) {
             resolveQualityImageUrls(illust, fullscreenQuality)
@@ -283,7 +275,7 @@ fun ImageViewerScreen(
     fun shareCurrentPage() {
         val url = imageUrls.getOrNull(currentPageState.value) ?: return
         runCatching {
-            shareText("${illust.title} by ${illust.artistName}\n$url")
+            shareText(url)
         }.onFailure {
             onMessage(shareFailedMessage)
         }
@@ -293,20 +285,6 @@ fun ImageViewerScreen(
     val dismissOffsetY = remember { Animatable(0f) }
     val density = LocalDensity.current
     val dismissThresholdPx = remember(density) { with(density) { 140.dp.toPx() } }
-
-    fun copyCurrentPage() {
-        val url = imageUrls.getOrNull(currentPageState.value) ?: return
-        coroutineScope.launch {
-            val copy = clipboard?.copyImage(url)
-            val success = copy?.invoke() ?: false
-            if (success) {
-                performHaptic(AppHapticEffect.Success)
-                onMessage(copiedMessage)
-            } else {
-                onMessage(copyFailedMessage)
-            }
-        }
-    }
 
     fun movePage(direction: Int) {
         if (imageUrls.isEmpty()) return
@@ -593,25 +571,6 @@ fun ImageViewerScreen(
                                             tint = iconColor,
                                         )
                                     }
-                                }
-                            }
-                            Box(
-                                modifier =
-                                    Modifier
-                                        .size(46.dp)
-                                        .clip(RoundedCornerShape(16.dp))
-                                        .background(MiuixTheme.colorScheme.surfaceContainerHighest),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                IconButton(modifier = Modifier.pointerHoverIcon(PointerIcon.Hand), onClick = {
-                                    performHaptic(AppHapticEffect.Click)
-                                    copyCurrentPage()
-                                }) {
-                                    Icon(
-                                        imageVector = MiuixIcons.Copy,
-                                        contentDescription = stringResource(Res.string.action_copy_image),
-                                        tint = MiuixTheme.colorScheme.primary,
-                                    )
                                 }
                             }
                             Box(
