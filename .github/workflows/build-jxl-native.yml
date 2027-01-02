@@ -184,7 +184,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Download all ABI artifacts
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@v8
         with:
           pattern: jni-*
           path: jni-downloads
