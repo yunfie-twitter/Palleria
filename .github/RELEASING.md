@@ -25,6 +25,19 @@ F-Droid の推奨バージョン計算には影響しません。
 jpackage はホスト OS の形式しか作れないため、Windows は `windows-latest`、Linux は `ubuntu-latest` で
 それぞれ実行します（Linux 側は `fakeroot` と `rpm` を導入してからパッケージします）。
 
+## iOS（未署名 .ipa）
+
+`release-apk.yml` の `ios` ジョブは APK ビルドの後に `macos-15` で実行され、
+未署名の `.ipa` を生成して Android と同じ Draft Release に添付します
+（`gh release upload --clobber`）。Draft が既に公開済みの場合はアップロードをスキップします。
+ファイル名は `Palleria-v<versionName>-ios-unsigned.ipa` です。
+
+`Info.plist` の `CFBundleShortVersionString` / `CFBundleVersion` は
+`$(MARKETING_VERSION)` / `$(CURRENT_PROJECT_VERSION)` を参照します。`project.pbxproj` の
+固定値ではなく、`xcodebuild` の引数で Android と同じ `versionName` / `versionCode` を
+`MARKETING_VERSION` / `CURRENT_PROJECT_VERSION` に上書きするため、バージョンの出所は
+`androidApp/build.gradle` のみです。`.ipa` は APK ではないため `fdroid.yml` の対象外です。
+
 ## F-Droidへの反映
 
 `fdroid.yml` は `release.published` と `release.deleted` でのみ起動します。
